@@ -1084,7 +1084,8 @@ FocusScope {
             root.launchRequested(root.game)
             return
         }
-        if (api.keys.isFilters(event) && !event.isAutoRepeat) {
+        // As on the grid, a custom filters binding takes precedence over F.
+        if (event.key === Qt.Key_F && !event.isAutoRepeat && !api.keys.isFilters(event)) {
             event.accepted = true
             if (root.game)
                 root.game.favorite = !root.game.favorite
