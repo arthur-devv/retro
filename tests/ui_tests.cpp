@@ -7,6 +7,7 @@
 
 #include <QFile>
 #include <QImage>
+#include <QKeyEvent>
 #include <QQmlComponent>
 #include <QScopedPointer>
 #include <QQmlApplicationEngine>
@@ -21,6 +22,7 @@ class UiTests : public QObject {
 
 private slots:
     void shelfNavigation();
+    void gameDetailFavourite();
     void legacyCoverBackend();
     void recentlyAddedSort();
 };
@@ -223,6 +225,58 @@ void UiTests::shelfNavigation()
     QTRY_VERIFY(!shell->property("inDetail").toBool());
 
     QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
+}
+
+void UiTests::gameDetailFavourite()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString library = dir.filePath("library.json");
+    const QByteArray data = R"json({
+        "home": ".",
+        "collections": [{"shortname": "demo", "name": "Sample shelf", "count": 1}],
+        "games": [{"id": "note", "title": "Rainfall Log", "collection": "demo"}]
+    })json";
+    QFile file(library);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    QCOMPARE(file.write(data), data.size());
+    file.close();
+
+    Api api(library, dir.filePath("config"), {}, false);
+    auto* game = api.library()->byId("note");
+    QVERIFY(game);
+    registerRetroTypes();
+    QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty("api", &api);
+    engine.rootContext()->setContextProperty("screenshotPath", QString());
+    engine.load(QUrl::fromLocalFile(QStringLiteral(RETRO_TEST_QML_DIR "/Main.qml")));
+    QVERIFY(!engine.rootObjects().isEmpty());
+    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    QVERIFY(window);
+    window->resize(1280, 720);
+    QVERIFY(QTest::qWaitForWindowActive(window));
+    auto* shell = window->contentItem()->childItems().value(0);
+    QVERIFY(shell);
+
+    QTest::keyClick(window, Qt::Key_E);
+    QTRY_COMPARE(shell->property("collectionKey").toString(), QString("games"));
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(shell->property("inDetail").toBool());
+    QVERIFY(!game->favorite());
+
+    QTest::keyPress(window, Qt::Key_F);
+    QVERIFY(game->favorite());
+    QKeyEvent repeat(QEvent::KeyPress, Qt::Key_F, Qt::NoModifier, QString(), true);
+    QCoreApplication::sendEvent(window, &repeat);
+    QTest::keyRelease(window, Qt::Key_F);
+    QVERIFY(game->favorite());
+
+    QTest::keyClick(window, Qt::Key_T);
+    QVERIFY(game->favorite());
+    QVERIFY(!shell->property("filtersOpen").toBool());
+    QTest::keyClick(window, Qt::Key_F);
+    QVERIFY(!game->favorite());
+    QVERIFY(shell->property("inDetail").toBool());
 }
 
 void UiTests::recentlyAddedSort()

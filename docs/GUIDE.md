@@ -50,7 +50,7 @@ To use folders elsewhere, set `"covers"` or `"screenshots"` on the console to a 
 | Move between cards or games | Arrow keys | D-pad or left stick |
 | Open the selection, then play | Enter | A |
 | Go back | Esc | B |
-| Toggle favourite on the game grid | F | X |
+| Toggle favourite on the game grid or game page | F | X |
 | Toggle wishlist on Missing Games | F | X |
 | Open filters | T | Y |
 | Cycle game grid sort modes | S | — |
