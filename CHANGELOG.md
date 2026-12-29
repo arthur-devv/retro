@@ -26,7 +26,7 @@
 - **Refresh library** is a button in the top bar, and the bottom bar is gone.
 - **Home** and **Library** tabs in the top bar replace the sidebar, leaving more room for covers. Pick a console or your favourites from **Filters**. `Q`/`E` and the shoulder buttons switch tabs, and `H` no longer does anything.
 - Covers load much faster, and a tile no longer shows the game’s initials while its cover is loading. A game without artwork shows its name on a plain cover.
-- Scrolling is faster and smoother. One notch of the wheel moves the library by a whole row, and quick turns add up.
+- Scrolling is faster and smoother. One notch of the wheel moves the library by four rows, and quick turns add up.
 - The page no longer moves when you point at a row that is partly out of view.
 - Retro stays open while you play instead of hiding its window. Closing it during a game no longer closes the emulator.
 - Leaving out `emulator` used to mean browse only. For the 22 known console IDs it now selects the managed emulator. Set `"emulator": null` to browse only. Your own `program` commands work as before.

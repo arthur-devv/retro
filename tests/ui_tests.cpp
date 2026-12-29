@@ -8,6 +8,7 @@
 #include "Frontend.h"
 #include "Memory.h"
 
+#include <QPointingDevice>
 #include <QDir>
 #include <QFile>
 #include <QRegularExpression>
@@ -323,20 +324,35 @@ void UiTests::largeLibrary()
     QTest::keyClick(window, Qt::Key_Home);
     QTRY_VERIFY(currentInView());
 
-    // A notch of the wheel is a row, and notches add up while it moves.
+    // A notch of the wheel is four rows, and notches add up while it moves.
     const auto rowsDown = [&] {
         return (number("contentY") - number("originY") + number("topMargin")) / number("cellHeight");
     };
+    // As Wayland sends it: a mouse there can count as a touchpad, and each
+    // notch of its wheel comes with a few pixels as well.
+    const QPointingDevice wayland(QStringLiteral("wheel"), 77, QInputDevice::DeviceType::TouchPad,
+                                  QPointingDevice::PointerType::Finger,
+                                  QInputDevice::Capability::Position | QInputDevice::Capability::Scroll, 1, 3);
+    const QPointingDevice* device = &wayland;
+    ulong clock = 1000000;
     const auto wheel = [&](int notches) {
-        for (int i = 0; i < qAbs(notches); ++i)
-            QTest::wheelEvent(window, grid->mapToScene(QPointF(200, 200)), QPoint(0, notches > 0 ? -120 : 120));
+        const QPointF at = grid->mapToScene(QPointF(200, 200));
+        const int way = notches > 0 ? -1 : 1;
+        for (int i = 0; i < qAbs(notches); ++i) {
+            QWheelEvent event(at, window->mapToGlobal(at), QPoint(0, 15 * way), QPoint(0, 120 * way),
+                              Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false,
+                              Qt::MouseEventNotSynthesized, device);
+            event.setTimestamp(clock += 10);
+            QCoreApplication::sendEvent(window, &event);
+        }
     };
     QTRY_COMPARE(rowsDown(), 0.0);
     wheel(1);
-    QTRY_COMPARE(rowsDown(), 1.0);
+    QTRY_COMPARE(rowsDown(), 4.0);
     wheel(7);
-    QTRY_COMPARE(rowsDown(), 8.0);
+    QTRY_COMPARE(rowsDown(), 32.0);
     QVERIFY(delegates() < 30 * columns);
+    device = QPointingDevice::primaryPointingDevice();
     wheel(-20);
     QTRY_COMPARE(rowsDown(), 0.0);
     // A key pressed on the way takes over, and is not dragged back.

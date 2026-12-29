@@ -265,7 +265,7 @@ FocusScope {
         focus: true
         keyNavigationEnabled: true
         boundsBehavior: Flickable.StopAtBounds
-        Glide { flick: grid; step: grid.cellHeight }
+        Glide { flick: grid; step: grid.cellHeight * 4 }
         // Half a gap either side of each cover; the outer halves hang over
         // the page's margins, so the covers line up with the header.
         anchors.leftMargin: -gap / 2

@@ -55,9 +55,12 @@ Item {
         parent: root.flick
         target: null
         enabled: root.flick !== null && root.flick.interactive
+        // Qt calls a mouse a touchpad on Wayland, so listen to everything.
+        acceptedDevices: PointerDevice.AllDevices
         onWheel: function(event) {
             // A touchpad says how far to go; a wheel only counts notches.
-            if (event.pixelDelta.y !== 0) {
+            // Wheels can report pixels too, but never as part of a gesture.
+            if (event.pixelDelta.y !== 0 && event.phase !== Qt.NoScrollPhase) {
                 motion.stop()
                 root.flick.contentY = Math.max(root.top_, Math.min(
                     root.flick.contentY - event.pixelDelta.y, root.bottom_))

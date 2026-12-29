@@ -101,11 +101,11 @@ FocusScope {
                 contentY = to
             }
         }
-        // A notch is a row, so the page always rests on whole ones.
+        // A notch is four rows, so the page always rests on whole ones.
         Glide {
             id: glide
             flick: grid
-            step: grid.cellHeight
+            step: grid.cellHeight * 4
         }
         // A new cover size moves where the rows start, and only laying them
         // out says to where; scrolling can then move it once more.
