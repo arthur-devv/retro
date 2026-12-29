@@ -493,6 +493,9 @@ void UiTests::shelfNavigation()
     QTRY_COMPARE(shown->rowCount(), 2);
     QTest::keyClick(window, Qt::Key_Escape);
     QTest::keyClick(window, Qt::Key_T);
+    QTRY_COMPARE(shell->property("picker").toString(), QString("games"));
+    QTest::keyClick(window, Qt::Key_Up); // Wrap from All to More filters.
+    QTest::keyClick(window, Qt::Key_Return);
     QTRY_VERIFY(shell->property("filtersOpen").toBool());
     QTest::keyClick(window, Qt::Key_Down);
     QTest::keyClick(window, Qt::Key_Return);
@@ -640,14 +643,46 @@ void UiTests::statusOnTheGamePage()
     QTRY_VERIFY(!shell->property("inDetail").toBool());
     QTRY_COMPARE(grid->property("currentIndex").toInt(), 2);
 
-    // Through the filters.
-    QTest::keyClick(window, Qt::Key_T);
+    // The top-bar filter switches between statuses, favourites and all.
+    const auto clickText = [&](const char* text) {
+        auto* item = visibleText(shell, text);
+        if (!item || !item->width())
+            return false;
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+        return true;
+    };
+    QVERIFY(clickText("All"));
     QQuickItem* chip = nullptr;
     QTRY_VERIFY((chip = visibleText(shell, "Not started")) && chip->width() > 0);
     QTest::qWait(300);
     QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                       chip->mapToScene(QPointF(chip->width() / 2, chip->height() / 2)).toPoint());
     QTRY_COMPARE(grid->property("count").toInt(), 2);
+    QTRY_VERIFY(shell->property("picker").toString().isEmpty());
+    QVERIFY(clickText("Not started"));
+    QTRY_VERIFY(visibleText(shell, "Mastered"));
+    QVERIFY(clickText("Mastered"));
+    QTRY_COMPARE(grid->property("count").toInt(), 1);
+    QVERIFY(clickText("Mastered"));
+    QTRY_VERIFY(visibleText(shell, "★ Favourites"));
+    QVERIFY(clickText("★ Favourites"));
+    QTRY_VERIFY(visibleText(shell, "Favourites"));
+    QVERIFY(clickText("Favourites"));
+    QTRY_VERIFY(visibleText(shell, "☆ Not favourites"));
+    QVERIFY(clickText("☆ Not favourites"));
+    QTRY_VERIFY(visibleText(shell, "Not favourites"));
+    QVERIFY(clickText("Not favourites"));
+    QTRY_VERIFY(visibleText(shell, "All"));
+    QVERIFY(clickText("All"));
+    QTRY_COMPARE(grid->property("count").toInt(), 3);
+    QVERIFY(clickText("Settings"));
+    QTRY_VERIFY(visibleText(shell, "Large"));
+    QVERIFY(clickText("Large"));
+    QTRY_COMPARE(shell->property("coverRows").toInt(), 3);
+    QCOMPARE(qobject_cast<Memory*>(api.memoryObject())->get("coverSize").toInt(), 3);
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(shell->property("picker").toString().isEmpty());
     QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
 }
 
@@ -658,8 +693,8 @@ void UiTests::recentlyAddedSort()
     const QString library = dir.filePath("library.json");
     const QByteArray data = R"json({
         "collections": [
-            {"shortname": "demo", "name": "Demo console", "count": 2},
-            {"shortname": "other", "name": "Other console", "count": 1}
+            {"shortname": "demo", "name": "Demo console", "count": 2, "year": 2001, "order": 1},
+            {"shortname": "other", "name": "Other console", "count": 1, "year": 1983, "order": 2}
         ],
         "games": [
             {"id": "older", "title": "Aster", "collection": "demo", "added": 100},
@@ -707,7 +742,7 @@ void UiTests::recentlyAddedSort()
         QVERIFY(gridModel);
         QTRY_COMPARE(gridModel->rowCount(), 2);
 
-        // The filter sheet picks the console, and lets go of it.
+        // Release year takes precedence over the source order.
         const auto pick = [&](const char* text) {
             auto* chip = visibleText(shell, text);
             if (chip)
@@ -716,12 +751,23 @@ void UiTests::recentlyAddedSort()
             return chip != nullptr;
         };
         QTest::keyClick(window, Qt::Key_T);
+        QTest::keyClick(window, Qt::Key_E);
+        QTRY_COMPARE(shell->property("picker").toString(), QString("consoles"));
+        QTRY_VERIFY(visibleText(shell, "1983"));
+        QTRY_VERIFY(visibleText(shell, "2001"));
+        QVERIFY(visibleText(shell, "1983")->mapToScene({}).y()
+                < visibleText(shell, "2001")->mapToScene({}).y());
         QTRY_VERIFY(visibleText(shell, "Other console"));
         QTRY_VERIFY(visibleText(shell, "Other console")->width() > 0);
         QVERIFY(pick("Other console"));
         QTRY_COMPARE(shell->property("collectionKey").toString(), QString("console:other"));
         QTRY_COMPARE(gridModel->rowCount(), 1);
-        QVERIFY(pick("Clear all"));
+        auto* consolePicker = shell->findChild<QQuickItem*>("consolePicker");
+        QVERIFY(consolePicker);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          consolePicker->mapToScene(QPointF(10, 10)).toPoint());
+        QTRY_VERIFY(visibleText(shell, "All consoles"));
+        QVERIFY(pick("All consoles"));
         QTRY_COMPARE(shell->property("collectionKey").toString(), QString("games"));
         QTRY_COMPARE(gridModel->rowCount(), 3);
         QVERIFY(QMetaObject::invokeMethod(shell, "open", Q_ARG(QVariant, "console:demo")));

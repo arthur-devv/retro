@@ -2,6 +2,7 @@ import QtQuick
 import Retro
 import "js/Theme.js" as T
 import "js/Sort.js" as Sort
+import "js/Filters.js" as F
 import "ui"
 
 // ── Retro ─────────────────────────────────────────────────────────
@@ -18,7 +19,7 @@ FocusScope {
     // Where you are: "home", "games", or "console:<short name>" for the
     // Library tab narrowed to one console from the filter sheet.
     property string collectionKey: "home"
-    // Consoles with at least one game, in lineup order.
+    // Consoles with at least one game, oldest first. Undated consoles follow the dated ones.
     property var consoles: []
     // Null for every console, and for one that is no longer in the library.
     readonly property var openConsole:
@@ -35,6 +36,12 @@ FocusScope {
     property var detailGame: null
     property var hoverGame: null
     property bool filtersOpen: false
+    property string picker: ""
+    function togglePicker(name) {
+        filtersOpen = false
+        picker = picker === name ? "" : name
+    }
+    onPickerChanged: if (!picker && !filtersOpen && !pageOpen && !inDetail) focusShelf()
 
     readonly property bool inDetail: !!detailGame
 
@@ -68,7 +75,8 @@ FocusScope {
             if (c && c.count > 0)
                 found.push(c)
         }
-        found.sort((a, b) => a.order - b.order || String(a.name).localeCompare(String(b.name)))
+        found.sort((a, b) => (a.year || Infinity) - (b.year || Infinity)
+                   || a.order - b.order || String(a.name).localeCompare(String(b.name)))
         consoles = found
     }
 
@@ -100,9 +108,10 @@ FocusScope {
 
     onPageOpenChanged: if (!pageOpen && !inDetail) focusShelf()
     onFiltersOpenChanged: {
-        if (filtersOpen)
+        if (filtersOpen) {
+            picker = ""
             filterPanel.forceActiveFocus()
-        else if (!inDetail && !pageOpen)
+        } else if (!inDetail && !pageOpen)
             focusShelf()
     }
 
@@ -173,7 +182,9 @@ FocusScope {
         id: shownGames
         sourceModel: api.allGames
         collection: root.openConsole ? root.openConsole.shortName : ""
-        favouritesOnly: filterPanel.favouritesOnly
+        favouriteFilter: filterPanel.favouriteFilter === "favourites" ? GameFilter.Favourites
+                       : filterPanel.favouriteFilter === "notFavourites" ? GameFilter.NotFavourites
+                       : GameFilter.AnyFavourite
         search: search.text
         genres: filterPanel.genres
         decades: filterPanel.decades
@@ -240,15 +251,17 @@ FocusScope {
     }
 
     // ── top bar ──────────────────────────────────────────────────────
-    // The two places on the left, search and sort on the right.
+    // Navigation, search, library filters, sorting and settings.
     Item {
         id: topbar
+        readonly property real unit: Math.min(root.scale_, width / 970)
+        readonly property real menuHeight: Math.min(520 * unit, root.height - height - 16 * unit)
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
         height: T.metric.topbarH * root.scale_
         visible: (!root.inDetail) && !root.pageOpen
-        z: 5
+        z: 16
 
         Rectangle {
             anchors.fill: parent
@@ -266,81 +279,104 @@ FocusScope {
             anchors.bottom: parent.bottom
             anchors.left: parent.left
             // The label, not its click area, lines up with the page below.
-            anchors.leftMargin: (T.metric.pad - 12) * root.scale_
-            scale_: root.scale_
+            anchors.leftMargin: (T.metric.pad - 12) * topbar.unit
+            scale_: topbar.unit
             tabs: [{ key: "home", label: "HOME" }, { key: "games", label: "LIBRARY" }]
             current: root.onHome ? "home" : "games"
             onSelected: function(key) {
+                root.picker = ""
+                root.filtersOpen = false
                 root.open(key)
                 root.focusShelf()
             }
         }
 
-        // right: search + sort
+        // Each popup stays inside the right edge, even with a long console name.
         Row {
             id: rightRow
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
-            anchors.rightMargin: T.metric.pad * root.scale_
-            spacing: 9 * root.scale_
-
-            // Filters sit with the other two controls that change what
-            // the grid shows, rather than across the screen in a dock.
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: filterRow.width + 22 * root.scale_
-                height: T.metric.pillH * root.scale_
-                radius: T.metric.pillRadius * root.scale_
-                color: filterMouse.containsMouse ? T.color.glassPress : T.color.glassSoft
-                border.width: 1
-                border.color: filterPanel.activeCount > 0 ? T.color.accent : T.color.stroke
-                Behavior on color { ColorAnimation { duration: T.anim.fast } }
-
-                Row {
-                    id: filterRow
-                    anchors.centerIn: parent
-                    spacing: 7 * root.scale_
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "\u2692"
-                        font.family: T.font.ui
-                        font.pixelSize: T.size.small * root.scale_
-                        color: filterPanel.activeCount > 0 ? T.color.accent : "#c9a6e8"
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: filterPanel.activeCount > 0
-                              ? "Filters " + filterPanel.activeCount : "Filters"
-                        font.family: T.font.ui
-                        font.pixelSize: T.size.small * root.scale_
-                        color: T.color.text
-                    }
-                }
-                MouseArea {
-                    id: filterMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.filtersOpen = !root.filtersOpen
-                }
-            }
+            anchors.rightMargin: T.metric.pad * topbar.unit
+            spacing: 9 * topbar.unit
 
             SearchField {
                 id: search
                 anchors.verticalCenter: parent.verticalCenter
-                width: 210 * root.scale_
-                height: T.metric.pillH * root.scale_
-                scale_: root.scale_
+                width: Math.min(210, Math.max(118, topbar.width / topbar.unit - 850)) * topbar.unit
+                onActiveChanged: if (active && (root.filtersOpen || root.picker)) {
+                    root.filtersOpen = false
+                    root.picker = ""
+                    search.take()
+                }
+                height: T.metric.pillH * topbar.unit
+                scale_: topbar.unit
                 onTextChanged: if (text.length > 0 && root.onHome)
                     root.open("games")
                 onReleased: root.focusShelf()
             }
 
+            LibraryPicker {
+                objectName: "gamePicker"
+                scale_: topbar.unit
+                rightLimit: rightRow.width - x
+                maxHeight: topbar.menuHeight
+                title: "Show"
+                value: filterPanel.completion || filterPanel.favouriteFilter
+                readonly property int extra: filterPanel.genres.length + filterPanel.decades.length
+                    + filterPanel.franchises.length + (filterPanel.completion && filterPanel.favouriteFilter ? 1 : 0)
+                label: (F.COMPLETION_LABELS[value] || (value === "notFavourites" ? "Not favourites" : value ? "Favourites" : "All"))
+                       + (extra ? "  +" + extra : "")
+                highlighted: !!value || extra > 0
+                options: [{key: "", label: "All"}].concat(F.FAVOURITE_OPTIONS)
+                    .concat(F.COMPLETION_ORDER.map(k => ({key: k, label: F.COMPLETION_LABELS[k], status: k})))
+                    .concat([{key: "more", label: "More filters…"}])
+                expanded: root.picker === "games"
+                onToggle: root.togglePicker("games")
+                onPicked: function(key) {
+                    root.picker = ""
+                    if (root.onHome) root.open("games")
+                    if (key === "more") {
+                        root.filtersOpen = true
+                        return
+                    }
+                    filterPanel.favouriteFilter = F.FAVOURITE_OPTIONS.some(o => o.key === key) ? key : ""
+                    filterPanel.completion = F.COMPLETION_LABELS[key] ? key : ""
+                    if (!key) {
+                        filterPanel.genres = []
+                        filterPanel.decades = []
+                        filterPanel.franchises = []
+                    }
+                    grid.restart()
+                    root.focusShelf()
+                }
+            }
+
+            LibraryPicker {
+                objectName: "consolePicker"
+                scale_: topbar.unit
+                rightLimit: rightRow.width - x
+                maxHeight: topbar.menuHeight
+                menuWidth: 328
+                title: "Console"
+                label: root.openConsole ? root.openConsole.name : "All consoles"
+                value: filterPanel.platform
+                highlighted: !!value
+                options: [{key: "", label: "All consoles"}].concat(root.consoles.map(c =>
+                    ({key: c.shortName, label: c.name, note: c.year ? String(c.year) : ""})))
+                expanded: root.picker === "consoles"
+                onToggle: root.togglePicker("consoles")
+                onPicked: function(key) {
+                    root.picker = ""
+                    root.open(key ? "console:" + key : "games")
+                    root.focusShelf()
+                }
+            }
+
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
-                width: sortRow.width + 24 * root.scale_
-                height: T.metric.pillH * root.scale_
-                radius: T.metric.pillRadius * root.scale_
+                width: sortRow.width + 24 * topbar.unit
+                height: T.metric.pillH * topbar.unit
+                radius: T.metric.pillRadius * topbar.unit
                 color: sortMouse.containsMouse ? T.color.glassPress : T.color.glassSoft
                 border.width: 1
                 border.color: T.color.stroke
@@ -351,19 +387,19 @@ FocusScope {
                 Row {
                     id: sortRow
                     anchors.centerIn: parent
-                    spacing: 7 * root.scale_
+                    spacing: 7 * topbar.unit
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: Sort.label(root.sortMode)
                         font.family: T.font.ui
-                        font.pixelSize: T.size.small * root.scale_
+                        font.pixelSize: T.size.small * topbar.unit
                         color: T.color.text
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.sortAscending ? "↑" : "↓"
                         font.family: T.font.ui
-                        font.pixelSize: T.size.small * root.scale_
+                        font.pixelSize: T.size.small * topbar.unit
                         color: T.color.accent
                     }
                 }
@@ -375,6 +411,7 @@ FocusScope {
                     cursorShape: Qt.PointingHandCursor
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onClicked: function(mouse) {
+                        root.picker = ""
                         if (mouse.button === Qt.RightButton) {
                             root.sortAscending = !root.sortAscending
                         } else {
@@ -382,6 +419,32 @@ FocusScope {
                             root.sortAscending = Sort.defaultAscending(root.sortMode)
                         }
                         root.persist()
+                    }
+                }
+            }
+
+            LibraryPicker {
+                objectName: "settingsPicker"
+                scale_: topbar.unit
+                rightLimit: rightRow.width - x
+                maxHeight: topbar.menuHeight
+                menuWidth: 242
+                sizing: true
+                title: "Cover size"
+                label: "Settings"
+                value: String(root.coverSize)
+                options: T.coverSizeNames.map((name, i) =>
+                    ({key: String(i), label: name, note: T.coverRows[i] + " rows"}))
+                    .concat(root.canFetchCovers ? [{key: "portraits", label: "Portrait covers…"}] : [])
+                expanded: root.picker === "settings"
+                onToggle: root.togglePicker("settings")
+                onResized: function(size) { root.setCoverSize(size) }
+                onPicked: function(key) {
+                    if (key === "portraits") {
+                        root.picker = ""
+                        root.openPortraits()
+                    } else {
+                        root.setCoverSize(Number(key))
                     }
                 }
             }
@@ -612,13 +675,6 @@ FocusScope {
                     onClicked: root.openPortraits()
                 }
             }
-            SizeSlider {
-                anchors.verticalCenter: parent.verticalCenter
-                scale_: root.scale_
-                steps: T.coverRows.length
-                value: root.coverSize
-                onPicked: function(value) { root.setCoverSize(value) }
-            }
         }
 
         // ── refresh, bottom right ────────────────────────────────────
@@ -668,6 +724,18 @@ FocusScope {
         }
     }
 
+    MouseArea {
+        anchors.fill: parent
+        visible: root.picker !== "" || root.filtersOpen
+        z: 14
+        acceptedButtons: Qt.AllButtons
+        onPressed: {
+            root.picker = ""
+            root.filtersOpen = false
+        }
+        onWheel: function(wheel) { wheel.accepted = true }
+    }
+
     // ── filter sheet ─────────────────────────────────────────────────
     FilterPanel {
         id: filterPanel
@@ -686,10 +754,6 @@ FocusScope {
         focus: visible
         z: 15
 
-        coverSize: root.coverSize
-        canFetchCovers: root.canFetchCovers
-        onCoverSizePicked: function(size) { root.setCoverSize(size) }
-        onPortraitsRequested: root.openPortraits()
         onClosed: root.filtersOpen = false
         onChanged: grid.restart()
         onPlatformPicked: function(shortName) {
@@ -845,6 +909,23 @@ FocusScope {
         if (root.inDetail || root.pageOpen || search.active)
             return
 
+        if (picker && api.keys.isCancel(event)) {
+            event.accepted = true
+            picker = ""
+            return
+        }
+        if ((picker || filtersOpen) && (api.keys.isPrevPage(event) || api.keys.isNextPage(event))) {
+            event.accepted = true
+            const menus = ["games", "consoles", "settings"]
+            const index = Math.max(0, menus.indexOf(picker))
+            togglePicker(menus[(index + (api.keys.isNextPage(event) ? 1 : 2)) % 3])
+            return
+        }
+        if (event.key === Qt.Key_Comma && !event.isAutoRepeat) {
+            event.accepted = true
+            togglePicker("settings")
+            return
+        }
         if (event.key === Qt.Key_F5 && !event.isAutoRepeat) {
             event.accepted = true
             api.refreshLibrary()
@@ -859,6 +940,8 @@ FocusScope {
 
         if (event.key === Qt.Key_Slash && !event.isAutoRepeat) {
             event.accepted = true
+            root.picker = ""
+            root.filtersOpen = false
             search.take()
             return
         }
@@ -871,7 +954,12 @@ FocusScope {
         }
         if (api.keys.isFilters(event) && !event.isAutoRepeat) {
             event.accepted = true
-            root.filtersOpen = !root.filtersOpen
+            if (filtersOpen || picker) {
+                filtersOpen = false
+                picker = ""
+            } else {
+                togglePicker("games")
+            }
             return
         }
         // Favourite had no shortcut while the dock carried a button for

@@ -1,0 +1,183 @@
+import QtQuick
+import "../js/Theme.js" as T
+
+// A single-choice menu in the library toolbar. The shell owns which
+// menu is open so switching pickers never leaves two lists on screen.
+Item {
+    id: picker
+    property real scale_: 1
+    property string title
+    property string label
+    property var options: []
+    property string value
+    property bool expanded: false
+    property bool highlighted: false
+    property real menuWidth: 208
+    property real maxHeight: 480
+    property real rightLimit
+    property bool sizing: false
+    signal toggle()
+    signal picked(string key)
+    signal resized(int size)
+
+    width: Math.min(caption.implicitWidth + 48 * scale_, 188 * scale_)
+    height: T.metric.pillH * scale_
+    Accessible.role: Accessible.ComboBox
+    Accessible.name: title + ": " + label
+    Accessible.onPressAction: toggle()
+
+    Rectangle {
+        anchors.fill: parent
+        radius: height / 2
+        color: hit.containsMouse || picker.expanded ? T.color.glassPress : T.color.glassSoft
+        border.color: picker.expanded || picker.highlighted ? T.color.accent : T.color.stroke
+        Text {
+            id: caption
+            anchors.verticalCenter: parent.verticalCenter
+            x: 14 * picker.scale_
+            width: parent.width - 44 * picker.scale_
+            text: picker.label
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: T.color.text
+            font.family: T.font.ui
+            font.pixelSize: T.size.small * picker.scale_
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.right: parent.right
+            anchors.rightMargin: 13 * picker.scale_
+            text: picker.expanded ? "▴" : "▾"
+            color: picker.highlighted ? T.color.accent : T.color.textMid
+            font.pixelSize: 12 * picker.scale_
+        }
+        MouseArea {
+            id: hit
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: picker.toggle()
+        }
+    }
+
+    onExpandedChanged: if (expanded) {
+        list.currentIndex = Math.max(0, options.findIndex(o => o.key === value))
+        list.positionViewAtIndex(list.currentIndex, ListView.Contain)
+        list.forceActiveFocus()
+    }
+
+    Rectangle {
+        id: panel
+        visible: picker.expanded
+        x: Math.min(0, picker.rightLimit - width)
+        y: picker.height + 8 * picker.scale_
+        width: picker.menuWidth * picker.scale_
+        readonly property real rowHeight: 35 * picker.scale_
+        readonly property int rows: Math.max(1, Math.floor((picker.maxHeight - list.y - inset) / rowHeight))
+        height: list.y + Math.min(list.count, rows) * rowHeight + inset
+        readonly property real inset: 7 * picker.scale_
+        radius: 14 * picker.scale_
+        color: T.color.surface
+        border.color: T.color.stroke
+        MouseArea { anchors.fill: parent }
+        Text {
+            x: 18 * picker.scale_
+            y: 15 * picker.scale_
+            text: picker.title.toUpperCase()
+            color: T.color.textMid
+            font.family: T.font.ui
+            font.pixelSize: T.size.micro * picker.scale_
+            font.letterSpacing: picker.scale_
+            font.bold: true
+        }
+        SizeSlider {
+            visible: picker.sizing
+            x: 12 * picker.scale_
+            y: 32 * picker.scale_
+            width: panel.width - 2 * x
+            scale_: picker.scale_
+            value: picker.sizing ? Number(picker.value) : 0
+            steps: T.coverRows.length
+            onPicked: function(value) {
+                list.currentIndex = value
+                picker.resized(value)
+            }
+        }
+        ListView {
+            id: list
+            x: panel.inset
+            y: (picker.sizing ? 64 : 37) * picker.scale_
+            width: parent.width - 2 * x
+            height: parent.height - y - panel.inset
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: picker.options
+            keyNavigationWraps: true
+            Keys.onPressed: function(event) {
+                if (api.keys.isAccept(event) && currentItem) {
+                    event.accepted = true
+                    if (!event.isAutoRepeat) picker.picked(currentItem.choice.key)
+                }
+            }
+            delegate: Rectangle {
+                readonly property var choice: modelData
+                readonly property bool chosen: choice.key === picker.value
+                width: list.width
+                height: panel.rowHeight
+                radius: 8 * picker.scale_
+                color: rowHit.containsMouse || ListView.isCurrentItem ? T.color.glassPress
+                     : chosen ? T.color.glassSoft : "transparent"
+                CompletionMark {
+                    visible: !!choice.status
+                    status: choice.status || ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: 11 * picker.scale_
+                    width: 13 * picker.scale_
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: (choice.status ? 32 : 11) * picker.scale_
+                    width: note.x - x - 6 * picker.scale_
+                    text: choice.label
+                    textFormat: Text.PlainText
+                    font.family: T.font.ui
+                    font.pixelSize: T.size.body * picker.scale_
+                    color: chosen ? T.color.accent : T.color.text
+                    elide: Text.ElideRight
+                }
+                Text {
+                    id: note
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: parent.right
+                    anchors.rightMargin: 11 * picker.scale_
+                    text: choice.note || (chosen ? "✓" : "")
+                    font.family: T.font.ui
+                    font.pixelSize: T.size.small * picker.scale_
+                    font.features: T.tabular
+                    color: chosen ? T.color.accent : T.color.textDim
+                }
+                MouseArea {
+                    id: rowHit
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        list.currentIndex = index
+                        picker.picked(choice.key)
+                    }
+                }
+            }
+        }
+        // Show the position in long console lists even without a mouse.
+        Rectangle {
+            visible: list.contentHeight > list.height
+            anchors.right: parent.right
+            anchors.rightMargin: 3 * picker.scale_
+            y: list.y + list.visibleArea.yPosition * list.height
+            width: 3 * picker.scale_
+            height: list.visibleArea.heightRatio * list.height
+            radius: width / 2
+            color: T.color.textDim
+        }
+    }
+}

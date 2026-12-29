@@ -118,8 +118,8 @@ void GameFilterModel::setCollection(const QString& v)
 { if (m_collection != v) { m_collection = v; bump(); } }
 void GameFilterModel::setSearch(const QString& v)
 { if (m_search != v) { m_search = v; bump(); } }
-void GameFilterModel::setFavouritesOnly(bool v)
-{ if (m_favouritesOnly != v) { m_favouritesOnly = v; bump(); } }
+void GameFilterModel::setFavouriteFilter(FavouriteFilter v)
+{ if (m_favouriteFilter != v) { m_favouriteFilter = v; bump(); } }
 void GameFilterModel::setGenres(const QStringList& v)
 { if (m_genres != v) { m_genres = v; bump(); } }
 void GameFilterModel::setDecades(const QStringList& v)
@@ -163,7 +163,7 @@ bool GameFilterModel::filterAcceptsRow(int row, const QModelIndex&) const
         if (!g->collection() || g->collection()->shortName() != m_collection)
             return false;
     }
-    if (m_favouritesOnly && !g->favorite())
+    if (m_favouriteFilter != AnyFavourite && g->favorite() != (m_favouriteFilter == Favourites))
         return false;
     if (m_playedOnly && g->playCount() <= 0)
         return false;

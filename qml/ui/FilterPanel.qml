@@ -17,25 +17,19 @@ FocusScope {
     property var genres: []
     property var decades: []
     property var franchises: []
-    property bool favouritesOnly: false
+    property string favouriteFilter: ""
     property string completion: ""          // "" or one of F.COMPLETION_ORDER
     property var consoles: []
     property string platform: ""            // short name of the picked console
 
     readonly property int activeCount:
         genres.length + decades.length + franchises.length
-        + (favouritesOnly ? 1 : 0) + (completion !== "" ? 1 : 0)
+        + (favouriteFilter ? 1 : 0) + (completion !== "" ? 1 : 0)
         + (platform !== "" ? 1 : 0)
 
     signal closed()
     signal changed()
     signal platformPicked(string shortName)
-
-    // How the covers look. Not a filter, so not counted as one.
-    property int coverSize: T.coverSizeDefault
-    property bool canFetchCovers: false
-    signal coverSizePicked(int size)
-    signal portraitsRequested()
 
     // ── option lists, counted from the current source ────────────────
     property var genreOpts: []
@@ -91,7 +85,7 @@ FocusScope {
 
     function clearAll() {
         genres = []; decades = []; franchises = []
-        favouritesOnly = false; completion = ""
+        favouriteFilter = ""; completion = ""
         root.platformPicked("")
         root.changed()
     }
@@ -264,15 +258,19 @@ FocusScope {
                 Flow {
                     width: parent.width
                     spacing: 6 * root.scale_
-                    Loader {
-                        sourceComponent: chip
-                        onLoaded: {
-                            item.label = "★ Favourites"
-                            item.on = Qt.binding(function () { return root.favouritesOnly })
-                            item.picked.connect(function () {
-                                root.favouritesOnly = !root.favouritesOnly
-                                root.changed()
-                            })
+                    Repeater {
+                        model: F.FAVOURITE_OPTIONS
+                        Loader {
+                            sourceComponent: chip
+                            onLoaded: {
+                                const key = modelData.key
+                                item.label = modelData.label
+                                item.on = Qt.binding(function () { return root.favouriteFilter === key })
+                                item.picked.connect(function () {
+                                    root.favouriteFilter = root.favouriteFilter === key ? "" : key
+                                    root.changed()
+                                })
+                            }
                         }
                     }
                     Repeater {
@@ -288,45 +286,6 @@ FocusScope {
                                     root.changed()
                                 })
                             }
-                        }
-                    }
-                }
-            }
-
-            // covers
-            Column {
-                width: parent.width
-                spacing: 7 * root.scale_
-                Text {
-                    text: "COVERS"
-                    font.family: T.font.ui
-                    font.pixelSize: 9 * root.scale_
-                    font.weight: Font.Bold
-                    font.letterSpacing: 1.2 * root.scale_
-                    color: T.color.textDim
-                }
-                Flow {
-                    width: parent.width
-                    spacing: 6 * root.scale_
-                    Repeater {
-                        model: T.coverSizeNames
-                        Loader {
-                            sourceComponent: chip
-                            onLoaded: {
-                                const size = index
-                                item.label = modelData
-                                item.on = Qt.binding(function () { return root.coverSize === size })
-                                item.picked.connect(function () { root.coverSizePicked(size) })
-                            }
-                        }
-                    }
-                    Loader {
-                        sourceComponent: chip
-                        active: root.canFetchCovers
-                        visible: active
-                        onLoaded: {
-                            item.label = "Portrait covers…"
-                            item.picked.connect(function () { root.portraitsRequested() })
                         }
                     }
                 }

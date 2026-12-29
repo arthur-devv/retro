@@ -16,3 +16,8 @@ var COMPLETION_LABELS = {
     "completed": "Mastered"
 }
 var COMPLETION_ORDER = ["unplayed", "playing", "beaten", "completed"]
+
+var FAVOURITE_OPTIONS = [
+    {key: "favourites", label: "★ Favourites"},
+    {key: "notFavourites", label: "☆ Not favourites"}
+]

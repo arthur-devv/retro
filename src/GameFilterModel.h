@@ -17,6 +17,7 @@ class GameFilterModel : public QSortFilterProxyModel {
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
     Q_PROPERTY(QString collection READ collection WRITE setCollection NOTIFY criteriaChanged)
     Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY criteriaChanged)
+    Q_PROPERTY(FavouriteFilter favouriteFilter READ favouriteFilter WRITE setFavouriteFilter NOTIFY criteriaChanged)
     Q_PROPERTY(bool favouritesOnly READ favouritesOnly WRITE setFavouritesOnly NOTIFY criteriaChanged)
     Q_PROPERTY(QStringList genres READ genres WRITE setGenres NOTIFY criteriaChanged)
     Q_PROPERTY(QStringList decades READ decades WRITE setDecades NOTIFY criteriaChanged)
@@ -28,11 +29,15 @@ class GameFilterModel : public QSortFilterProxyModel {
     Q_PROPERTY(bool sortAscending READ sortAscending WRITE setSortAscending NOTIFY criteriaChanged)
 
 public:
+    enum FavouriteFilter { AnyFavourite, Favourites, NotFavourites };
+    Q_ENUM(FavouriteFilter)
+
     explicit GameFilterModel(QObject* parent = nullptr);
 
     QString collection() const { return m_collection; }
     QString search() const { return m_search; }
-    bool favouritesOnly() const { return m_favouritesOnly; }
+    FavouriteFilter favouriteFilter() const { return m_favouriteFilter; }
+    bool favouritesOnly() const { return m_favouriteFilter == Favourites; }
     QStringList genres() const { return m_genres; }
     QStringList decades() const { return m_decades; }
     QStringList franchises() const { return m_franchises; }
@@ -44,7 +49,8 @@ public:
 
     void setCollection(const QString& v);
     void setSearch(const QString& v);
-    void setFavouritesOnly(bool v);
+    void setFavouriteFilter(FavouriteFilter v);
+    void setFavouritesOnly(bool v) { setFavouriteFilter(v ? Favourites : AnyFavourite); }
     void setGenres(const QStringList& v);
     void setDecades(const QStringList& v);
     void setFranchises(const QStringList& v);
@@ -80,6 +86,7 @@ private:
 
     QString m_collection, m_search, m_completion, m_sortMode = QStringLiteral("franchise");
     QStringList m_genres, m_decades, m_franchises;
-    bool m_favouritesOnly = false, m_playableOnly = false, m_playedOnly = false;
+    FavouriteFilter m_favouriteFilter = AnyFavourite;
+    bool m_playableOnly = false, m_playedOnly = false;
     bool m_ascending = true;
 };

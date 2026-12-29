@@ -319,6 +319,14 @@ void MetadataTests::dynamicGameFiltersFollowProgress()
     game.setFavorite(false);
     QCOMPARE(favourites.rowCount(), 0);
 
+    favourites.setFavouriteFilter(GameFilterModel::NotFavourites);
+    QCOMPARE(favourites.rowCount(), 1);
+    game.setFavorite(true);
+    QCOMPARE(favourites.rowCount(), 0);
+    favourites.setFavouriteFilter(GameFilterModel::AnyFavourite);
+    QCOMPARE(favourites.rowCount(), 1);
+    game.setFavorite(false);
+
     GameFilterModel recent;
     recent.setSourceModel(&source);
     recent.setPlayedOnly(true);
