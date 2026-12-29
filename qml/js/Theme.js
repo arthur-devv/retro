@@ -48,7 +48,8 @@ var color = {
     accentGlow: "#8C82B5FF",
 
     gold:       "#f0c468",
-    good:       "#6fcf97",   // completed
+    good:       "#6fcf97",
+    purple:     "#b48cf2",
     bad:        "#e88a82",   // something failed and needs a look
     shadow:     "#000000",
 

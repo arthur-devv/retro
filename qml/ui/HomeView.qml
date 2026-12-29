@@ -15,6 +15,7 @@ Flickable {
     property var addedModel: null      // every game, newest ROM first
 
     property int owned: 0
+    property int beaten: 0
     property int completed: 0
     property int consoles: 0
     property int playable: 0
@@ -93,6 +94,7 @@ Flickable {
             width: parent.width
             scale_: root.scale_
             owned: root.owned
+            beaten: root.beaten
             completed: root.completed
             consoles: root.consoles
             playable: root.playable

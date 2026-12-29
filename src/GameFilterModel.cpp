@@ -75,6 +75,14 @@ Game* GameFilterModel::get(int row) const
     return index(row, 0).data(Qt::UserRole + 1).value<Game*>();
 }
 
+int GameFilterModel::indexOf(Game* game) const
+{
+    for (int row = 0; game && row < rowCount(); ++row)
+        if (get(row) == game)
+            return row;
+    return -1;
+}
+
 void GameFilterModel::bump()
 {
     invalidate();
@@ -102,15 +110,6 @@ QString GameFilterModel::decadeOf(int year)
     if (year < 1970)
         return {};
     return QString::number((year / 10) * 10) + QStringLiteral("s");
-}
-
-QString GameFilterModel::completionOf(const Game* g)
-{
-    if (!g)
-        return {};
-    if (g->completed())
-        return QStringLiteral("completed");
-    return g->playCount() > 0 ? QStringLiteral("playing") : QStringLiteral("unplayed");
 }
 
 // ── criteria ─────────────────────────────────────────────────────────
@@ -186,7 +185,7 @@ bool GameFilterModel::filterAcceptsRow(int row, const QModelIndex&) const
         return false;
     if (!m_franchises.isEmpty() && !m_franchises.contains(g->franchise()))
         return false;
-    if (!m_completion.isEmpty() && completionOf(g) != m_completion)
+    if (!m_completion.isEmpty() && g->status() != m_completion)
         return false;
 
     return true;
@@ -210,6 +209,12 @@ bool GameFilterModel::lessThan(const QModelIndex& ai, const QModelIndex& bi) con
     } else if (m_sortMode == QLatin1String("lastPlayed")) {
         if (a->lastPlayed() != b->lastPlayed())
             cmp = a->lastPlayed() < b->lastPlayed() ? -1 : 1;
+    } else if (m_sortMode == QLatin1String("status")) {
+        const QString status = a->status();
+        cmp = int(Game::statuses().indexOf(status) - Game::statuses().indexOf(b->status()));
+        // What you are playing starts with what you played last.
+        if (cmp == 0 && status == QLatin1String("playing") && a->lastPlayed() != b->lastPlayed())
+            cmp = a->lastPlayed() > b->lastPlayed() ? -1 : 1;
     } else if (m_sortMode == QLatin1String("playTime")) {
         cmp = a->playTime() - b->playTime();
     } else {

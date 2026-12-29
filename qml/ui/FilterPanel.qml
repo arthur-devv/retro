@@ -18,7 +18,7 @@ FocusScope {
     property var decades: []
     property var franchises: []
     property bool favouritesOnly: false
-    property string completion: ""          // "", unplayed, playing, completed
+    property string completion: ""          // "" or one of F.COMPLETION_ORDER
     property var consoles: []
     property string platform: ""            // short name of the picked console
 
@@ -171,6 +171,7 @@ FocusScope {
             property string label: ""
             property int count: 0
             property bool on: false
+            property string status: ""      // draws its mark
             signal picked()
 
             width: chipRow.width + 20 * root.scale_
@@ -192,6 +193,12 @@ FocusScope {
                 id: chipRow
                 anchors.centerIn: parent
                 spacing: 6 * root.scale_
+                CompletionMark {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: status !== ""
+                    width: 12 * root.scale_
+                    status: parent.parent.status
+                }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     textFormat: Text.PlainText
@@ -274,6 +281,7 @@ FocusScope {
                             sourceComponent: chip
                             onLoaded: {
                                 item.label = F.COMPLETION_LABELS[modelData]
+                                item.status = modelData
                                 item.on = Qt.binding(function () { return root.completion === modelData })
                                 item.picked.connect(function () {
                                     root.completion = (root.completion === modelData) ? "" : modelData

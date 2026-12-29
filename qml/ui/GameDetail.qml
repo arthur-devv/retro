@@ -1,6 +1,7 @@
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import "../js/Theme.js" as T
+import "../js/Filters.js" as F
 
 // Full game page: background art, large cover, a Play button, the metadata
 // Pegasus actually has, and screenshots. Rows with no data are not rendered
@@ -14,9 +15,6 @@ FocusScope {
 
     signal launchRequested(var game)
     signal closed()
-    signal completionToggled(var game)
-
-    property bool completed: false
 
     // Shown under the buttons after a cover is set or reset, so the
     // action reports itself rather than only changing a picture that
@@ -174,7 +172,7 @@ FocusScope {
     readonly property var factRows: {
         if (!game)
             return []
-        // Play time, last played and completion have their own row
+        // Play time and last played have their own row
         // under the Play button, so they are not repeated here.
         var all = [
             { "k": "Released",     "v": T.releaseDate(game) },
@@ -193,14 +191,11 @@ FocusScope {
         return out
     }
 
-    // Play time, last played and where you are with it. Always three
-    // entries: "never played" is a fact worth stating plainly, and a row
+    // Play time, time to beat and last played. Always three entries: "never played" is a fact worth stating plainly, and a row
     // that comes and goes makes the block jump about as you browse.
     readonly property var playRows: {
         if (!game)
             return []
-        var status = root.completed ? "Completed"
-                   : (game.playCount > 0 ? "Playing" : "Not played")
         // Time to beat sits next to your own play time on purpose:
         // the pair is the interesting part. "25 min" means one thing
         // beside a two-hour game and another beside a sixty-hour one.
@@ -211,8 +206,7 @@ FocusScope {
                                         ? T.playTime(game.timeToBeat) : "—",
               "accent": false, "edit": true },
             { "k": "LAST PLAYED", "v": T.lastPlayed(game.lastPlayed) || "Never",
-              "accent": false },
-            { "k": "STATUS",      "v": status, "accent": root.completed }
+              "accent": false }
         ]
     }
 
@@ -640,41 +634,6 @@ FocusScope {
                         }
 
                         Rectangle {
-                            width: 148 * root.scale_
-                            height: 42 * root.scale_
-                            radius: T.metric.radius * root.scale_
-                            color: doneMouse.containsMouse ? T.color.surfaceUp : T.color.surface
-                            border.width: 1
-                            border.color: root.completed ? T.color.good : T.color.line
-                            Behavior on border.color { ColorAnimation { duration: T.anim.fast } }
-
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 8 * root.scale_
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: root.completed ? "✓" : "○"
-                                    font.pixelSize: T.size.medium * root.scale_
-                                    color: root.completed ? T.color.good : T.color.textMid
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: root.completed ? "Completed" : "Mark complete"
-                                    font.family: T.font.ui
-                                    font.pixelSize: T.size.body * root.scale_
-                                    color: T.color.textMid
-                                }
-                            }
-                            MouseArea {
-                                id: doneMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.completionToggled(root.game)
-                            }
-                        }
-
-                        Rectangle {
                             width: 136 * root.scale_
                             height: 42 * root.scale_
                             radius: T.metric.radius * root.scale_
@@ -760,10 +719,59 @@ FocusScope {
                         }
                     }
 
+                    // ── how far you are ──────────────────────────────
+                    Item { width: 1; height: 14 * root.scale_ }
+
+                    Row {
+                        spacing: 6 * root.scale_
+                        Repeater {
+                            model: F.COMPLETION_ORDER
+                            Rectangle {
+                                id: choice
+                                required property string modelData
+                                readonly property bool on: !!root.game && root.game.status === modelData
+                                width: choiceRow.width + 24 * root.scale_
+                                height: 34 * root.scale_
+                                radius: height / 2
+                                color: on ? Qt.alpha(mark.tint, 0.16)
+                                     : choiceMouse.containsMouse ? T.color.surfaceUp : "transparent"
+                                border.width: 1
+                                border.color: on ? mark.tint : T.color.line
+                                Accessible.role: Accessible.RadioButton
+                                Accessible.name: choiceLabel.text
+                                Accessible.checked: on
+
+                                Row {
+                                    id: choiceRow
+                                    anchors.centerIn: parent
+                                    spacing: 8 * root.scale_
+                                    CompletionMark {
+                                        id: mark
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 15 * root.scale_
+                                        status: choice.modelData
+                                    }
+                                    Text {
+                                        id: choiceLabel
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: F.COMPLETION_LABELS[choice.modelData]
+                                        font.family: T.font.ui
+                                        font.pixelSize: T.size.small * root.scale_
+                                        color: choice.on ? T.color.text : T.color.textMid
+                                    }
+                                }
+                                MouseArea {
+                                    id: choiceMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: if (root.game) root.game.status = choice.modelData
+                                }
+                            }
+                        }
+                    }
+
                     // ── how much you have played it ──────────────────
-                    // Pegasus counts play time and sessions itself; the
-                    // completion flag is the theme's, since nothing in
-                    // the library knows whether you finished a game.
                     Item { width: 1; height: 16 * root.scale_ }
 
                     Row {
@@ -1078,6 +1086,15 @@ FocusScope {
             event.accepted = true
             if (root.game)
                 root.game.favorite = !root.game.favorite
+            return
+        }
+        // S, which is also the left stick's click.
+        if (event.key === Qt.Key_S && !event.isAutoRepeat && !root.lightboxOpen) {
+            event.accepted = true
+            if (root.game) {
+                const all = F.COMPLETION_ORDER
+                root.game.status = all[(all.indexOf(root.game.status) + 1) % all.length]
+            }
             return
         }
         if (event.key === Qt.Key_Down) {

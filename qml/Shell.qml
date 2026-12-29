@@ -106,13 +106,6 @@ FocusScope {
             focusShelf()
     }
 
-    // Completion is a property of the game now, persisted beside the
-    // library rather than stringified into a settings blob.
-    function isCompleted(game) { return game ? game.completed === true : false }
-    function toggleCompleted(game) {
-        if (game) game.completed = !game.completed
-    }
-
     // Somewhere to start when you do not know where to start. It opens
     // the page rather than launching: a die roll that drops you
     // straight into an emulator is a worse offer than one that shows
@@ -198,14 +191,6 @@ FocusScope {
         playedOnly: true
         sortMode: "lastPlayed"
         sortAscending: false
-    }
-
-    // Completion is a flag on the game, so the count is a filter like
-    // any other rather than a number kept somewhere in parallel.
-    GameFilter {
-        id: completedGames
-        sourceModel: api.allGames
-        completion: "completed"
     }
 
     // Played but not finished, newest first: the one you are in the
@@ -443,6 +428,7 @@ FocusScope {
         addedModel: addedGames
 
         owned: api.allGames ? api.allGames.count : 0
+        beaten: api.beatenCount
         completed: api.completedCount
         playTimeTotal: api.playTimeTotal
         consoles: root.consoles.length
@@ -770,10 +756,8 @@ FocusScope {
         focus: root.inDetail
         z: 10
 
-        completed: root.detailGame ? root.detailGame.completed : false
         onClosed: root.closeDetail()
         onLaunchRequested: function(game) { root.launch(game) }
-        onCompletionToggled: function(game) { root.toggleCompleted(game) }
     }
 
     // ── what a game needs before it can start ────────────────────────
@@ -847,6 +831,7 @@ FocusScope {
     }
 
     function closeDetail() {
+        grid.select(detailGame)
         detailGame = null
         if (pageOpen && collectionPage.item)
             collectionPage.item.forceActiveFocus()

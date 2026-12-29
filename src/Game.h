@@ -64,7 +64,10 @@ class Game : public QObject {
 
     // Mutable, persisted state.
     Q_PROPERTY(bool favorite  READ favorite  WRITE setFavorite  NOTIFY favoriteChanged)
-    Q_PROPERTY(bool completed READ completed WRITE setCompleted NOTIFY completedChanged)
+    // How far you are: "playing", "unplayed", "beaten" (the main story)
+    // or "completed" (everything). Until you choose one it follows from
+    // whether you have played the game.
+    Q_PROPERTY(QString status READ status WRITE setStatus NOTIFY statusChanged)
     Q_PROPERTY(int  playCount READ playCount NOTIFY statsChanged)
     Q_PROPERTY(int  playTime  READ playTime  NOTIFY statsChanged)
     Q_PROPERTY(QDateTime lastPlayed READ lastPlayed NOTIFY statsChanged)
@@ -107,13 +110,18 @@ public:
                                       && (!m_launchCommand.isEmpty() || !m_emulator.isEmpty()); }
 
     bool favorite() const       { return m_favorite; }
-    bool completed() const      { return m_completed; }
+    // In the order the library sorts them.
+    static const QStringList& statuses();
+    QString status() const;
+    // What you chose, or empty when it follows from your play history.
+    QString chosenStatus() const { return m_status; }
     int  playCount() const      { return m_playCount; }
     int  playTime() const       { return m_playTime; }
     QDateTime lastPlayed() const { return m_lastPlayed; }
 
     void setFavorite(bool v);
-    void setCompleted(bool v);
+    void setStatus(const QString& status);
+    void restoreStatus(const QString& chosen);
     void restoreStats(int count, int seconds, const QDateTime& last);
     void restoreTimeToBeat(int seconds);
     int  ownTimeToBeat() const { return m_ownTimeToBeat; }
@@ -124,7 +132,8 @@ public:
 signals:
     void blockedChanged();
     void favoriteChanged();
-    void completedChanged();
+    void statusChanged();
+    void statusChosen();      // the choice changed, so it needs saving
     void statsChanged();
     void timeToBeatChanged();
     void launchRequested(Game* game);
@@ -139,6 +148,7 @@ private:
     QVariantMap m_assets;
     QString m_legacyScan;
     Collection* m_collection = nullptr;
-    bool m_favorite = false, m_completed = false;
+    bool m_favorite = false;
+    QString m_status;
     int m_playCount = 0, m_playTime = 0;
 };

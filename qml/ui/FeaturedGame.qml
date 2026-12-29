@@ -4,8 +4,8 @@ import "../js/Theme.js" as T
 // Currently playing: the one game you are in the middle of.
 //
 // Not simply the last thing launched — the last thing launched that you
-// have not marked complete. Finishing something should move this on
-// rather than leave the shelf insisting you are still playing it.
+// have not marked beaten or completed. Finishing something should move
+// this on rather than leave the shelf insisting you are still playing it.
 Item {
     id: root
 

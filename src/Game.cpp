@@ -95,12 +95,37 @@ void Game::setFavorite(bool v)
     emit favoriteChanged();
 }
 
-void Game::setCompleted(bool v)
+const QStringList& Game::statuses()
 {
-    if (m_completed == v)
+    static const QStringList all { QStringLiteral("playing"), QStringLiteral("unplayed"),
+                                   QStringLiteral("beaten"), QStringLiteral("completed") };
+    return all;
+}
+
+QString Game::status() const
+{
+    if (!m_status.isEmpty())
+        return m_status;
+    return m_playCount > 0 ? QStringLiteral("playing") : QStringLiteral("unplayed");
+}
+
+void Game::setStatus(const QString& status)
+{
+    if (!statuses().contains(status) || status == this->status())
         return;
-    m_completed = v;
-    emit completedChanged();
+    m_status.clear();
+    if (status != this->status())
+        m_status = status;
+    emit statusChosen();
+    emit statusChanged();
+}
+
+void Game::restoreStatus(const QString& chosen)
+{
+    const QString before = status();
+    m_status = statuses().contains(chosen) ? chosen : QString();
+    if (status() != before)
+        emit statusChanged();
 }
 
 void Game::setTimeToBeat(int seconds)
@@ -119,10 +144,13 @@ void Game::restoreTimeToBeat(int seconds)
 
 void Game::restoreStats(int count, int seconds, const QDateTime& last)
 {
+    const QString before = status();
     m_playCount = qMax(0, count);
     m_playTime = qMax(0, seconds);
     m_lastPlayed = last;
     emit statsChanged();
+    if (status() != before)
+        emit statusChanged();
 }
 
 void Game::recordSession(int seconds)
@@ -131,12 +159,20 @@ void Game::recordSession(int seconds)
     // not play — counting it would make "last played" lie.
     if (seconds < 5)
         return;
+    const QString before = status();
     constexpr int max = std::numeric_limits<int>::max();
     if (m_playCount < max)
         ++m_playCount;
     m_playTime += qMin(seconds, max - m_playTime);
     m_lastPlayed = QDateTime::currentDateTime();
+    // Playing a game set back to "not started" starts it.
+    if (m_status == QLatin1String("unplayed")) {
+        m_status.clear();
+        emit statusChosen();
+    }
     emit statsChanged();
+    if (status() != before)
+        emit statusChanged();
 }
 
 void Game::launch()

@@ -32,6 +32,7 @@ private slots:
     void catalogueMatchesTidiedAndFileTitles();
     void progressSurvivesMultipleWindowsAndReloads();
     void dynamicGameFiltersFollowProgress();
+    void statusIsKeptAndSorted();
     void iiDbConsentAndRequestBoundaries();
     void iiDbAccessErrors();
     void iiDbMissingThumbnailsAndRestart();
@@ -274,7 +275,7 @@ void MetadataTests::progressSurvivesMultipleWindowsAndReloads()
     auto* gameSecond = second.library()->byId(QStringLiteral("race"));
     QVERIFY(gameFirst && gameSecond);
     gameFirst->setFavorite(true);
-    gameSecond->setCompleted(true);
+    gameSecond->setStatus(QStringLiteral("completed"));
     gameSecond->setTimeToBeat(900);
     auto* firstLauncher = first.findChild<Launcher*>();
     auto* secondLauncher = second.findChild<Launcher*>();
@@ -291,7 +292,7 @@ void MetadataTests::progressSurvivesMultipleWindowsAndReloads()
     gameFirst = first.library()->byId(QStringLiteral("race"));
     QVERIFY(gameFirst);
     QVERIFY(gameFirst->favorite());
-    QVERIFY(gameFirst->completed());
+    QCOMPARE(gameFirst->status(), QStringLiteral("completed"));
     QCOMPARE(gameFirst->timeToBeat(), 900);
     QCOMPARE(gameFirst->playCount(), 2);
     QCOMPARE(gameFirst->playTime(), 50);
@@ -324,6 +325,59 @@ void MetadataTests::dynamicGameFiltersFollowProgress()
     QCOMPARE(recent.rowCount(), 0);
     game.recordSession(20);
     QCOMPARE(recent.rowCount(), 1);
+}
+
+void MetadataTests::statusIsKeptAndSorted()
+{
+    QTemporaryDir temp;
+    QVERIFY(temp.isValid());
+    const QString library = temp.filePath(QStringLiteral("library.json"));
+    const QString state = temp.filePath(QStringLiteral("state.json"));
+    QVERIFY(writeFile(library, R"({"collections":[],"games":[
+        {"id":"a","title":"A"},{"id":"b","title":"B"},{"id":"c","title":"C"},
+        {"id":"d","title":"D"},{"id":"e","title":"E"}]})"));
+    // "a" was marked complete by an earlier version.
+    QVERIFY(writeFile(state, R"({"a":{"completed":true,"playCount":2},
+        "d":{"playCount":1,"lastPlayed":"2026-01-01T10:00:00"},
+        "e":{"playCount":1,"lastPlayed":"2026-02-01T10:00:00"}})"));
+    const auto order = [](Api& api) {
+        GameFilterModel sorted;
+        sorted.setSourceModel(api.library()->games());
+        sorted.setSortMode(QStringLiteral("status"));
+        QString ids;
+        for (int i = 0; i < sorted.rowCount(); ++i)
+            ids += sorted.get(i)->id();
+        return ids;
+    };
+    {
+        Api api(library, temp.path(), {}, false);
+        QCOMPARE(order(api), QStringLiteral("edbca"));
+        auto* b = api.library()->byId(QStringLiteral("b"));
+        QCOMPARE(b->status(), QStringLiteral("unplayed"));
+        b->setStatus(QStringLiteral("nonsense"));
+        QCOMPARE(b->status(), QStringLiteral("unplayed"));
+        b->setStatus(QStringLiteral("beaten"));
+        QCOMPARE(order(api), QStringLiteral("edcba"));
+        QCOMPARE(api.beatenCount(), 1);
+        QCOMPARE(api.completedCount(), 1);
+        // Playing a finished game again leaves it finished.
+        b->recordSession(20);
+        QCOMPARE(b->status(), QStringLiteral("beaten"));
+        api.library()->byId(QStringLiteral("a"))->setStatus(QStringLiteral("playing"));
+        api.library()->byId(QStringLiteral("d"))->setStatus(QStringLiteral("unplayed"));
+    }
+    Api api(library, temp.path(), {}, false);
+    const auto status = [&](const char* id) { return api.library()->byId(QLatin1String(id))->status(); };
+    QCOMPARE(status("a"), QStringLiteral("playing"));
+    QCOMPARE(status("b"), QStringLiteral("beaten"));
+    QCOMPARE(status("d"), QStringLiteral("unplayed"));
+    // Starting it again is playing, whatever it was set back to.
+    api.library()->byId(QStringLiteral("d"))->recordSession(20);
+    QCOMPARE(status("d"), QStringLiteral("playing"));
+    QJsonObject saved;
+    QVERIFY(StateFile::read(state, saved));
+    QVERIFY(!saved.value("d").toObject().contains("status"));
+    QVERIFY(!saved.value("a").toObject().value("completed").toBool());
 }
 
 void MetadataTests::iiDbConsentAndRequestBoundaries()

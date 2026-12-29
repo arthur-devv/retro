@@ -4,6 +4,7 @@
 // library already writes a sort title that encodes series, sub-series
 // and release order, so "Franchise" is a plain string comparison.
 var MODES = [
+    { label: "Status",       key: "status",      ascending: true  },
     { label: "Franchise",    key: "franchise",   ascending: true  },
     { label: "Title",        key: "title",       ascending: true  },
     { label: "Release year", key: "releaseYear", ascending: true  },

@@ -7,9 +7,11 @@
 // needs them now — the panel asks the model for its own vocabulary
 // instead of recomputing it over every game on every change.
 
+// The order the library sorts them in; see Game::statuses().
 var COMPLETION_LABELS = {
-    "unplayed":  "Not played",
     "playing":   "Playing",
+    "unplayed":  "Not started",
+    "beaten":    "Beaten",
     "completed": "Completed"
 }
-var COMPLETION_ORDER = ["unplayed", "playing", "completed"]
+var COMPLETION_ORDER = ["playing", "unplayed", "beaten", "completed"]

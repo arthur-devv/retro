@@ -55,6 +55,8 @@ public:
     void setSortAscending(bool v);
 
     Q_INVOKABLE Game* get(int row) const;
+    // Where a game is now, or -1 when it is filtered out.
+    Q_INVOKABLE int indexOf(Game* game) const;
 
     // The vocabulary the filter panel offers, counted from the source.
     Q_INVOKABLE QVariantList genreOptions() const;
@@ -63,7 +65,6 @@ public:
 
     static QStringList genresOf(const QString& field);
     static QString decadeOf(int year);
-    static QString completionOf(const Game* g);
 
 signals:
     void countChanged();

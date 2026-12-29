@@ -42,6 +42,7 @@ class Api : public QObject {
     // Shelf-wide tallies. Summing 117 games in a QML binding would
     // re-run on every unrelated change; these recompute when something
     // that could move them actually moves.
+    Q_PROPERTY(int beatenCount READ beatenCount NOTIFY statsChanged)
     Q_PROPERTY(int completedCount READ completedCount NOTIFY statsChanged)
     Q_PROPERTY(qint64 playTimeTotal READ playTimeTotal NOTIFY statsChanged)
 
@@ -65,6 +66,7 @@ public:
     QString error() const;
     bool playing() const;
     bool refreshing() const { return m_refreshing; }
+    int beatenCount() const;
     int completedCount() const;
     qint64 playTimeTotal() const;
 

@@ -4,7 +4,7 @@ import "../js/Theme.js" as T
 // What the collection is, in four numbers, and how far through it you
 // are underneath them.
 //
-// Completion is a flag you set by hand on the game page, so it counts a
+// Beaten and completed are set by hand on the game page, so they count a
 // deliberate act — not hours, and not a percentage of something nobody
 // decided. Play time is the opposite: the launcher times each session
 // itself, so it is the one figure here you never have to maintain.
@@ -13,12 +13,14 @@ Item {
 
     property real scale_: 1.0
     property int owned: 0
+    property int beaten: 0             // the main story, but not everything
     property int completed: 0
     property int consoles: 0
     property int playable: 0
     property real playTimeTotal: 0     // seconds
 
-    readonly property real fraction: owned > 0 ? completed / owned : 0
+    readonly property int finished: beaten + completed
+    readonly property real fraction: owned > 0 ? finished / owned : 0
     readonly property int percent: Math.round(fraction * 100)
 
     implicitHeight: panel.height
@@ -53,13 +55,12 @@ Item {
                                 + (root.playable < root.owned
                                    ? "  ·  " + (root.owned - root.playable) + " can't launch" : ""),
                           "tint": T.color.text },
+                        { "label": "BEATEN", "value": String(root.beaten),
+                          "note": "main story finished",
+                          "tint": root.beaten > 0 ? T.color.good : T.color.textMid },
                         { "label": "COMPLETED", "value": String(root.completed),
-                          "note": root.owned > 0
-                                  ? (root.owned - root.completed) + " to go" : "",
-                          "tint": root.completed > 0 ? T.color.good : T.color.textMid },
-                        { "label": "COMPLETION", "value": root.percent + "%",
-                          "note": "of the shelf",
-                          "tint": root.completed > 0 ? T.color.good : T.color.textMid },
+                          "note": "everything finished",
+                          "tint": root.completed > 0 ? T.color.purple : T.color.textMid },
                         { "label": "PLAY TIME", "value": T.playTime(root.playTimeTotal) || "—",
                           "note": "tracked by the launcher",
                           "tint": root.playTimeTotal > 0 ? T.color.accent : T.color.textMid }
@@ -141,7 +142,7 @@ Item {
                     Text {
                         anchors.right: parent.right
                         anchors.baseline: progressLabel.baseline
-                        text: root.completed + " / " + root.owned + " completed"
+                        text: root.finished + " / " + root.owned + " finished  ·  " + root.percent + "%"
                         font.family: T.font.ui
                         font.features: T.tabular
                         font.pixelSize: T.size.small * root.scale_
@@ -155,11 +156,12 @@ Item {
                     radius: height / 2
                     color: T.color.glassLift
 
+                    // Completed first, then beaten showing past its end.
                     Rectangle {
-                        // A single completed game out of a hundred is
+                        // A single finished game out of a hundred is
                         // still worth seeing, so the bar never renders
                         // thinner than its own cap.
-                        width: root.completed === 0 ? 0
+                        width: root.finished === 0 ? 0
                              : Math.max(height, parent.width * root.fraction)
                         height: parent.height
                         radius: height / 2
@@ -169,13 +171,24 @@ Item {
                                               easing.type: Easing.OutCubic }
                         }
                     }
+                    Rectangle {
+                        width: root.completed === 0 ? 0
+                             : Math.max(height, parent.width * root.completed / root.owned)
+                        height: parent.height
+                        radius: height / 2
+                        color: T.color.purple
+                        Behavior on width {
+                            NumberAnimation { duration: T.anim.slow
+                                              easing.type: Easing.OutCubic }
+                        }
+                    }
                 }
 
                 Text {
                     width: parent.width
-                    text: root.completed === 0
-                          ? "Mark a game complete on its page to start tracking this."
-                          : "Finish games to increase your overall completion percentage."
+                    text: root.finished === 0
+                          ? "Mark a game beaten or completed on its page to start tracking this."
+                          : "Finish games to increase your overall percentage."
                     font.family: T.font.ui
                     font.pixelSize: T.size.small * root.scale_
                     color: T.color.textDim

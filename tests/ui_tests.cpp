@@ -4,6 +4,7 @@
 #include "Catalogue.h"
 #include "Covers.h"
 #include "Library.h"
+#include "Game.h"
 #include "Frontend.h"
 #include "Memory.h"
 
@@ -46,6 +47,7 @@ private slots:
     void largeLibrary();
     void staysOpenWhilePlaying();
     void recentlyAddedSort();
+    void statusOnTheGamePage();
     void emulatorManagerStates();
     void missingEmulatorPrompt();
     void packagePrompt();
@@ -579,6 +581,67 @@ void UiTests::staysOpenWhilePlaying()
     QCOMPARE(failed.count(), 0);
 }
 
+void UiTests::statusOnTheGamePage()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QFile file(dir.filePath("library.json"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(R"({"collections":[{"shortname":"demo","name":"Demo"}],"games":[
+        {"id":"a","title":"Aster","collection":"demo"},
+        {"id":"b","title":"Bramble","collection":"demo"},
+        {"id":"c","title":"Clover","collection":"demo"}]})");
+    file.close();
+    Api api(file.fileName(), dir.filePath("config"), {}, false);
+    registerRetroTypes();
+    QStringList errors;
+    QQmlApplicationEngine engine;
+    addCoverProvider(engine);
+    connect(&engine, &QQmlEngine::warnings, this, [&errors](const QList<QQmlError>& warnings) {
+        for (const QQmlError& warning : warnings)
+            errors.append(warning.toString());
+    });
+    engine.rootContext()->setContextProperty("api", &api);
+    engine.rootContext()->setContextProperty("screenshotPath", QString());
+    engine.load(QUrl::fromLocalFile(QStringLiteral(RETRO_TEST_QML_DIR "/Main.qml")));
+    QVERIFY2(!engine.rootObjects().isEmpty(), qPrintable(errors.join('\n')));
+    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    window->resize(1280, 720);
+    QVERIFY(QTest::qWaitForWindowActive(window));
+    auto* shell = window->contentItem()->childItems().value(0);
+    QTest::keyClick(window, Qt::Key_E);
+    QQuickItem* grid = nullptr;
+    QTRY_VERIFY((grid = visibleGrid(shell)));
+    QTRY_COMPARE(grid->property("count").toInt(), 3);
+    QVERIFY(visibleText(shell, "Status"));      // the default order
+
+    // Open the first game and mark it beaten: it moves to the end, and
+    // is still the one selected when the page closes.
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(shell->property("inDetail").toBool());
+    QQuickItem* beaten = nullptr;
+    QTRY_VERIFY((beaten = visibleText(shell, "Beaten")) && beaten->width() > 0);
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                      beaten->mapToScene(QPointF(beaten->width() / 2, beaten->height() / 2)).toPoint());
+    auto* game = api.library()->byId(QStringLiteral("a"));
+    QCOMPARE(game->status(), QStringLiteral("beaten"));
+    QTest::keyClick(window, Qt::Key_S);
+    QCOMPARE(game->status(), QStringLiteral("completed"));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(!shell->property("inDetail").toBool());
+    QTRY_COMPARE(grid->property("currentIndex").toInt(), 2);
+
+    // Through the filters.
+    QTest::keyClick(window, Qt::Key_T);
+    QQuickItem* chip = nullptr;
+    QTRY_VERIFY((chip = visibleText(shell, "Not started")) && chip->width() > 0);
+    QTest::qWait(300);
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                      chip->mapToScene(QPointF(chip->width() / 2, chip->height() / 2)).toPoint());
+    QTRY_COMPARE(grid->property("count").toInt(), 2);
+    QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
+}
+
 void UiTests::recentlyAddedSort()
 {
     QTemporaryDir dir;
@@ -669,7 +732,7 @@ void UiTests::recentlyAddedSort()
 
         if (run == 1) {
             // Cycle back to Play time, then enter the new mode with the sort button.
-            for (int i = 0; i < 5; ++i)
+            for (int i = 0; i < 6; ++i)
                 QTest::keyClick(window, Qt::Key_S);
             QTRY_COMPARE(gridModel->sortMode(), QString("playTime"));
             auto* label = visibleText(shell, "Play time");

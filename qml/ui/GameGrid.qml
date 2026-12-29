@@ -25,6 +25,13 @@ FocusScope {
         return root.model.get(grid.currentIndex)
     }
 
+    // A new status can move a game, so go back to where it is now.
+    function select(game) {
+        const index = root.model ? root.model.indexOf(game) : -1
+        if (index >= 0)
+            grid.currentIndex = index
+    }
+
     function restart() {
         grid.currentIndex = 0
         scroll.stop()

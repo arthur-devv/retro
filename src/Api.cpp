@@ -15,6 +15,7 @@
 
 #include <QFileInfo>
 #include <QQuickWindow>
+#include <algorithm>
 #include <limits>
 
 Api::Api(const QString& libraryPath, const QString& configDir,
@@ -125,13 +126,20 @@ QObject* Api::keysObject() const { return m_keys; }
 QObject* Api::memoryObject() const { return m_memory; }
 QObject* Api::coversObject() const { return m_covers; }
 
+static int countStatus(const QList<Game*>& games, QLatin1String status)
+{
+    return int(std::count_if(games.cbegin(), games.cend(),
+                             [status](const Game* g) { return g->status() == status; }));
+}
+
+int Api::beatenCount() const
+{
+    return countStatus(m_library->games()->games(), QLatin1String("beaten"));
+}
+
 int Api::completedCount() const
 {
-    int n = 0;
-    for (Game* g : m_library->games()->games())
-        if (g->completed())
-            n++;
-    return n;
+    return countStatus(m_library->games()->games(), QLatin1String("completed"));
 }
 
 qint64 Api::playTimeTotal() const
@@ -162,10 +170,14 @@ void Api::wireGames()
         connect(g, &Game::favoriteChanged, this, [this, g]() {
             updateGameState(g, {{QStringLiteral("favorite"), g->favorite()}});
         });
-        connect(g, &Game::completedChanged, this, [this, g]() {
-            updateGameState(g, {{QStringLiteral("completed"), g->completed()}});
+        connect(g, &Game::statusChosen, this, [this, g]() {
+            const QString chosen = g->chosenStatus();
+            // "completed" is what earlier versions read.
+            updateGameState(g, {
+                {QStringLiteral("status"), chosen.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(chosen)},
+                {QStringLiteral("completed"), chosen == QLatin1String("completed")} });
         });
-        connect(g, &Game::completedChanged, this, &Api::statsChanged, Qt::UniqueConnection);
+        connect(g, &Game::statusChanged, this, &Api::statsChanged, Qt::UniqueConnection);
         connect(g, &Game::timeToBeatChanged, this, [this, g]() {
             const int seconds = g->ownTimeToBeat();
             updateGameState(g, {{QStringLiteral("timeToBeat"), seconds > 0
@@ -229,7 +241,8 @@ void Api::loadState()
         if (o.isEmpty())
             continue;
         g->setFavorite(o.value("favorite").toBool());
-        g->setCompleted(o.value("completed").toBool());
+        g->restoreStatus(o.contains("status") ? o.value("status").toString()
+                         : o.value("completed").toBool() ? QStringLiteral("completed") : QString());
         g->restoreTimeToBeat(o.value("timeToBeat").toInt());
         const QString last = o.value("lastPlayed").toString();
         g->restoreStats(qMax(0, o.value("playCount").toInt()),

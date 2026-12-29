@@ -264,7 +264,7 @@ void GameListModel::setGames(const QList<Game*>& games)
             emit dataChanged(item, item);
         };
         connect(game, &Game::favoriteChanged, this, notify);
-        connect(game, &Game::completedChanged, this, notify);
+        connect(game, &Game::statusChanged, this, notify);
         connect(game, &Game::statsChanged, this, notify);
         connect(game, &Game::blockedChanged, this, notify);
     }

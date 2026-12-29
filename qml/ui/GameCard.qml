@@ -13,7 +13,8 @@ Item {
     // A shelf on Home starts the game; the library opens its page.
     property bool clickPlays: false
 
-    readonly property bool completed: game ? game.completed === true : false
+    readonly property string status: game ? game.status : "unplayed"
+    readonly property bool marked: status !== "unplayed"
     readonly property bool hovered: pointed && pointer.containsMouse
 
     signal activated()            // launch now
@@ -94,26 +95,15 @@ Item {
             }
         }
 
-        // ── completed ────────────────────────────────────────────────
-        Rectangle {
-            visible: root.completed
+        // ── status ───────────────────────────────────────────────────
+        // Most of a library is not started, so that one goes unmarked.
+        CompletionMark {
+            visible: root.marked
             anchors.bottom: parent.bottom
             anchors.right: parent.right
             anchors.margins: 7 * root.scale_
             width: 22 * root.scale_
-            height: width
-            radius: width / 2
-            color: T.color.gold
-            border.width: Math.max(1, 1.5 * root.scale_)
-            border.color: Qt.rgba(0, 0, 0, 0.55)
-            Text {
-                anchors.centerIn: parent
-                text: "✓"
-                font.family: T.font.ui
-                font.pixelSize: 12 * root.scale_
-                font.weight: Font.Bold
-                color: T.color.groundDeep
-            }
+            status: root.status
         }
 
         // ── version ──────────────────────────────────────────────────
@@ -125,7 +115,7 @@ Item {
             anchors.left: parent.left
             anchors.margins: 7 * root.scale_
             width: Math.min(versionText.implicitWidth + 12 * root.scale_,
-                            parent.width - (root.completed ? 44 : 14) * root.scale_)
+                            parent.width - (root.marked ? 44 : 14) * root.scale_)
             height: 20 * root.scale_
             radius: height / 2
             color: Qt.rgba(0, 0, 0, 0.72)
