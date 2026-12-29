@@ -6,9 +6,6 @@ import "js/Filters.js" as F
 import "ui"
 
 // ── Retro ─────────────────────────────────────────────────────────
-// iiSU's visual language on the desktop: the pointed-at game's artwork
-// fills the window, blurred, and every control floats on glass above it.
-// Controller hints are replaced by real hover/click targets.
 FocusScope {
     id: root
 
@@ -34,7 +31,6 @@ FocusScope {
         ((height / scale_ - T.metric.topbarH - 4 - 58 - 34 - 4 - 8) / coverRows - T.metric.gap)
         / T.metric.posterRatio
     property var detailGame: null
-    property var hoverGame: null
     property bool filtersOpen: false
     property string picker: ""
     function togglePicker(name) {
@@ -57,10 +53,6 @@ FocusScope {
     // Home is a place with no shelf behind it; anything else is a set
     // of games.
     readonly property bool onHome: collectionKey === "home"
-
-    // The game whose artwork is on the backdrop and whose name is in the
-    // centre pill: the detail page's game, else whatever is pointed at.
-    readonly property var focusGame: inDetail ? detailGame : hoverGame
 
     function open(key) {
         collectionKey = key
@@ -244,11 +236,7 @@ FocusScope {
     }
 
     // ── backdrop ─────────────────────────────────────────────────────
-    Backdrop {
-        anchors.fill: parent
-        game: root.focusGame
-        scale_: root.scale_
-    }
+    Backdrop {}
 
     // ── top bar ──────────────────────────────────────────────────────
     // Navigation, search, library filters, sorting and settings.
@@ -324,28 +312,19 @@ FocusScope {
                 value: filterPanel.completion || filterPanel.favouriteFilter
                 readonly property int extra: filterPanel.genres.length + filterPanel.decades.length
                     + filterPanel.franchises.length + (filterPanel.completion && filterPanel.favouriteFilter ? 1 : 0)
-                label: (F.COMPLETION_LABELS[value] || (value === "notFavourites" ? "Not favourites" : value ? "Favourites" : "All"))
+                label: (F.COMPLETION_LABELS[value] || (value === "notFavourites" ? "Not favourites" : value ? "Favourites" : "Show"))
                        + (extra ? "  +" + extra : "")
                 highlighted: !!value || extra > 0
-                options: [{key: "", label: "All"}].concat(F.FAVOURITE_OPTIONS)
+                options: F.FAVOURITE_OPTIONS.filter(o => o.key === "favourites")
                     .concat(F.COMPLETION_ORDER.map(k => ({key: k, label: F.COMPLETION_LABELS[k], status: k})))
-                    .concat([{key: "more", label: "More filters…"}])
                 expanded: root.picker === "games"
                 onToggle: root.togglePicker("games")
                 onPicked: function(key) {
                     root.picker = ""
                     if (root.onHome) root.open("games")
-                    if (key === "more") {
-                        root.filtersOpen = true
-                        return
-                    }
-                    filterPanel.favouriteFilter = F.FAVOURITE_OPTIONS.some(o => o.key === key) ? key : ""
-                    filterPanel.completion = F.COMPLETION_LABELS[key] ? key : ""
-                    if (!key) {
-                        filterPanel.genres = []
-                        filterPanel.decades = []
-                        filterPanel.franchises = []
-                    }
+                    const next = key === value ? "" : key
+                    filterPanel.favouriteFilter = next === "favourites" ? next : ""
+                    filterPanel.completion = F.COMPLETION_LABELS[next] ? next : ""
                     grid.restart()
                     root.focusShelf()
                 }
@@ -436,11 +415,16 @@ FocusScope {
                 options: T.coverSizeNames.map((name, i) =>
                     ({key: String(i), label: name, note: T.coverRows[i] + " rows"}))
                     .concat(root.canFetchCovers ? [{key: "portraits", label: "Portrait covers…"}] : [])
+                    .concat([{key: "more", label: "More filters…"}])
                 expanded: root.picker === "settings"
                 onToggle: root.togglePicker("settings")
                 onResized: function(size) { root.setCoverSize(size) }
                 onPicked: function(key) {
-                    if (key === "portraits") {
+                    if (key === "more") {
+                        root.picker = ""
+                        if (root.onHome) root.open("games")
+                        root.filtersOpen = true
+                    } else if (key === "portraits") {
                         root.picker = ""
                         root.openPortraits()
                     } else {
@@ -509,7 +493,6 @@ FocusScope {
 
         onLaunchRequested: function(game) { root.launch(game) }
         onDetailsRequested: function(game) { root.openDetail(game) }
-        onHovered: function(game) { root.hoverGame = game }
         onRandomRequested: root.openRandom()
         onCollectionsRequested: root.page = "collections"
         onMissingRequested: root.page = "missing"
@@ -601,7 +584,6 @@ FocusScope {
 
         onLaunchRequested: function(game) { root.launch(game) }
         onDetailsRequested: function(game) { root.openDetail(game) }
-        onHovered: function(game) { root.hoverGame = game }
     }
 
     // ── bottom dock ──────────────────────────────────────────────────

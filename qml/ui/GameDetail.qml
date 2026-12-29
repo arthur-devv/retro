@@ -297,22 +297,7 @@ FocusScope {
         return game.summary || game.description || ""
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: T.color.bg
-    }
-
-    // The game page sits on the same charcoal as everywhere else. The
-    // artwork lives in the cover and the media strip below, not behind
-    // the text — which keeps contrast identical on every game.
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "#1d2126" }
-            GradientStop { position: 0.6; color: T.color.ground }
-            GradientStop { position: 1.0; color: "#17191d" }
-        }
-    }
+    Backdrop {}
 
     // ── top bar ──────────────────────────────────────────────────────
     Item {

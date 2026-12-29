@@ -494,7 +494,11 @@ void UiTests::shelfNavigation()
     QTest::keyClick(window, Qt::Key_Escape);
     QTest::keyClick(window, Qt::Key_T);
     QTRY_COMPARE(shell->property("picker").toString(), QString("games"));
-    QTest::keyClick(window, Qt::Key_Up); // Wrap from All to More filters.
+    QTest::keyClick(window, Qt::Key_Q);
+    QTRY_COMPARE(shell->property("picker").toString(), QString("settings"));
+    // From Medium, move up through Small and Smallest, then wrap to More filters.
+    for (int i = 0; i < 3; ++i)
+        QTest::keyClick(window, Qt::Key_Up);
     QTest::keyClick(window, Qt::Key_Return);
     QTRY_VERIFY(shell->property("filtersOpen").toBool());
     QTest::keyClick(window, Qt::Key_Down);
@@ -652,7 +656,14 @@ void UiTests::statusOnTheGamePage()
                           item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
         return true;
     };
-    QVERIFY(clickText("All"));
+    QVERIFY(clickText("Show"));
+    auto* picker = shell->findChild<QQuickItem*>("gamePicker");
+    QVERIFY(picker);
+    const auto options = picker->property("options").value<QJSValue>().toVariant().toList();
+    QStringList labels;
+    for (const auto& option : options)
+        labels.append(option.toMap().value("label").toString());
+    QCOMPARE(labels, QStringList({"★ Favourites", "Not started", "Playing", "Beaten", "Mastered"}));
     QQuickItem* chip = nullptr;
     QTRY_VERIFY((chip = visibleText(shell, "Not started")) && chip->width() > 0);
     QTest::qWait(300);
@@ -669,12 +680,9 @@ void UiTests::statusOnTheGamePage()
     QVERIFY(clickText("★ Favourites"));
     QTRY_VERIFY(visibleText(shell, "Favourites"));
     QVERIFY(clickText("Favourites"));
-    QTRY_VERIFY(visibleText(shell, "☆ Not favourites"));
-    QVERIFY(clickText("☆ Not favourites"));
-    QTRY_VERIFY(visibleText(shell, "Not favourites"));
-    QVERIFY(clickText("Not favourites"));
-    QTRY_VERIFY(visibleText(shell, "All"));
-    QVERIFY(clickText("All"));
+    QTRY_VERIFY(visibleText(shell, "★ Favourites"));
+    QVERIFY(clickText("★ Favourites")); // Selecting it again removes the filter.
+    QTRY_VERIFY(visibleText(shell, "Show"));
     QTRY_COMPARE(grid->property("count").toInt(), 3);
     QVERIFY(clickText("Settings"));
     QTRY_VERIFY(visibleText(shell, "Large"));

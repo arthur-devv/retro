@@ -1,46 +1,27 @@
 .pragma library
 
 // ── Retro ─────────────────────────────────────────────────────────
-// Structure borrowed from iiSU — squircle tiles, a centre title pill, a
-// bottom dock — on a consistent charcoal ground rather than a blurred
-// game backdrop. Artwork belongs on the tiles and the game page; letting
-// it tint the whole frame made contrast drift from game to game.
-//
-// Adapted for desktop: pointer affordances replace controller hints, and
-// tabs in the top bar replace the handheld's category dock.
-
+// Keep the canvas independent of the artwork, including on hover.
 var color = {
-    // ── a near-black ground ──────────────────────────────────────────
-    // The background no longer takes its colour from whatever game is
-    // under the cursor. Surfaces step up in lightness from the ground so
-    // hierarchy reads without needing artwork behind them.
-    //
-    // The steps are small on purpose: against a ground this dark, a
-    // surface only has to lift a little before it reads as a panel, and
-    // the box art is the only thing on the page that should be bright.
-    ground:     "#0a0b0d",   // the whole frontend sits on this
-    groundDeep: "#000000",   // behind the ground: dock strip, lightbox
-    surface:    "#131519",   // top bar, panels, pills
-    surfaceUp:  "#1c1f24",   // hovered row, input field
-    surfacePress: "#24282f",
+    ground:       "#1d2938",
+    groundDeep:   "#0d141e",
+    surface:      "#131a24",
+    surfaceUp:    "#2b3e53",
+    surfacePress: "#364e68",
 
-    // Kept under their old names so components do not all need editing;
-    // they are now solid near-blacks rather than translucent glass.
-    glass:      "#131519",
-    glassSoft:  "#101216",
-    glassLift:  "#1c1f24",
-    glassPress: "#24282f",
+    glass:      "#131a24",
+    glassSoft:  "#0f1721",
+    glassLift:  "#2b3e53",
+    glassPress: "#364e68",
 
-    // Hairlines, a touch lighter than the surface they divide.
-    stroke:     "#262a31",
-    strokeSoft: "#1a1d22",
-    line:       "#262a31",
-    lineSoft:   "#1a1d22",
+    stroke:     "#334356",
+    strokeSoft: "#273648",
+    line:       "#334356",
+    lineSoft:   "#273648",
 
-    // Text
-    text:       "#e8eaee",
-    textMid:    "#a6adb8",
-    textDim:    "#737b86",
+    text:       "#edf3fa",
+    textMid:    "#bdcbdb",
+    textDim:    "#99acc1",
 
     // One accent, unchanged — the desktop's own blue.
     accent:     "#83b5ff",
@@ -53,8 +34,7 @@ var color = {
     bad:        "#e88a82",   // something failed and needs a look
     shadow:     "#000000",
 
-    bg:         "#0a0b0d",
-    bgDeep:     "#000000"
+    bgDeep:     "#0d141e"
 }
 
 var font = {

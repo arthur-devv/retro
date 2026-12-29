@@ -78,7 +78,7 @@ To use folders elsewhere, set `"covers"` or `"screenshots"` on the console to a 
 | Switch between Home and Library | Q / E | Left / right shoulder |
 | Page up or down | Page Up / Page Down | Left / right trigger |
 
-Press `/` to search. Open **All** to choose Favourites, Not favourites or a single progress status. **More filters…** combines filters such as genre and decade. **All consoles** lists your systems by release year, oldest first. With a menu open, use Q/E or LB/RB to switch menus. In the game grid, click to open details or right-click to play. On the Home game cards, click to resume or right-click for details. Click the time-to-beat estimate on a game page to enter a value such as `8h 30m`, `90m` or `2.5h`.
+Press `/` to search. Open **Show** to choose Favourites, Not started, Playing, Beaten or Mastered. Select the same option again to clear it. **Settings → More filters…** combines filters such as genre and decade. **All consoles** lists your systems by release year, oldest first. With a menu open, use Q/E or LB/RB to switch menus. In the game grid, click to open details or right-click to play. On the Home game cards, click to resume or right-click for details. Click the time-to-beat estimate on a game page to enter a value such as `8h 30m`, `90m` or `2.5h`.
 
 Use the game grid sort button or press **S** to cycle through sort modes. **Status** shows the games you are playing first, latest first, then not started, beaten and mastered. **Recently added** shows newer files first, using file modification time rather than the game's release date.
 
