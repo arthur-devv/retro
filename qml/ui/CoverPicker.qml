@@ -466,10 +466,10 @@ FocusScope {
                 height: width
                 radius: width / 2
                 color: closeMouse.containsMouse ? T.color.surfaceUp : "transparent"
-                Text {
+                Icon {
                     anchors.centerIn: parent
-                    text: "✕"
-                    font.pixelSize: T.size.body * root.scale_
+                    name: "close"
+                    size: 16 * root.scale_
                     color: T.color.textMid
                 }
                 MouseArea {
@@ -576,6 +576,7 @@ FocusScope {
             cellWidth: 148 * root.scale_
             cellHeight: 162 * root.scale_
             boundsBehavior: Flickable.StopAtBounds
+            Glide { flick: grid }
             model: root.iidbMode ? iidbModel
                  : root.recentMode ? recentModel : files
 

@@ -22,6 +22,7 @@ add_library(retro_core STATIC
     src/Game.cpp
     src/GameFilterModel.cpp
     src/Gamepad.cpp
+    src/Icons.cpp
     src/IiDB.cpp
     src/Keys.cpp
     src/Launcher.cpp
@@ -35,6 +36,7 @@ add_library(retro_core STATIC
     src/emulators/Installation.cpp
     src/emulators/Jobs.cpp
     src/emulators/Manager.cpp
+    src/emulators/MelonControls.cpp
     src/emulators/Package.cpp
     src/emulators/Payload.cpp
     src/emulators/ProcessSession.cpp

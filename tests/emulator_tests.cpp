@@ -1,5 +1,6 @@
 #include "EmulatorFixture.h"
 #include "Launcher.h"
+#include "emulators/MelonControls.h"
 #include "emulators/Package.h"
 #include "emulators/Payload.h"
 #include "emulators/StandaloneProvider.h"
@@ -30,6 +31,8 @@ private slots:
     void launchArguments_data();
     void launchArguments();
     void launchDetails();
+    void melonControls();
+    void melonControlsAreAddedOnce();
     void launchProblems();
     void readsPackages();
     void packagesAreInstalledThenPlayed();
@@ -334,6 +337,88 @@ void EmulatorTests::launchDetails()
                  .environment.value("APPIMAGE_EXTRACT_AND_RUN"), QString("1"));
     QVERIFY(machine.program("fusermount3"));
     QVERIFY(launchCommand(*definition("cemu"), image, "/a.wua", true, machine.host).environment.isEmpty());
+}
+
+void EmulatorTests::melonControls()
+{
+    // A Switch Pro read by SDL itself: a newer SDL calls the d-pad a hat,
+    // the one in the official release calls it buttons 11 to 14.
+    const QString pro = "0500d71f7e0500000920000000006803,*,a:b0,b:b1,back:b4,dpdown:h0.4,dpleft:h0.8,"
+                        "dpright:h0.2,dpup:h0.1,leftshoulder:b9,leftx:a0,lefty:a1,rightshoulder:b10,"
+                        "start:b6,x:b2,y:b3,misc1:b11,platform:Linux,";
+    QHash<QString, int> expected{ { "A", 0 }, { "B", 1 }, { "X", 2 }, { "Y", 3 }, { "L", 9 }, { "R", 10 },
+                                  { "Select", 4 }, { "Start", 6 }, { "Up", 17891339 }, { "Down", 16842764 },
+                                  { "Left", 1114125 }, { "Right", 65550 } };
+    QCOMPARE(melonButtons(pro, Source::Upstream), expected);
+    expected["Up"] = 0x1110101;
+    expected["Down"] = 0x1010104;
+    expected["Left"] = 0x110108;
+    expected["Right"] = 0x10102;
+    QCOMPARE(melonButtons(pro, Source::Aur), expected);
+
+    // Through the kernel's driver the numbers are the same everywhere.
+    const QString xbox = "030000005e0400008e02000010010000,Xbox 360,a:b0,b:b1,back:b6,dpup:h0.1,leftshoulder:b4,"
+                         "leftx:a0,lefty:a1~,start:b7,x:b2,y:b3,platform:Linux,";
+    const auto buttons = melonButtons(xbox, Source::Upstream);
+    QCOMPARE(buttons, melonButtons(xbox, Source::Flatpak));
+    QCOMPARE(buttons.value("Start"), 7);
+    QCOMPARE(buttons.value("Up"), 0x1010101);   // the axis is upside down
+    QCOMPARE(buttons.value("Down"), 0x111FFFF); // only the stick
+    QVERIFY(!buttons.contains("R"));
+    // A d-pad that is an axis leaves no room for the stick.
+    QCOMPARE(melonButtons("030000005e0400008e02000010010000,x,dpup:-a5,lefty:a1", Source::System).value("Up"),
+             0x511FFFF);
+
+    // Numbers nobody can vouch for are not guessed.
+    QVERIFY(melonButtons({}, Source::Upstream).isEmpty());
+    QVERIFY(melonButtons("garbage", Source::Upstream).isEmpty());
+    QVERIFY(melonButtons(QString(pro).replace("7e050000092", "341200000921"), Source::Upstream).isEmpty());
+
+    const QString unset = "[Instance0.Keyboard]\nA = -1\nHK_Lid = -1\n\n[Instance0.Joystick]\nA = -1\nHK_Lid = 5\n\n[LAN]\nA = 1\n";
+    const QString filled = withMelonControls(unset, expected);
+    QVERIFY(filled.contains("[Instance0.Joystick]\nB = 1\n"));
+    QVERIFY(filled.contains("\nA = 0\nHK_Lid = 5\n\n[LAN]\nA = 1\n"));
+    QVERIFY(filled.contains(QString("\nA = %1\nHK_Lid = -1\n").arg(int(Qt::Key_X))));
+    QCOMPARE(withMelonControls(filled, buttons), filled);
+    // melonDS crashes on saving if the parent section is only implied.
+    QVERIFY(withMelonControls({}, expected).startsWith("[Instance0]\n\n[Instance0.Keyboard]\n"));
+    QCOMPARE(withMelonControls("[Instance0]\nJoystickID = 0\n", expected).count("[Instance0]"), 1);
+    // One button is enough to say the person has been here.
+    const QString own = "[Instance0.Keyboard]\nB = 90\n[Instance0.Joystick]\nA = -1\nB = 7\n";
+    QCOMPARE(withMelonControls(own, expected), own);
+    const QString inlined = "Instance0 = { JoystickID = 0 }\n";
+    QCOMPARE(withMelonControls(inlined, expected), inlined);
+}
+
+void EmulatorTests::melonControlsAreAddedOnce()
+{
+    Machine machine;
+    QVERIFY(machine.program("melonDS"));
+    const StandaloneProvider provider(machine.host);
+    const QString folder = machine.path("home/.config/melonDS/"), path = folder + "melonDS.toml";
+    LaunchRequest request;
+    request.console = "nds";
+    request.file = machine.path("a.nds");
+    const auto prepare = [&]() { delete provider.createSession(request, nullptr); };
+
+    // An older version's settings are melonDS's to import.
+    QVERIFY(Fixture::write(folder + "melonDS.ini", "x"));
+    prepare();
+    QVERIFY(!QFile::exists(path));
+    QVERIFY(QFile::remove(folder + "melonDS.ini"));
+
+    // Without a controller the keyboard is ready, and a controller
+    // connected for a later game still gets its turn.
+    prepare();
+    QVERIFY(Fixture::read(path).contains("[Instance0.Keyboard]"));
+    QVERIFY(!Fixture::read(path).contains("[Instance0.Joystick]"));
+    request.controller = "030000005e0400008e02000010010000,Xbox 360,a:b0,b:b1,";
+    prepare();
+    const QByteArray settings = Fixture::read(path);
+    QVERIFY(settings.contains("[Instance0.Joystick]\nA = 0\nB = 1\n"));
+    request.controller.replace("a:b0", "a:b5");
+    prepare();
+    QCOMPARE(Fixture::read(path), settings);
 }
 
 void EmulatorTests::launchProblems()

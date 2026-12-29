@@ -30,14 +30,8 @@ Item {
             NumberAnimation { duration: T.anim.normal; easing.type: Easing.OutCubic }
         }
 
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: -1 * root.scale_
-            anchors.topMargin: 3 * root.scale_
-            anchors.bottomMargin: -5 * root.scale_
-            radius: root.radius * 1.5
-            color: T.color.shadow
-            opacity: root.lifted ? 0.6 : 0.3
+        SoftShadow {
+            opacity: root.lifted ? 0.95 : 0.5
             Behavior on opacity { NumberAnimation { duration: T.anim.normal } }
         }
 

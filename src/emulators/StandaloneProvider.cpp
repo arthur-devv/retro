@@ -1,4 +1,5 @@
 #include "StandaloneProvider.h"
+#include "MelonControls.h"
 #include "Package.h"
 
 #include <QFile>
@@ -212,6 +213,8 @@ GameSession* StandaloneProvider::createSession(const LaunchRequest& request, QOb
     if (!emulator)
         return nullptr;
     const Installation installation = locate(*emulator, m_host);
+    if (emulator->id == QLatin1String("melonds"))
+        prepareMelonControls(*emulator, installation, request.controller, m_host);
     // A package stands for the copy that was installed from it.
     const QString installed = needsInstall(request, *emulator)
         ? installedProgram(readPackage(request.file), *emulator, installation, m_host) : QString();

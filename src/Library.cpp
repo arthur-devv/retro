@@ -140,7 +140,15 @@ LoadResult readLibrary(const QString& path, bool native)
     QJsonArray normalizedCollections;
     for (const QJsonValue& value : consoles) {
         QJsonObject collection = value.toObject();
-        const QString icon = localAsset(collection.value("icon").toString(), base);
+        QString icon = localAsset(collection.value("icon").toString(), base);
+        // Prefer a dark variant without replacing the exporter's original artwork.
+        if (!icon.isEmpty()) {
+            const QFileInfo original(icon);
+            const QString dark = localAsset(QStringLiteral("dark/") + original.fileName(),
+                                            original.absoluteDir());
+            if (!dark.isEmpty())
+                icon = dark;
+        }
         collection.insert("icon", icon.isEmpty() ? QString()
             : QUrl::fromLocalFile(icon).toString(QUrl::FullyEncoded));
         normalizedCollections.append(collection);

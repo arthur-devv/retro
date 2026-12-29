@@ -211,6 +211,7 @@ FocusScope {
         width: (parent.width - 24 * root.scale_) * 0.58
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        Glide { flick: list }
         model: root.manager.items
         delegate: EmulatorRow {
             width: list.width - 10 * root.scale_
@@ -242,6 +243,7 @@ FocusScope {
         clip: true
         contentHeight: paneColumn.height + 24 * root.scale_
         boundsBehavior: Flickable.StopAtBounds
+        Glide { flick: pane }
         visible: root.current !== null
 
         Column {

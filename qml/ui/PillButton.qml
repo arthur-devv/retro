@@ -20,6 +20,8 @@ Rectangle {
     border.width: primary && selected ? 2 : 1
     border.color: primary ? (selected ? T.color.text : T.color.accent)
                 : selected || mouse.containsMouse ? T.color.accent : T.color.line
+    scale: mouse.pressed ? 0.96 : 1
+    Behavior on scale { NumberAnimation { duration: T.anim.fast } }
     Behavior on color { ColorAnimation { duration: T.anim.fast } }
 
     Accessible.role: Accessible.Button

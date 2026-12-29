@@ -16,7 +16,12 @@ FocusScope {
 
     signal cancelled()
 
-    onVisibleChanged: if (visible) { current = 0; bodyView.contentY = 0 }
+    onVisibleChanged: if (visible) { current = 0; bodyView.contentY = 0; appear.restart() }
+    ParallelAnimation {
+        id: appear
+        NumberAnimation { target: root; property: "opacity"; from: 0; to: 1; duration: T.anim.fast }
+        NumberAnimation { target: card; property: "scale"; from: 0.95; to: 1; duration: T.anim.normal; easing.type: Easing.OutCubic }
+    }
     onActionsChanged: current = Math.max(0, Math.min(current, actions.length - 1))
 
     Keys.onPressed: function(event) {
@@ -39,7 +44,7 @@ FocusScope {
 
     Rectangle {
         anchors.fill: parent
-        color: "#E60B0D11"
+        color: "#C80B1119"
         MouseArea {
             anchors.fill: parent
             hoverEnabled: true
@@ -49,6 +54,7 @@ FocusScope {
     }
 
     Rectangle {
+        id: card
         anchors.centerIn: parent
         width: Math.min(parent.width - 60 * root.scale_, 560 * root.scale_)
         height: column.height + 48 * root.scale_
@@ -57,6 +63,7 @@ FocusScope {
         border.width: 1
         border.color: T.color.stroke
 
+        SoftShadow { z: -1; drop: 12 }
         MouseArea { anchors.fill: parent }
 
         Column {
@@ -85,6 +92,7 @@ FocusScope {
                 visible: root.body !== ""
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                Glide { flick: bodyView }
                 Text {
                     id: bodyText
                     width: parent.width

@@ -55,10 +55,10 @@ Item {
                 font.weight: root.value !== "" ? Font.DemiBold : Font.Normal
                 color: root.value !== "" ? T.color.text : T.color.textMid
             }
-            Text {
+            Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                text: menu.visible ? "▴" : "▾"
-                font.pixelSize: 8 * root.scale_
+                name: "open"
+                size: 13 * root.scale_
                 color: T.color.textDim
             }
         }
@@ -94,6 +94,7 @@ Item {
             anchors.margins: 5 * root.scale_
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+            Glide { flick: list }
             model: {
                 var out = [{ "value": "", "label": "All " + root.label.toLowerCase(),
                              "count": -1 }]

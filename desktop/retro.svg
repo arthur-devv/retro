@@ -1,3 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64" role="img" aria-label="Retro">
-  <path fill="#83b5ff" fill-rule="evenodd" d="M4 60V12H12V4H36C49 4 57 11.5 57 24C57 32.5 52 39 44 41V44H52V52H60V60H40V52H32V44H20V60ZM20 14V35L40 24.5Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 3 64 64" role="img" aria-label="Retro">
+  <defs>
+    <linearGradient id="shell" x1="0" y1="0" x2="0.85" y2="1">
+      <stop stop-color="#65f7ff"/>
+      <stop offset=".45" stop-color="#549aff"/>
+      <stop offset="1" stop-color="#9754ff"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#222851"/>
+      <stop offset="1" stop-color="#10122e"/>
+    </linearGradient>
+  </defs>
+  <path fill="#4834b9" d="M6 27Q8 15 20 15H44Q56 15 58 27L62 48C64 59 52 63 46 55L39 46H25L18 55C12 63 0 59 2 48Z"/>
+  <path fill="url(#shell)" d="M6 23Q8 11 20 11H44Q56 11 58 23L62 44C64 55 52 59 46 51L39 42H25L18 51C12 59 0 55 2 44Z"/>
+  <rect x="9" y="16" width="46" height="22" rx="11" fill="url(#face)"/>
+  <path fill="#ecfbff" d="M18 20H23V24.5H27.5V29.5H23V34H18V29.5H13.5V24.5H18Z"/>
+  <circle cx="39" cy="30" r="4" fill="#ff568c"/>
+  <circle cx="47" cy="24" r="4" fill="#ffce55"/>
 </svg>

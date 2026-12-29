@@ -9,6 +9,7 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <limits>
+#include <utility>
 
 QStringList tokenizeCommand(const QString& command)
 {
@@ -151,6 +152,7 @@ void Launcher::launch(Game* game, bool ignoreFirmware)
         Emulators::LaunchRequest request = launchRequest(game);
         request.fullscreen = m_fullscreen;
         request.ignoreFirmware = ignoreFirmware;
+        request.controller = m_controller;
         const Emulators::LaunchProblem problem = m_provider ? m_provider->check(request)
             : Emulators::LaunchProblem{ Kind::Unsupported, {}, QStringLiteral("No emulator for this game.") };
         if (problem.kind == Kind::NotInstalled || problem.kind == Kind::MissingFirmware
@@ -186,6 +188,19 @@ Emulators::GameSession* Launcher::customSession(Game* game, QString& error)
     return new Emulators::ProcessSession(command, file.absolutePath(), name, this);
 }
 
+Game* Launcher::activeGame() const { return m_game.data(); }
+
+void Launcher::stop(Game* game)
+{
+    if (!game || game != m_game || !m_session)
+        return;
+    const bool force = m_stopping;
+    m_stopping = true;
+    if (!force)
+        emit stoppingChanged();
+    m_session->requestStop(force);
+}
+
 void Launcher::begin(Emulators::GameSession* session, Game* game)
 {
     using Emulators::GameSession;
@@ -204,7 +219,7 @@ void Launcher::begin(Emulators::GameSession* session, Game* game)
     });
     connect(session, &GameSession::ended, this, [this, session](int code, bool crashed) {
         const QPointer<Game> game = m_game;
-        if (crashed || code != 0) {
+        if (!m_stopping && (crashed || code != 0)) {
             const QString known = crashed ? QString() : session->explain(code);
             const QString message = !known.isEmpty() ? known
                 : crashed ? QStringLiteral("%1 stopped unexpectedly.").arg(session->name())
@@ -229,6 +244,9 @@ void Launcher::cleanUp()
 {
     m_session->deleteLater();
     m_session = nullptr;
+    const bool stopped = std::exchange(m_stopping, false);
     m_game.clear();
     emit runningChanged();
+    if (stopped)
+        emit stoppingChanged();
 }

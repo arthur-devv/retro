@@ -8,7 +8,10 @@ Item {
     property real scale_: 1
     property string title
     property string label
+    property url icon: ""
+    readonly property bool iconOnly: String(icon) !== ""
     property var options: []
+    property var selectedConsole: null
     property string value
     property bool expanded: false
     property bool highlighted: false
@@ -20,10 +23,22 @@ Item {
     signal picked(string key)
     signal resized(int size)
 
-    width: Math.min(caption.implicitWidth + 48 * scale_, 188 * scale_)
+    component PickerLogo: ConsoleMark {
+        required property var platform
+        visible: !!platform
+        anchors.verticalCenter: parent.verticalCenter
+        height: width
+        scale_: width / 30
+        image: platform ? platform.icon : ""
+        abbr: platform ? platform.abbr : ""
+        brand: platform ? platform.brand : "other"
+    }
+
+    readonly property real logoSpace: selectedConsole ? 26 * scale_ : 0
+    width: iconOnly ? height : Math.min(caption.implicitWidth + 48 * scale_ + logoSpace, 188 * scale_)
     height: T.metric.pillH * scale_
     Accessible.role: Accessible.ComboBox
-    Accessible.name: title + ": " + label
+    Accessible.name: iconOnly ? label : title + ": " + label
     Accessible.onPressAction: toggle()
 
     Rectangle {
@@ -31,11 +46,27 @@ Item {
         radius: height / 2
         color: hit.containsMouse || picker.expanded ? T.color.glassPress : T.color.glassSoft
         border.color: picker.expanded || picker.highlighted ? T.color.accent : T.color.stroke
+        Behavior on color { ColorAnimation { duration: T.anim.fast } }
+        PickerLogo {
+            objectName: "selectedConsoleLogo"
+            platform: picker.selectedConsole
+            x: 12 * picker.scale_
+            width: 20 * picker.scale_
+        }
+        Image {
+            anchors.centerIn: parent
+            source: picker.icon
+            width: 19 * picker.scale_
+            height: width
+            sourceSize.width: Math.round(width * 2)
+            sourceSize.height: Math.round(height * 2)
+        }
         Text {
             id: caption
+            visible: !picker.iconOnly
             anchors.verticalCenter: parent.verticalCenter
-            x: 14 * picker.scale_
-            width: parent.width - 44 * picker.scale_
+            x: 14 * picker.scale_ + picker.logoSpace
+            width: parent.width - x - 30 * picker.scale_
             text: picker.label
             textFormat: Text.PlainText
             elide: Text.ElideRight
@@ -43,13 +74,16 @@ Item {
             font.family: T.font.ui
             font.pixelSize: T.size.small * picker.scale_
         }
-        Text {
+        Icon {
+            visible: !picker.iconOnly
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
-            anchors.rightMargin: 13 * picker.scale_
-            text: picker.expanded ? "▴" : "▾"
+            anchors.rightMargin: 11 * picker.scale_
+            name: "open"
+            size: 15 * picker.scale_
             color: picker.highlighted ? T.color.accent : T.color.textMid
-            font.pixelSize: 12 * picker.scale_
+            rotation: picker.expanded ? 180 : 0
+            Behavior on rotation { NumberAnimation { duration: T.anim.normal; easing.type: Easing.OutCubic } }
         }
         MouseArea {
             id: hit
@@ -64,6 +98,12 @@ Item {
         list.currentIndex = Math.max(0, options.findIndex(o => o.key === value))
         list.positionViewAtIndex(list.currentIndex, ListView.Contain)
         list.forceActiveFocus()
+        appear.restart()
+    }
+    ParallelAnimation {
+        id: appear
+        NumberAnimation { target: panel; property: "opacity"; from: 0; to: 1; duration: T.anim.fast }
+        NumberAnimation { target: panel; property: "scale"; from: 0.96; to: 1; duration: T.anim.normal; easing.type: Easing.OutCubic }
     }
 
     Rectangle {
@@ -79,6 +119,8 @@ Item {
         radius: 14 * picker.scale_
         color: T.color.surface
         border.color: T.color.stroke
+        transformOrigin: Item.TopRight
+        SoftShadow { z: -1; drop: 10 }
         MouseArea { anchors.fill: parent }
         Text {
             x: 18 * picker.scale_
@@ -111,6 +153,7 @@ Item {
             height: parent.height - y - panel.inset
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+            Glide { flick: list }
             model: picker.options
             keyNavigationWraps: true
             Keys.onPressed: function(event) {
@@ -127,6 +170,11 @@ Item {
                 radius: 8 * picker.scale_
                 color: rowHit.containsMouse || ListView.isCurrentItem ? T.color.glassPress
                      : chosen ? T.color.glassSoft : "transparent"
+                PickerLogo {
+                    platform: choice.platform || null
+                    x: 11 * picker.scale_
+                    width: 22 * picker.scale_
+                }
                 CompletionMark {
                     visible: !!choice.status
                     status: choice.status || ""
@@ -135,9 +183,11 @@ Item {
                     width: 13 * picker.scale_
                 }
                 Text {
+                    id: optionLabel
                     anchors.verticalCenter: parent.verticalCenter
-                    x: (choice.status ? 32 : 11) * picker.scale_
-                    width: note.x - x - 6 * picker.scale_
+                    x: (choice.platform ? 42 : choice.status ? 32 : 11) * picker.scale_
+                    width: Math.min(implicitWidth, note.x - x - 6 * picker.scale_
+                                    - (gameCount.visible ? gameCount.width + 7 * picker.scale_ : 0))
                     text: choice.label
                     textFormat: Text.PlainText
                     font.family: T.font.ui
@@ -146,15 +196,36 @@ Item {
                     elide: Text.ElideRight
                 }
                 Text {
+                    id: gameCount
+                    visible: choice.count !== undefined
+                    anchors.left: optionLabel.right
+                    anchors.leftMargin: 7 * picker.scale_
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: String(choice.count ?? "")
+                    font.family: T.font.ui
+                    font.pixelSize: T.size.micro * picker.scale_
+                    font.features: T.tabular
+                    color: T.color.textDim
+                }
+                Text {
                     id: note
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.right: parent.right
                     anchors.rightMargin: 11 * picker.scale_
-                    text: choice.note || (chosen ? "✓" : "")
+                    text: choice.note || ""
                     font.family: T.font.ui
                     font.pixelSize: T.size.small * picker.scale_
                     font.features: T.tabular
                     color: chosen ? T.color.accent : T.color.textDim
+                }
+                Icon {
+                    visible: !!choice.page || (chosen && !choice.note)
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: parent.right
+                    anchors.rightMargin: 10 * picker.scale_
+                    name: choice.page ? "next" : "check"
+                    size: 15 * picker.scale_
+                    color: choice.page ? T.color.textDim : T.color.accent
                 }
                 MouseArea {
                     id: rowHit

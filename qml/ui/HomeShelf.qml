@@ -1,7 +1,7 @@
 import QtQuick
 import "../js/Theme.js" as T
 
-// A row of games under a heading: continue playing, recently added,
+// A row of games under a heading: continue playing, new to library,
 // whatever the home screen wants to put in front of you.
 //
 // Deliberately different from the grid: a click here LAUNCHES rather
@@ -17,27 +17,25 @@ Item {
 
     property real scale_: 1.0
     property var model: null
-    // Where in the model to begin. Continue Playing starts at 1 when
-    // the game at 0 is already the featured one above it — the same
-    // card twice, a hand's width apart, reads as a bug.
-    property int startIndex: 0
+    property int limit: fits
     property var covers: null
     property int selectedIndex: -1
 
-    property string title: "CONTINUE PLAYING"
+    property string title: "Continue playing"
     property string hint: "click to resume"
     // The same covers in the same columns as the library.
     property real tile: 132
     readonly property int gap: Math.round(T.metric.gap * scale_)
-    readonly property int cardWidth: T.tileFor(width, tile * scale_, gap)
+    readonly property int cardWidth: Math.max(1, Math.floor((width + gap) / limit) - gap)
     readonly property int fits: T.columnsFor(width, tile * scale_, gap)
     readonly property int shown:
-        model ? Math.max(0, Math.min(fits, model.count - startIndex)) : 0
+        model ? Math.max(0, Math.min(limit, model.count)) : 0
     readonly property bool hasAny: shown > 0
     readonly property int navCount: shown
+    readonly property real top_: cards.y
 
     function open(index) {
-        const game = model.get(index + startIndex)
+        const game = model.get(index)
         if (game)
             detailsRequested(game)
     }
@@ -50,31 +48,11 @@ Item {
     height: hasAny ? header.height + cards.anchors.topMargin + cards.height : 0
     implicitHeight: height
 
-    Row {
+    SectionTitle {
         id: header
-        anchors.top: parent.top
-        anchors.left: parent.left
-        height: 18 * root.scale_
-        spacing: 9 * root.scale_
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.title
-            font.family: T.font.ui
-            font.pixelSize: T.size.micro * root.scale_
-            font.weight: Font.Bold
-            font.letterSpacing: 1.5 * root.scale_
-            color: T.color.textDim
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.hint
-            visible: text !== ""
-            font.family: T.font.ui
-            font.pixelSize: 9 * root.scale_
-            color: T.color.textDim
-            opacity: 0.7
-        }
+        scale_: root.scale_
+        text: root.title
+        note: root.hint
     }
 
     Row {
@@ -90,7 +68,7 @@ Item {
             delegate: GameCard {
                 // .modelData is the Game itself; the row alone is a
                 // wrapper with the roles but none of its methods.
-                game: root.model ? root.model.get(index + root.startIndex) : null
+                game: root.model ? root.model.get(index) : null
                 width: root.cardWidth
                 height: implicitHeight
                 scale_: root.scale_

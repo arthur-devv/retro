@@ -53,6 +53,7 @@ FocusScope {
         keyNavigationEnabled: true
         visible: api.catalogue.loaded
         boundsBehavior: Flickable.StopAtBounds
+        Glide { flick: grid }
         cellWidth: Math.floor(width / Math.max(1, Math.floor(width / (330 * root.scale_))))
         cellHeight: 162 * root.scale_
         model: api.catalogue.franchises

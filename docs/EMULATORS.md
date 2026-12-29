@@ -136,6 +136,7 @@ Installing from official releases was run for every emulator that offers one exc
 ### Known issues
 
 - **Mesen** closes and opens again after its first-run setup, without the game. Retro returns; start the game again.
+- **melonDS** starts with no controls assigned, so Retro adds defaults when you start a game: your controller, with the d-pad and left stick both steering, and the keyboard (arrows, `X` A, `Z` B, `S` X, `A` Y, `Q` L, `W` R, `Enter` Start, `Backspace` Select). It fills in the controller only if it was connected when you started the game, and never changes a device that already has a DS button assigned. Change them in melonDS under Config, Input and hotkeys. A few controllers cannot be matched to the official release and have to be set there.
 - **Snes9x** from Flathub starts with no controls assigned. Set them once under Options, Preferences.
 - **Dolphin** asks for confirmation before it runs an NKit image. The dialog has a box to turn that off.
 - **MAME from Flathub** has not been tried, and neither has installing the MAME package from Retro.

@@ -28,8 +28,13 @@ FocusScope {
     // Home and the collections use the same, so covers match everywhere.
     readonly property int coverRows: T.coverRows[coverSize]
     readonly property real tile:
-        ((height / scale_ - T.metric.topbarH - 4 - 58 - 34 - 4 - 8) / coverRows - T.metric.gap)
+        ((height / scale_ - T.metric.topbarH - 4 - 58 - 8 - 4 - 8) / coverRows - T.metric.gap)
         / T.metric.posterRatio
+    // The collection pages have captions under their covers to make room for.
+    readonly property real captionedTile: tile - 26 / coverRows / T.metric.posterRatio
+    // Home has two shelves to fill the page with, whatever the library shows.
+    readonly property real homeTile: Math.max(120,
+        ((height / scale_ - T.metric.topbarH - 118) / 2 - 38) / T.metric.posterRatio)
     property var detailGame: null
     property bool filtersOpen: false
     property string picker: ""
@@ -239,10 +244,10 @@ FocusScope {
     Backdrop {}
 
     // ── top bar ──────────────────────────────────────────────────────
-    // Navigation, search, library filters, sorting and settings.
+    // Navigation, search, library filters, refresh and settings.
     Item {
         id: topbar
-        readonly property real unit: Math.min(root.scale_, width / 970)
+        readonly property real unit: Math.min(root.scale_, width / 1060)
         readonly property real menuHeight: Math.min(520 * unit, root.height - height - 16 * unit)
         anchors.top: parent.top
         anchors.left: parent.left
@@ -262,12 +267,22 @@ FocusScope {
             }
         }
 
+        Image {
+            id: logo
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.leftMargin: T.metric.pad * topbar.unit
+            width: 34 * topbar.unit
+            height: width
+            source: Qt.resolvedUrl("../desktop/retro.svg")
+            sourceSize: Qt.size(width * 2, height * 2)
+        }
+
         NavBar {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.left: parent.left
-            // The label, not its click area, lines up with the page below.
-            anchors.leftMargin: (T.metric.pad - 12) * topbar.unit
+            anchors.left: logo.right
+            anchors.leftMargin: 6 * topbar.unit
             scale_: topbar.unit
             tabs: [{ key: "home", label: "HOME" }, { key: "games", label: "LIBRARY" }]
             current: root.onHome ? "home" : "games"
@@ -290,7 +305,7 @@ FocusScope {
             SearchField {
                 id: search
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(210, Math.max(118, topbar.width / topbar.unit - 850)) * topbar.unit
+                width: Math.min(210, Math.max(118, topbar.width / topbar.unit - 940)) * topbar.unit
                 onActiveChanged: if (active && (root.filtersOpen || root.picker)) {
                     root.filtersOpen = false
                     root.picker = ""
@@ -315,7 +330,8 @@ FocusScope {
                 label: (F.COMPLETION_LABELS[value] || (value === "notFavourites" ? "Not favourites" : value ? "Favourites" : "Show"))
                        + (extra ? "  +" + extra : "")
                 highlighted: !!value || extra > 0
-                options: F.FAVOURITE_OPTIONS.filter(o => o.key === "favourites")
+                options: [{key: "", label: "All"}]
+                    .concat(F.FAVOURITE_OPTIONS.filter(o => o.key === "favourites"))
                     .concat(F.COMPLETION_ORDER.map(k => ({key: k, label: F.COMPLETION_LABELS[k], status: k})))
                 expanded: root.picker === "games"
                 onToggle: root.togglePicker("games")
@@ -335,13 +351,15 @@ FocusScope {
                 scale_: topbar.unit
                 rightLimit: rightRow.width - x
                 maxHeight: topbar.menuHeight
-                menuWidth: 328
+                menuWidth: 352
+                selectedConsole: root.openConsole
                 title: "Console"
                 label: root.openConsole ? root.openConsole.name : "All consoles"
                 value: filterPanel.platform
                 highlighted: !!value
-                options: [{key: "", label: "All consoles"}].concat(root.consoles.map(c =>
-                    ({key: c.shortName, label: c.name, note: c.year ? String(c.year) : ""})))
+                options: [{key: "", label: "All consoles", count: api.allGames.count}].concat(root.consoles.map(c =>
+                    ({key: c.shortName, label: c.name, platform: c, count: c.count,
+                      note: c.year ? String(c.year) : ""})))
                 expanded: root.picker === "consoles"
                 onToggle: root.togglePicker("consoles")
                 onPicked: function(key) {
@@ -351,54 +369,16 @@ FocusScope {
                 }
             }
 
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: sortRow.width + 24 * topbar.unit
-                height: T.metric.pillH * topbar.unit
-                radius: T.metric.pillRadius * topbar.unit
-                color: sortMouse.containsMouse ? T.color.glassPress : T.color.glassSoft
-                border.width: 1
-                border.color: T.color.stroke
-                Behavior on color {
-                    ColorAnimation { duration: T.anim.fast }
-                }
-
-                Row {
-                    id: sortRow
-                    anchors.centerIn: parent
-                    spacing: 7 * topbar.unit
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Sort.label(root.sortMode)
-                        font.family: T.font.ui
-                        font.pixelSize: T.size.small * topbar.unit
-                        color: T.color.text
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: root.sortAscending ? "↑" : "↓"
-                        font.family: T.font.ui
-                        font.pixelSize: T.size.small * topbar.unit
-                        color: T.color.accent
-                    }
-                }
-
-                MouseArea {
-                    id: sortMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    onClicked: function(mouse) {
-                        root.picker = ""
-                        if (mouse.button === Qt.RightButton) {
-                            root.sortAscending = !root.sortAscending
-                        } else {
-                            root.sortMode = Sort.next(root.sortMode)
-                            root.sortAscending = Sort.defaultAscending(root.sortMode)
-                        }
-                        root.persist()
-                    }
+            IconButton {
+                objectName: "refreshButton"
+                scale_: topbar.unit
+                icon: "refresh"
+                text: api.refreshing ? "Refreshing…" : "Refresh library"
+                spinning: api.refreshing
+                enabled: !api.refreshing
+                onActivated: {
+                    root.picker = ""
+                    api.refreshLibrary()
                 }
             }
 
@@ -411,16 +391,28 @@ FocusScope {
                 sizing: true
                 title: "Cover size"
                 label: "Settings"
+                icon: Qt.resolvedUrl("ui/icons/settings.svg")
                 value: String(root.coverSize)
                 options: T.coverSizeNames.map((name, i) =>
                     ({key: String(i), label: name, note: T.coverRows[i] + " rows"}))
                     .concat(root.canFetchCovers ? [{key: "portraits", label: "Portrait covers…"}] : [])
-                    .concat([{key: "more", label: "More filters…"}])
+                    .concat([
+                        {key: "more", label: "More filters…"},
+                        {key: "collections", label: "Collections", page: true},
+                        {key: "missing", label: "Missing Games", page: true},
+                        {key: "emulators", label: "Emulators", page: true}
+                    ])
                 expanded: root.picker === "settings"
                 onToggle: root.togglePicker("settings")
                 onResized: function(size) { root.setCoverSize(size) }
                 onPicked: function(key) {
-                    if (key === "more") {
+                    if (key === "collections" || key === "missing" || key === "emulators") {
+                        root.picker = ""
+                        if (key === "emulators")
+                            root.openEmulators("")
+                        else
+                            root.page = key
+                    } else if (key === "more") {
                         root.picker = ""
                         if (root.onHome) root.open("games")
                         root.filtersOpen = true
@@ -444,7 +436,7 @@ FocusScope {
         anchors.leftMargin: T.metric.pad * root.scale_
         anchors.rightMargin: T.metric.pad * root.scale_
         anchors.topMargin: 4 * root.scale_
-        // Home opens straight onto its cards; the tab already names it.
+        // Home opens straight onto its stats; the tab already names it.
         height: root.onHome ? 0 : 58 * root.scale_
         scale_: root.scale_
         visible: !root.onHome && !root.inDetail && !root.pageOpen
@@ -464,7 +456,7 @@ FocusScope {
         anchors.topMargin: 8 * root.scale_
         anchors.bottomMargin: 4 * root.scale_
         sideMargin: T.metric.pad * root.scale_
-        tile: root.tile
+        tile: root.homeTile
         scale_: root.scale_
         covers: coverStore
         visible: root.onHome && !root.inDetail && !root.pageOpen
@@ -494,9 +486,6 @@ FocusScope {
         onLaunchRequested: function(game) { root.launch(game) }
         onDetailsRequested: function(game) { root.openDetail(game) }
         onRandomRequested: root.openRandom()
-        onCollectionsRequested: root.page = "collections"
-        onMissingRequested: root.page = "missing"
-        onEmulatorsRequested: root.openEmulators("")
         emptyMessage: api.error
     }
 
@@ -511,11 +500,16 @@ FocusScope {
         z: 6
         active: root.pageOpen && !root.inDetail
         visible: active
+        // A page arrives rather than replacing the last one at once.
+        NumberAnimation on opacity { id: pageIn; from: 0; to: 1; duration: T.anim.normal; running: false }
         sourceComponent: root.page === "collections" ? collectionsPage
                        : root.page === "franchise" ? franchisePage
                        : root.page === "missing" ? missingPage
                        : root.page === "emulators" ? emulatorsPage : null
-        onLoaded: item.forceActiveFocus()
+        onLoaded: {
+            item.forceActiveFocus()
+            pageIn.restart()
+        }
     }
 
     Component {
@@ -534,7 +528,7 @@ FocusScope {
         FranchisePage {
             scale_: root.scale_
             franchise: root.openFranchise
-            tile: root.tile
+            tile: root.captionedTile
             onClosed: root.page = "collections"
             onEntryActivated: function(entry) { root.openCatalogueEntry(entry) }
         }
@@ -543,7 +537,7 @@ FocusScope {
         id: missingPage
         MissingPage {
             scale_: root.scale_
-            tile: root.tile
+            tile: root.captionedTile
             onClosed: root.page = ""
             onEntryActivated: function(entry) { root.openCatalogueEntry(entry) }
         }
@@ -586,122 +580,40 @@ FocusScope {
         onDetailsRequested: function(game) { root.openDetail(game) }
     }
 
-    // ── bottom dock ──────────────────────────────────────────────────
-    // The reference's category dock, reinterpreted as desktop actions.
+    // ── bottom edge ──────────────────────────────────────────────────
     Item {
         id: dock
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         width: parent.width
-        // Was a 62px bar carrying a pill of seven buttons across the
-        // middle. The buttons have moved to the two corners, so this is
-        // now only as tall as a line of hint text — and the grid above
-        // gets the difference, which is what was clipping the last row
-        // of covers.
-        height: 34 * root.scale_
+        height: 8 * root.scale_
         visible: !root.inDetail && !root.pageOpen
         z: 5
 
-        // Pointer hints, where the handheld shows button prompts. Every
-        // action the dock used to offer has a key or a click; the two
-        // hint lines are merged into one so the right corner is free.
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            anchors.leftMargin: T.metric.pad * root.scale_
-            anchors.right: dockTools.left
+        // Fetching covers takes a while, so it says how far it is.
+        Rectangle {
+            anchors.right: parent.right
             anchors.rightMargin: T.metric.pad * root.scale_
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            // With a pad plugged in the keyboard hints are the wrong
-            // advice, so the line says what the buttons do instead.
-            // It is also the only way to tell the pad was seen at all.
-            text: {
-                if (api.pad.connected) {
-                    return "✦  " + api.pad.name + "   ·   "
-                         + "D-pad moves  ·  A opens  ·  B backs out  ·  "
-                         + "X favourites  ·  Y filters  ·  LB/RB switch tabs"
-                }
-                var bits = ["Click opens", "Right-click plays", "/ searches",
-                            "F favourites", "T filters", "+/− cover size", "Q/E switch tabs"]
-                return bits.join("  ·  ")
-            }
-            font.family: T.font.ui
-            font.pixelSize: 9 * root.scale_
-            color: T.color.textDim
-        }
-
-        Row {
-            id: dockTools
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.right: refreshButton.left
-            anchors.rightMargin: 10 * root.scale_
-            spacing: 14 * root.scale_
-
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 12 * root.scale_
+            visible: root.canFetchCovers && api.portraits.busy
+            width: fetching.implicitWidth + 28 * root.scale_
+            height: 32 * root.scale_
+            radius: height / 2
+            color: T.color.surfaceUp
             Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: root.canFetchCovers && (api.portraits.busy || !api.portraits.hasKey)
-                text: visible && api.portraits.busy
-                      ? "Finding covers  " + Math.round(api.portraits.progress * 100) + "%"
-                      : "Find portrait covers"
+                id: fetching
+                anchors.centerIn: parent
+                text: parent.visible ? "Finding covers  " + Math.round(api.portraits.progress * 100) + "%" : ""
                 font.family: T.font.ui
                 font.features: T.tabular
                 font.pixelSize: T.size.small * root.scale_
-                color: portraitMouse.containsMouse ? T.color.text : T.color.textMid
-                MouseArea {
-                    id: portraitMouse
-                    anchors.fill: parent
-                    anchors.margins: -6 * root.scale_
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.openPortraits()
-                }
+                color: T.color.text
             }
-        }
-
-        // ── refresh, bottom right ────────────────────────────────────
-        Rectangle {
-            id: refreshButton
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.right: parent.right
-            anchors.rightMargin: T.metric.pad * root.scale_
-            width: refreshRow.width + 20 * root.scale_
-            height: 26 * root.scale_
-            radius: 13 * root.scale_
-            color: refreshMouse.containsMouse ? T.color.glassPress : T.color.glassSoft
-            border.width: 1
-            border.color: refreshMouse.containsMouse ? T.color.stroke : "transparent"
-            Behavior on color { ColorAnimation { duration: T.anim.fast } }
-
-            Row {
-                id: refreshRow
-                anchors.centerIn: parent
-                spacing: 6 * root.scale_
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "\u27f3"
-                    font.family: T.font.ui
-                    font.pixelSize: T.size.small * root.scale_
-                    color: "#86d7c4"
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: api.refreshing ? "Refreshing…" : "Refresh library"
-                    font.family: T.font.ui
-                    font.pixelSize: T.size.small * root.scale_
-                    color: T.color.textMid
-                }
-            }
-
             MouseArea {
-                id: refreshMouse
                 anchors.fill: parent
-                hoverEnabled: true
-                enabled: !api.refreshing
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    api.refreshLibrary()
-                }
+                onClicked: root.openPortraits()
             }
         }
     }
@@ -751,13 +663,12 @@ FocusScope {
         id: toast
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: dock.top
-        anchors.bottomMargin: 14 * root.scale_
+        anchors.bottomMargin: (opacity * 14 + 8) * root.scale_
         width: Math.min(root.width - 24 * root.scale_, toastText.implicitWidth + 30 * root.scale_)
         height: toastText.height + 18 * root.scale_
         radius: 17 * root.scale_
-        color: T.color.glass
-        border.width: 1
-        border.color: T.color.stroke
+        color: T.color.surfaceUp
+        SoftShadow { z: -1 }
         opacity: 0
         visible: opacity > 0.01
         z: 20
@@ -804,6 +715,17 @@ FocusScope {
 
         onClosed: root.closeDetail()
         onLaunchRequested: function(game) { root.launch(game) }
+        onStopRequested: function(game) { stopPrompt.ask(game) }
+    }
+
+    // ── closing a running game ───────────────────────────────────────
+    StopPrompt {
+        id: stopPrompt
+        anchors.fill: parent
+        scale_: root.scale_
+        visible: false
+        z: 18
+        onClosed: root.closePrompt()
     }
 
     // ── what a game needs before it can start ────────────────────────
@@ -859,6 +781,7 @@ FocusScope {
     function closePrompt() {
         emulatorPrompt.visible = false
         portraitPrompt.visible = false
+        stopPrompt.visible = false
         if (inDetail)
             detail.forceActiveFocus()
         else if (pageOpen && collectionPage.item)
@@ -932,6 +855,8 @@ FocusScope {
             root.sortMode = Sort.next(root.sortMode)
             root.sortAscending = Sort.defaultAscending(root.sortMode)
             root.persist()
+            // Nothing else on the page says what the order is.
+            toast.show("Sorted by " + Sort.label(root.sortMode))
             return
         }
         if (api.keys.isFilters(event) && !event.isAutoRepeat) {

@@ -110,6 +110,7 @@ FocusScope {
             clip: true
             focus: true
             boundsBehavior: Flickable.StopAtBounds
+            Glide { flick: list }
             model: files
 
             delegate: Rectangle {

@@ -41,6 +41,8 @@ public:
 
     bool connected() const { return m_pad != nullptr; }
     QString name() const { return m_name; }
+    // How SDL maps this controller, for emulators that have no defaults.
+    QString mapping() const;
 
     // Where the synthetic key events go.
     void setWindow(QWindow* window);

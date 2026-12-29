@@ -14,6 +14,16 @@ FocusScope {
     property var covers: null          // CoverStore
 
     signal launchRequested(var game)
+    signal stopRequested(var game)
+
+    // This game is the one running now.
+    readonly property bool open: !!game && api.activeGame === game
+    function playOrCancel() {
+        if (open)
+            stopRequested(game)
+        else
+            launchRequested(game)
+    }
     signal closed()
 
     // Shown under the buttons after a cover is set or reset, so the
@@ -110,6 +120,13 @@ FocusScope {
         }
     }
 
+    // From C or a right click on the cover. Not for a game whose art has
+    // nowhere to be written.
+    function changeCover() {
+        if (covers && covers.canEdit(game))
+            coverDialog.open(game)
+    }
+
     function resetCover() {
         if (!covers || !game)
             return
@@ -191,7 +208,19 @@ FocusScope {
         return out
     }
 
-    // Play time, time to beat and last played. Always three entries: "never played" is a fact worth stating plainly, and a row
+    readonly property string emulatorName: {
+        const emulator = game && game.emulator ? api.emulators.find(game.emulator) : null
+        return emulator ? emulator.name : ""
+    }
+    readonly property var ratings: ({
+        perfect:  { label: "Perfect",       level: 5, color: T.color.good },
+        great:    { label: "Great",         level: 4, color: T.color.good },
+        playable: { label: "Playable",      level: 3, color: T.color.accent },
+        issues:   { label: "Has problems",  level: 2, color: T.color.gold },
+        broken:   { label: "Does not run",  level: 1, color: T.color.bad }
+    })
+
+    // Play time, time to beat, last played and how it runs. Always the same entries: "never played" is a fact worth stating plainly, and a row
     // that comes and goes makes the block jump about as you browse.
     readonly property var playRows: {
         if (!game)
@@ -199,14 +228,20 @@ FocusScope {
         // Time to beat sits next to your own play time on purpose:
         // the pair is the interesting part. "25 min" means one thing
         // beside a two-hour game and another beside a sixty-hour one.
+        const runs = game.compatibility
+        const rating = ratings[runs.rating]
         return [
-            { "k": "PLAY TIME",   "v": T.playTime(game.playTime) || "—",
+            { "k": "Play time", "icon": "clock",   "v": T.playTime(game.playTime) || "—",
               "accent": false },
-            { "k": "TIME TO BEAT", "v": game.timeToBeat > 0
-                                        ? T.playTime(game.timeToBeat) : "—",
+            { "k": "Time to beat", "icon": "flag", "v": game.timeToBeat > 0
+                                        ? (game.timeToBeatIsYours ? "" : "About ") + T.playTime(game.timeToBeat) : "—",
               "accent": false, "edit": true },
-            { "k": "LAST PLAYED", "v": T.lastPlayed(game.lastPlayed) || "Never",
-              "accent": false }
+            { "k": "Last played", "icon": "calendar", "v": T.lastPlayed(game.lastPlayed) || "Never",
+              "accent": false },
+            { "k": emulatorName ? "Runs on " + emulatorName : "Emulation", "icon": "games",
+              "v": rating ? rating.label : "Not rated", "accent": false,
+              "tint": rating ? rating.color : T.color.textDim, "level": rating ? rating.level : 0,
+              "note": !rating ? "" : runs.estimate ? "Estimate for this console" : runs.source }
         ]
     }
 
@@ -258,15 +293,13 @@ FocusScope {
     readonly property string boxArtUrl:
         coverKind === "box" ? "" : _asset("boxArt") || (game && game.legacyScan) || ""
 
-    readonly property string coverLabel:
-        coverKind === "own" || coverUrl.indexOf("custom.png") !== -1 ? "YOUR COVER"
-      : coverKind === "fetched" ? "STEAMGRIDDB COVER"
-      : coverKind === "box" ? "ORIGINAL BOX"
-      : coverUrl.indexOf("iisuBoxart.png") !== -1 ? "iiSU COVER" : "COVER"
-
     property int lightboxIndex: -1
     property string lightboxUrl: ""
     readonly property bool lightboxOpen: lightboxIndex >= 0 || lightboxUrl !== ""
+
+    // The strip: the box itself first, then the screenshots.
+    readonly property var media: (boxArtUrl !== "" ? [{ url: boxArtUrl, box: true }] : [])
+        .concat(shots.map((url, i) => ({ url: url, box: false, index: i })))
 
     function openLightbox(i) {
         if (i >= 0 && i < shots.length) {
@@ -299,6 +332,35 @@ FocusScope {
 
     Backdrop {}
 
+    // The cover's own colours, fading into the page behind the masthead.
+    Image {
+        id: glow
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        height: Math.min(parent.height * 0.62, 620 * root.scale_)
+        source: root.visible && root.coverUrl.startsWith("file:")
+                ? "image://covers/" + encodeURIComponent("backdrop:" + root.coverUrl) : ""
+        asynchronous: true
+        fillMode: Image.Stretch
+        opacity: status === Image.Ready ? 0.42 : 0
+        Behavior on opacity { NumberAnimation { duration: T.anim.slow } }
+    }
+    Rectangle {
+        anchors.fill: glow
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.alpha(T.color.ground, 0) }
+            GradientStop { position: 0.5; color: Qt.alpha(T.color.ground, 0.45) }
+            GradientStop { position: 1; color: T.color.ground }
+        }
+    }
+
+    ParallelAnimation {
+        id: appear
+        NumberAnimation { target: flick; property: "opacity"; from: 0; to: 1; duration: T.anim.normal }
+        NumberAnimation { target: body; property: "y"; from: 18 * root.scale_; to: 0; duration: T.anim.slow; easing.type: Easing.OutCubic }
+    }
+
     // ── top bar ──────────────────────────────────────────────────────
     Item {
         id: topbar
@@ -322,11 +384,10 @@ FocusScope {
                 id: backRow
                 anchors.centerIn: parent
                 spacing: 8 * root.scale_
-                Text {
+                Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "←"
-                    font.family: T.font.ui
-                    font.pixelSize: T.size.large * root.scale_
+                    name: "back"
+                    size: 18 * root.scale_
                     color: backMouse.containsMouse ? T.color.text : T.color.textMid
                 }
                 Text {
@@ -334,21 +395,37 @@ FocusScope {
                     text: "Back"
                     font.family: T.font.ui
                     font.pixelSize: T.size.body * root.scale_
+                    font.weight: Font.Medium
                     color: backMouse.containsMouse ? T.color.text : T.color.textMid
                 }
             }
         }
 
-        Text {
+        Row {
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: parent.right
-            anchors.rightMargin: T.metric.pad * root.scale_
-            textFormat: Text.PlainText
-            text: root.systemName
-            font.family: T.font.ui
-            font.pixelSize: T.size.micro * root.scale_
-            font.letterSpacing: 1.2 * root.scale_
-            color: T.color.textDim
+            anchors.rightMargin: (T.metric.pad + 6) * root.scale_
+            spacing: 10 * root.scale_
+            visible: root.systemName !== ""
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: root.systemName
+                font.family: T.font.ui
+                font.pixelSize: T.size.body * root.scale_
+                font.weight: Font.Medium
+                color: T.color.textMid
+            }
+            ConsoleMark {
+                readonly property var console_: root.game ? root.game.collection : null
+                anchors.verticalCenter: parent.verticalCenter
+                width: 32 * root.scale_
+                height: width
+                scale_: width / 30
+                image: console_ ? console_.icon : ""
+                abbr: console_ ? console_.abbr : ""
+                brand: console_ ? console_.brand : "other"
+            }
         }
     }
 
@@ -362,6 +439,7 @@ FocusScope {
         contentHeight: body.height + 56 * root.scale_
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        Glide { id: glide; flick: flick }
         flickDeceleration: 4000
 
         Column {
@@ -385,10 +463,8 @@ FocusScope {
                            body.width * 0.34)
                     readonly property int artHeight: Math.round(artWidth * root.coverRatio)
 
-                    // The framed cover, and beside it the box itself.
-                    width: artWidth + (boxShot.visible
-                           ? boxShot.width + 18 * root.scale_ : 0)
-                    height: artHeight + caption.height + 7 * root.scale_
+                    width: artWidth
+                    height: artHeight
 
                     // Shadow grounds the cover against the blurred art.
                     RectangularGlow {
@@ -409,74 +485,10 @@ FocusScope {
                         art: root.coverUrl
                         title: root.game ? root.game.title : ""
                         detail: root.systemName
-                    }
-
-                    Text {
-                        id: caption
-                        anchors.top: coverArt.bottom
-                        anchors.topMargin: 7 * root.scale_
-                        anchors.left: coverArt.left
-                        width: coverArt.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: root.coverLabel
-                        font.family: T.font.ui
-                        font.pixelSize: 9 * root.scale_
-                        font.letterSpacing: 0.8 * root.scale_
-                        color: T.color.textDim
-                        elide: Text.ElideRight
-                    }
-
-                    // ── the original box ─────────────────────────────
-                    // The photograph of the real thing, next to the
-                    // framed cover made from it. Hidden when the two
-                    // would be the same picture.
-                    Item {
-                        id: boxShot
-                        anchors.top: parent.top
-                        anchors.left: coverArt.right
-                        anchors.leftMargin: 18 * root.scale_
-                        // Box scans are portrait; match the cover's
-                        // height and let the width follow the image.
-                        height: cover.artHeight
-                        width: Math.round(cover.artWidth * 0.78)
-                        visible: root.boxArtUrl !== ""
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: T.metric.cardRadius * root.scale_
-                            color: T.color.glassSoft
-                            border.width: 1
-                            border.color: T.color.lineSoft
-                        }
-
-                        Image {
-                            id: boxImage
-                            anchors.fill: parent
-                            anchors.margins: 6 * root.scale_
-                            source: root.boxArtUrl
-                            fillMode: Image.PreserveAspectFit
-                            asynchronous: true
-                            smooth: true
-                            mipmap: true
-                            sourceSize.width: Math.round(parent.width * 2)
-                        }
-
-                        Text {
-                            anchors.top: parent.bottom
-                            anchors.topMargin: 7 * root.scale_
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            text: "ORIGINAL BOX"
-                            font.family: T.font.ui
-                            font.pixelSize: 9 * root.scale_
-                            font.letterSpacing: 0.8 * root.scale_
-                            color: T.color.textDim
-                        }
-
                         MouseArea {
                             anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.openBoxLightbox()
+                            acceptedButtons: Qt.RightButton
+                            onClicked: root.changeCover()
                         }
                     }
                 }
@@ -564,26 +576,32 @@ FocusScope {
                     Row {
                         spacing: 10 * root.scale_
 
+                        // Play, or Cancel while this game is open.
                         Rectangle {
-                            width: 150 * root.scale_
+                            id: playButton
+                            readonly property var shades: root.open ? T.color.cancel : T.color.play
+                            readonly property real light: playMouse.pressed ? 0.88
+                                                        : playMouse.containsMouse ? 1.12 : 1
+                            width: 176 * root.scale_
                             height: 42 * root.scale_
                             radius: T.metric.radius * root.scale_
-                            color: playMouse.pressed ? T.color.accentDeep
-                                 : playMouse.containsMouse ? Qt.lighter(T.color.accent, 1.08)
-                                 : T.color.accent
-                            Behavior on color {
-                                ColorAnimation { duration: T.anim.fast }
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0; color: Qt.lighter(playButton.shades[0], playButton.light) }
+                                GradientStop { position: 1; color: Qt.lighter(playButton.shades[1], playButton.light) }
                             }
+                            Accessible.role: Accessible.Button
+                            Accessible.name: playLabel.text
 
                             // Focus ring, so controller/keyboard users can
-                            // see that Enter will launch.
+                            // see what Enter will do.
                             Rectangle {
                                 anchors.fill: parent
                                 anchors.margins: -3 * root.scale_
                                 radius: (T.metric.radius + 3) * root.scale_
                                 color: "transparent"
                                 border.width: 2 * root.scale_
-                                border.color: T.color.accent
+                                border.color: playButton.shades[0]
                                 opacity: root.activeFocus ? 0.55 : 0
                                 Behavior on opacity {
                                     NumberAnimation { duration: T.anim.fast }
@@ -593,19 +611,20 @@ FocusScope {
                             Row {
                                 anchors.centerIn: parent
                                 spacing: 9 * root.scale_
-                                Text {
+                                Icon {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "▶"
-                                    font.pixelSize: T.size.body * root.scale_
-                                    color: T.color.bgDeep
+                                    name: root.open ? "close" : "play"
+                                    size: 18 * root.scale_
+                                    color: "white"
                                 }
                                 Text {
+                                    id: playLabel
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "Play"
+                                    text: !root.open ? "Play" : api.stopping ? "Closing…" : "Cancel"
                                     font.family: T.font.ui
                                     font.pixelSize: T.size.medium * root.scale_
                                     font.weight: Font.DemiBold
-                                    color: T.color.bgDeep
+                                    color: "white"
                                 }
                             }
 
@@ -614,92 +633,7 @@ FocusScope {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.launchRequested(root.game)
-                            }
-                        }
-
-                        Rectangle {
-                            width: 136 * root.scale_
-                            height: 42 * root.scale_
-                            radius: T.metric.radius * root.scale_
-                            color: favMouse.containsMouse ? T.color.surfaceUp : T.color.surface
-                            border.width: 1
-                            border.color: T.color.line
-                            Behavior on color {
-                                ColorAnimation { duration: T.anim.fast }
-                            }
-
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 8 * root.scale_
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: (root.game && root.game.favorite) ? "★" : "☆"
-                                    font.pixelSize: T.size.medium * root.scale_
-                                    color: (root.game && root.game.favorite) ? T.color.gold : T.color.textMid
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: (root.game && root.game.favorite) ? "Favourite" : "Add favourite"
-                                    font.family: T.font.ui
-                                    font.pixelSize: T.size.body * root.scale_
-                                    color: T.color.textMid
-                                }
-                            }
-
-                            MouseArea {
-                                id: favMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: if (root.game) root.game.favorite = !root.game.favorite
-                            }
-                        }
-
-                        // ── cover ────────────────────────────────────
-                        // Hidden for a game whose art folder we were not
-                        // told about: an older metadata file predates
-                        // x-artdir, and there would be nowhere to write.
-                        Rectangle {
-                            visible: root.covers && root.covers.canEdit(root.game)
-                            width: 132 * root.scale_
-                            height: 42 * root.scale_
-                            radius: T.metric.radius * root.scale_
-                            color: coverMouse.containsMouse ? T.color.surfaceUp : T.color.surface
-                            border.width: 1
-                            border.color: T.color.line
-                            Behavior on color { ColorAnimation { duration: T.anim.fast } }
-
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 8 * root.scale_
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "\u25A3"
-                                    font.pixelSize: T.size.medium * root.scale_
-                                    color: T.color.textMid
-                                }
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "Change cover"
-                                    font.family: T.font.ui
-                                    font.pixelSize: T.size.body * root.scale_
-                                    color: T.color.textMid
-                                }
-                            }
-
-                            MouseArea {
-                                id: coverMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                onClicked: {
-                                    if (mouse.button === Qt.RightButton)
-                                        root.resetCover()
-                                    else
-                                        coverDialog.open(root.game)
-                                }
+                                onClicked: root.playOrCancel()
                             }
                         }
                     }
@@ -760,13 +694,13 @@ FocusScope {
                     Item { width: 1; height: 16 * root.scale_ }
 
                     Row {
-                        spacing: 28 * root.scale_
+                        spacing: 34 * root.scale_
 
                         Repeater {
                             model: root.playRows
                             delegate: Column {
                                 id: statCell
-                                spacing: 3 * root.scale_
+                                spacing: 5 * root.scale_
                                 property bool editing: false
                                 // Nothing fills this in for you yet, so
                                 // the one figure you can know yourself is
@@ -774,13 +708,24 @@ FocusScope {
                                 // command line.
                                 readonly property bool editable:
                                     modelData.edit === true
+                                readonly property int level: modelData.level || 0
+                                readonly property color tint: modelData.tint || T.color.text
 
-                                Text {
-                                    text: modelData.k
-                                    font.family: T.font.ui
-                                    font.pixelSize: 9 * root.scale_
-                                    font.letterSpacing: 0.9 * root.scale_
-                                    color: T.color.textDim
+                                Row {
+                                    spacing: 6 * root.scale_
+                                    Icon {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        name: modelData.icon
+                                        size: 14 * root.scale_
+                                        color: T.color.textDim
+                                    }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: modelData.k
+                                        font.family: T.font.ui
+                                        font.pixelSize: T.size.small * root.scale_
+                                        color: T.color.textDim
+                                    }
                                 }
 
                                 Item {
@@ -796,9 +741,29 @@ FocusScope {
                                         font.family: T.font.ui
                                         font.pixelSize: T.size.medium * root.scale_
                                         font.weight: Font.DemiBold
-                                        color: modelData.accent ? T.color.good
+                                        color: modelData.tint ? modelData.tint
+                                             : modelData.accent ? T.color.good
                                              : (statCell.editable && statHover.hovered)
                                                ? T.color.accent : T.color.text
+                                    }
+
+                                    // The rating again, as bars.
+                                    Row {
+                                        anchors.left: statValue.right
+                                        anchors.leftMargin: 12 * root.scale_
+                                        anchors.verticalCenter: statValue.verticalCenter
+                                        spacing: 3 * root.scale_
+                                        visible: modelData.level > 0
+                                        Repeater {
+                                            model: modelData.level > 0 ? 5 : 0
+                                            Rectangle {
+                                                required property int index
+                                                width: 12 * root.scale_
+                                                height: 5 * root.scale_
+                                                radius: height / 2
+                                                color: index < statCell.level ? statCell.tint : T.color.line
+                                            }
+                                        }
                                     }
 
                                     HoverHandler {
@@ -827,12 +792,20 @@ FocusScope {
                                         property var cell: statCell
                                     }
                                 }
+
+                                Text {
+                                    visible: !!modelData.note
+                                    textFormat: Text.PlainText
+                                    text: modelData.note || ""
+                                    font.family: T.font.ui
+                                    font.pixelSize: T.size.micro * root.scale_
+                                    color: T.color.textDim
+                                }
                             }
                         }
                     }
 
-                    // Outcome of the last cover change, and the hint that
-                    // right-click is how you undo one.
+                    // Outcome of the last cover change.
                     Text {
                         visible: text !== ""
                         width: root.measure
@@ -861,7 +834,7 @@ FocusScope {
                         // The card uses the width the column has; the
                         // prose inside does not, because a 110-character
                         // line is not easier to read for being wider.
-                        width: Math.min(parent.width, 980 * root.scale_)
+                        width: parent.width
                         height: aboutCol.implicitHeight + 2 * aboutCol.pad
                         visible: root.descText !== "" || root.factRows.length > 0
                         radius: T.metric.panelRadius * root.scale_
@@ -958,28 +931,12 @@ FocusScope {
             Column {
                 width: body.width
                 spacing: 12 * root.scale_
-                visible: root.shots.length > 0
+                visible: root.media.length > 0
 
-                Row {
-                    spacing: 10 * root.scale_
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "MEDIA"
-                        font.family: T.font.ui
-                        font.pixelSize: T.size.micro * root.scale_
-                        font.weight: Font.Bold
-                        font.letterSpacing: 1.4 * root.scale_
-                        color: T.color.textDim
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: T.plural(root.shots.length, "image", "images")
-                        font.family: T.font.ui
-                        font.features: T.tabular
-                        font.pixelSize: T.size.micro * root.scale_
-                        color: T.color.textDim
-                        opacity: 0.7
-                    }
+                SectionTitle {
+                    scale_: root.scale_
+                    text: "Media"
+                    note: T.plural(root.media.length, "image", "images")
                 }
 
                 Flickable {
@@ -996,12 +953,13 @@ FocusScope {
                         spacing: 12 * root.scale_
 
                         Repeater {
-                            model: root.shots
+                            model: root.media
 
                             delegate: Rectangle {
                                 width: 300 * root.scale_
                                 height: Math.round(width * 0.75)
-                                radius: T.metric.cardRadius * root.scale_
+                                // Small, since a picture inside has square corners.
+                                radius: 4 * root.scale_
                                 color: T.color.glass
                                 clip: true
                                 border.width: 1
@@ -1014,7 +972,7 @@ FocusScope {
                                 Image {
                                     anchors.fill: parent
                                     anchors.margins: 1
-                                    source: modelData
+                                    source: modelData.url
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true
                                     // Retro screenshots are tiny; keep the
@@ -1033,12 +991,32 @@ FocusScope {
                                     }
                                 }
 
+                                Rectangle {
+                                    visible: modelData.box
+                                    anchors.left: parent.left
+                                    anchors.bottom: parent.bottom
+                                    anchors.margins: 10 * root.scale_
+                                    width: boxLabel.implicitWidth + 18 * root.scale_
+                                    height: 24 * root.scale_
+                                    radius: height / 2
+                                    color: Qt.alpha(T.color.groundDeep, 0.82)
+                                    Text {
+                                        id: boxLabel
+                                        anchors.centerIn: parent
+                                        text: "Original box"
+                                        font.family: T.font.ui
+                                        font.pixelSize: T.size.micro * root.scale_
+                                        color: T.color.text
+                                    }
+                                }
+
                                 MouseArea {
                                     id: shotMouse
                                     anchors.fill: parent
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.openLightbox(index)
+                                    onClicked: modelData.box ? root.openBoxLightbox()
+                                                             : root.openLightbox(modelData.index)
                                 }
                             }
                         }
@@ -1064,13 +1042,12 @@ FocusScope {
         }
         if (api.keys.isAccept(event) && !event.isAutoRepeat) {
             event.accepted = true
-            root.launchRequested(root.game)
+            root.playOrCancel()
             return
         }
-        if (api.keys.isFilters(event) && !event.isAutoRepeat) {
+        if (event.key === Qt.Key_C && !event.isAutoRepeat && !root.lightboxOpen) {
             event.accepted = true
-            if (root.game)
-                root.game.favorite = !root.game.favorite
+            root.changeCover()
             return
         }
         // S, which is also the left stick's click.
@@ -1084,13 +1061,12 @@ FocusScope {
         }
         if (event.key === Qt.Key_Down) {
             event.accepted = true
-            flick.contentY = Math.min(Math.max(0, flick.contentHeight - flick.height),
-                                      flick.contentY + 80 * root.scale_)
+            glide.to(glide.target + 80 * root.scale_)
             return
         }
         if (event.key === Qt.Key_Up) {
             event.accepted = true
-            flick.contentY = Math.max(0, flick.contentY - 80 * root.scale_)
+            glide.to(glide.target - 80 * root.scale_)
             return
         }
     }
@@ -1102,6 +1078,8 @@ FocusScope {
         lightboxIndex = -1
         lightboxUrl = ""
         coverNote = ""
+        if (game)
+            appear.restart()
     }
 
     // ── screenshot viewer ────────────────────────────────────────────
@@ -1193,11 +1171,10 @@ FocusScope {
                     border.color: T.color.line
                     Behavior on color { ColorAnimation { duration: T.anim.fast } }
 
-                    Text {
+                    Icon {
                         anchors.centerIn: parent
-                        text: modelData === -1 ? "‹" : "›"
-                        font.family: T.font.ui
-                        font.pixelSize: T.size.title * root.scale_
+                        name: modelData === -1 ? "previous" : "next"
+                        size: 26 * root.scale_
                         color: T.color.text
                     }
                     MouseArea {

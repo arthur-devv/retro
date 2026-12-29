@@ -67,11 +67,10 @@ Item {
                 height: width
                 radius: width / 2
                 color: T.color.good
-                Text {
+                Icon {
                     anchors.centerIn: parent
-                    text: "✓"
-                    font.pixelSize: 9.5 * root.scale_
-                    font.weight: Font.Bold
+                    name: "check"
+                    size: 12 * root.scale_
                     color: T.color.groundDeep
                 }
             }
@@ -89,10 +88,10 @@ Item {
                        ? T.color.gold : T.color.groundDeep
                 opacity: root.wished ? 1 : 0.72
 
-                Text {
+                Icon {
                     anchors.centerIn: parent
-                    text: "★"
-                    font.pixelSize: 10 * root.scale_
+                    name: "starred"
+                    size: 12 * root.scale_
                     color: root.wished
                            ? T.color.groundDeep : T.color.text
                 }

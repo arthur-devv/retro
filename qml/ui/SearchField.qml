@@ -31,14 +31,13 @@ FocusScope {
         }
     }
 
-    Text {
+    Icon {
         id: glass
         anchors.left: parent.left
         anchors.leftMargin: 13 * root.scale_
         anchors.verticalCenter: parent.verticalCenter
-        text: "⌕"
-        font.family: T.font.ui
-        font.pixelSize: T.size.medium * root.scale_
+        name: "search"
+        size: 16 * root.scale_
         color: root.active ? T.color.accent : T.color.textDim
     }
 
@@ -76,15 +75,14 @@ FocusScope {
         Keys.onEnterPressed: root.release()
     }
 
-    Text {
+    Icon {
         id: clearBtn
         anchors.right: parent.right
         anchors.rightMargin: 13 * root.scale_
         anchors.verticalCenter: parent.verticalCenter
         visible: input.text.length > 0
-        text: "✕"
-        font.family: T.font.ui
-        font.pixelSize: T.size.small * root.scale_
+        name: "close"
+        size: 14 * root.scale_
         color: clearMouse.containsMouse ? T.color.text : T.color.textDim
 
         MouseArea {

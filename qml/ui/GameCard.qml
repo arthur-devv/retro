@@ -68,12 +68,10 @@ Item {
             opacity: root.clickPlays && root.hovered ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: T.anim.fast } }
-            Text {
+            Icon {
                 anchors.centerIn: parent
-                anchors.horizontalCenterOffset: parent.width * 0.04
-                text: "▶"
-                font.pixelSize: parent.width * 0.4
-                color: T.color.text
+                name: "play"
+                size: parent.width * 0.56
             }
         }
 
@@ -87,10 +85,10 @@ Item {
             height: width
             radius: width / 2
             color: Qt.rgba(0, 0, 0, 0.62)
-            Text {
+            Icon {
                 anchors.centerIn: parent
-                text: "★"
-                font.pixelSize: 12 * root.scale_
+                name: "starred"
+                size: 13 * root.scale_
                 color: T.color.gold
             }
         }

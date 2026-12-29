@@ -66,6 +66,7 @@ FocusScope {
         focus: true
         keyNavigationEnabled: true
         boundsBehavior: Flickable.StopAtBounds
+        Glide { flick: grid; step: grid.cellHeight }
         // Half a gap either side of each cover; the outer halves hang over
         // the page's margins, so the covers line up with the header.
         anchors.leftMargin: -gap / 2
@@ -76,6 +77,7 @@ FocusScope {
         cellHeight: Math.round(tileW * T.metric.posterRatio) + 24 * root.scale_ + gap
         topMargin: 4 * root.scale_
         reuseItems: true
+        cacheBuffer: cellHeight * 6
         model: root.franchise ? root.franchise.games : null
 
         delegate: CatalogueTile {

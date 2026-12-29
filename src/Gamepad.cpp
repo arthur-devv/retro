@@ -34,12 +34,9 @@ struct Cadence {
     qint64 step;    // knocked off each repeat
 };
 
-// The floor is not a taste decision: the grid animates its cursor to
-// the new cell over T.anim.fast, and repeating faster than that
-// restarts the animation before it lands, so the highlight trails
-// behind where you actually are and keeps moving after you let go.
-// These two numbers have to agree — see highlightMoveDuration in
-// GameGrid.qml.
+// The floor is not a taste decision: repeat much faster than the page
+// glides (see Glide.qml) and it trails behind where you actually are, and
+// keeps moving after you let go.
 constexpr Cadence kMove   { 380, 150, 90, 10 };
 constexpr Cadence kShelf  { 420, 260, 120, 18 };
 
@@ -306,6 +303,14 @@ bool Gamepad::openPad(int deviceIndex)
     m_name = n ? QString::fromUtf8(n) : QStringLiteral("Controller");
     emit connectedChanged();
     return true;
+}
+
+QString Gamepad::mapping() const
+{
+    char* text = m_pad ? SDL_GameControllerMapping(static_cast<SDL_GameController*>(m_pad)) : nullptr;
+    const QString result = QString::fromUtf8(text);
+    SDL_free(text);
+    return result;
 }
 
 void Gamepad::openAvailablePad()

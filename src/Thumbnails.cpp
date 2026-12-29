@@ -184,18 +184,21 @@ QImage Thumbnails::load(const QString& id, const QSize& requestedSize)
     // so decoding once more gives back exactly the URL that was sent.
     QString source = QUrl::fromPercentEncoding(id.toUtf8());
     const bool asPoster = source.startsWith(QLatin1String("poster:"));
+    const bool asBackdrop = source.startsWith(QLatin1String("backdrop:"));
     if (asPoster)
         source.remove(0, 7);
+    else if (asBackdrop)
+        source.remove(0, 9);
     const QUrl url(source);
     if (!url.isLocalFile() || !url.host().isEmpty())
         return {};
     const QFileInfo file(url.toLocalFile());
-    const bool misnamed = asPoster && Artwork::isMisnamedJpeg(file);
+    const bool misnamed = (asPoster || asBackdrop) && Artwork::isMisnamedJpeg(file);
     if (!misnamed && !Artwork::isRasterFile(file))
         return {};
 
     // The whole URL, since a replaced cover differs only in its query.
-    const QString key = QStringLiteral("%1 %2 %3 %4x%5").arg(asPoster).arg(url.toString(QUrl::FullyEncoded))
+    const QString key = QStringLiteral("%1 %2 %3 %4x%5").arg(asPoster ? 1 : asBackdrop ? 2 : 0).arg(url.toString(QUrl::FullyEncoded))
         .arg(file.lastModified().toMSecsSinceEpoch())
         .arg(requestedSize.width()).arg(requestedSize.height());
     {
@@ -211,6 +214,17 @@ QImage Thumbnails::load(const QString& id, const QSize& requestedSize)
     if (asPoster) {
         const int width = qBound(16, requestedSize.width(), 2048);
         image = poster(reader, QSize(width, qRound(width / Artwork::posterRatio)));
+    } else if (asBackdrop) {
+        const QSize full = reader.size();
+        if (full.isValid() && full.width() > 192)
+            reader.setScaledSize(full.scaled(192, 1024, Qt::KeepAspectRatio).expandedTo({ 1, 1 }));
+        const QImage art = reader.read();
+        if (!art.isNull()) {
+            QImage solid(art.size(), QImage::Format_RGB32);
+            solid.fill(QColor(0x18, 0x21, 0x2d));
+            QPainter(&solid).drawImage(0, 0, art);
+            image = blurred(filling(solid, { 192, 80 }), 14);
+        }
     } else {
         const QSize full = reader.size();
         // Either side may be left open. Never enlarge: the scene does that.

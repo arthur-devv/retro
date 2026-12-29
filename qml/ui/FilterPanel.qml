@@ -139,11 +139,10 @@ FocusScope {
                     onClicked: root.clearAll()
                 }
             }
-            Text {
+            Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                text: "✕"
-                font.family: T.font.ui
-                font.pixelSize: T.size.medium * root.scale_
+                name: "close"
+                size: 18 * root.scale_
                 color: closeMouse.containsMouse ? T.color.text : T.color.textDim
                 MouseArea {
                     id: closeMouse
@@ -237,6 +236,7 @@ FocusScope {
         contentHeight: body.height
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        Glide { flick: list }
 
         Column {
             id: body

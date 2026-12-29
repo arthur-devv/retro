@@ -18,16 +18,23 @@ class Launcher : public QObject {
 public:
     explicit Launcher(QObject* parent = nullptr);
 
+    Game* activeGame() const;
+    // Close the game. Asking again while it is still closing ends it.
+    void stop(Game* game);
+    bool stopping() const { return m_stopping; }
     bool running() const { return m_session != nullptr; }
     // Who plays the games that have no command of their own. Not owned.
     void setProvider(const Emulators::Provider* provider) { m_provider = provider; }
     void setFullscreen(bool on) { m_fullscreen = on; }
+    // SDL's mapping of the connected controller, empty without one.
+    void setController(const QString& mapping) { m_controller = mapping; }
 
 public slots:
     void launch(Game* game, bool ignoreFirmware = false);
 
 signals:
     void runningChanged();
+    void stoppingChanged();
     void started(Game* game);
     void errorOccurred(const QString& message, Game* game);
     // Not started, for a reason the person can do something about here.
@@ -41,7 +48,9 @@ private:
 
     const Emulators::Provider* m_provider = nullptr;
     Emulators::GameSession* m_session = nullptr;
+    bool m_stopping = false;
     bool m_fullscreen = true;
+    QString m_controller;
     QPointer<Game> m_game;
     QElapsedTimer m_clock;
 };

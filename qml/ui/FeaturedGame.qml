@@ -21,25 +21,13 @@ Item {
     signal hovered(var game)
 
     visible: hasGame
-    height: hasGame ? (header.height + card.height + 14 * scale_) : 0
+    height: hasGame ? (header.height + card.height + 9 * scale_) : 0
     implicitHeight: height
 
-    Row {
+    SectionTitle {
         id: header
-        anchors.top: parent.top
-        anchors.left: parent.left
-        height: 18 * root.scale_
-        spacing: 9 * root.scale_
-
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            text: "CURRENTLY PLAYING"
-            font.family: T.font.ui
-            font.pixelSize: T.size.micro * root.scale_
-            font.weight: Font.Bold
-            font.letterSpacing: 1.5 * root.scale_
-            color: T.color.textDim
-        }
+        scale_: root.scale_
+        text: "Currently playing"
     }
 
     Rectangle {
@@ -73,11 +61,10 @@ Item {
                 opacity: cardMouse.containsMouse ? 0.6 : 0
                 Behavior on opacity { NumberAnimation { duration: T.anim.fast } }
             }
-            Text {
+            Icon {
                 anchors.centerIn: parent
-                text: "▶"
-                font.pixelSize: T.size.hero * root.scale_
-                color: T.color.text
+                name: "play"
+                size: 44 * root.scale_
                 opacity: cardMouse.containsMouse ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: T.anim.fast } }
             }

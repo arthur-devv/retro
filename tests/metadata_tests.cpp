@@ -327,6 +327,14 @@ void MetadataTests::dynamicGameFiltersFollowProgress()
     QCOMPARE(favourites.rowCount(), 1);
     game.setFavorite(false);
 
+    const auto runs = [](const char* json) {
+        return Game(QJsonDocument::fromJson(json).object(), nullptr).compatibility();
+    };
+    QCOMPARE(runs(R"({"compatibility":{"rating":"issues","source":"A list"}})").value("rating").toString(),
+             QStringLiteral("issues"));
+    QVERIFY(runs(R"({"compatibility":{"rating":"superb"}})").isEmpty());
+    QVERIFY(runs("{}").isEmpty());
+
     GameFilterModel recent;
     recent.setSourceModel(&source);
     recent.setPlayedOnly(true);
@@ -359,13 +367,14 @@ void MetadataTests::statusIsKeptAndSorted()
     };
     {
         Api api(library, temp.path(), {}, false);
-        QCOMPARE(order(api), QStringLiteral("edbca"));
+        // "e" was played last, but a series stays in its own order.
+        QCOMPARE(order(api), QStringLiteral("debca"));
         auto* b = api.library()->byId(QStringLiteral("b"));
         QCOMPARE(b->status(), QStringLiteral("unplayed"));
         b->setStatus(QStringLiteral("nonsense"));
         QCOMPARE(b->status(), QStringLiteral("unplayed"));
         b->setStatus(QStringLiteral("beaten"));
-        QCOMPARE(order(api), QStringLiteral("edcba"));
+        QCOMPARE(order(api), QStringLiteral("decba"));
         QCOMPARE(api.beatenCount(), 1);
         QCOMPARE(api.completedCount(), 1);
         // Playing a finished game again leaves it finished.

@@ -39,86 +39,80 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.leftMargin: 24 * root.scale_
-            anchors.rightMargin: 24 * root.scale_
+            anchors.leftMargin: 18 * root.scale_
+            anchors.rightMargin: 18 * root.scale_
             spacing: 18 * root.scale_
 
             // ── the four figures ─────────────────────────────────────
-            Row {
-                spacing: 0
+            Grid {
+                id: figures
+                columns: width < 720 * root.scale_ ? 2 : 4
+                rowSpacing: 16 * root.scale_
                 width: parent.width
 
                 Repeater {
                     model: [
-                        { "label": "TOTAL GAMES", "value": String(root.owned),
+                        { "label": "Games", "value": String(root.owned), "icon": "games",
                           "note": T.plural(root.consoles, "console", "consoles")
                                 + (root.playable < root.owned
                                    ? "  ·  " + (root.owned - root.playable) + " can't launch" : ""),
-                          "tint": T.color.text },
-                        { "label": "BEATEN", "value": String(root.beaten),
-                          "note": "main story finished",
-                          "tint": root.beaten > 0 ? T.color.good : T.color.textMid },
-                        { "label": "MASTERED", "value": String(root.completed),
-                          "note": "everything finished",
-                          "tint": root.completed > 0 ? T.color.purple : T.color.textMid },
-                        { "label": "PLAY TIME", "value": T.playTime(root.playTimeTotal) || "—",
-                          "note": "tracked by the launcher",
-                          "tint": root.playTimeTotal > 0 ? T.color.accent : T.color.textMid }
+                          "tint": T.color.accent },
+                        { "label": "Play time", "value": T.playTime(root.playTimeTotal) || "—", "icon": "clock",
+                          "tint": T.color.gold },
+                        { "label": "Beaten", "value": String(root.beaten), "icon": "flag",
+                          "tint": T.color.good },
+                        { "label": "Mastered", "value": String(root.completed), "icon": "trophy",
+                          "tint": T.color.purple }
                     ]
 
                     delegate: Item {
-                        width: content.width / 4
-                        height: figure.height
+                        width: figures.width / figures.columns
+                        height: Math.max(chip.height, figure.height)
 
+                        Rectangle {
+                            id: chip
+                            width: 38 * root.scale_
+                            height: width
+                            radius: 11 * root.scale_
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: Qt.alpha(modelData.tint, 0.14)
+                            Icon {
+                                anchors.centerIn: parent
+                                name: modelData.icon
+                                size: 20 * root.scale_
+                                color: modelData.tint
+                            }
+                        }
                         Column {
                             id: figure
-                            spacing: 2 * root.scale_
+                            anchors.left: chip.right
+                            anchors.leftMargin: 11 * root.scale_
+                            anchors.right: parent.right
+                                                        anchors.verticalCenter: parent.verticalCenter
 
                             Text {
-                                text: modelData.label
-                                font.family: T.font.ui
-                                font.pixelSize: T.size.micro * root.scale_
-                                font.weight: Font.Bold
-                                font.letterSpacing: 1.2 * root.scale_
-                                color: T.color.textDim
-                            }
-                            Text {
+                                width: parent.width
+                                elide: Text.ElideRight
                                 text: modelData.value
                                 font.family: T.font.display
                                 font.features: T.tabular
-                                font.pixelSize: T.size.hero * root.scale_
+                                font.pixelSize: 21 * root.scale_
                                 font.weight: Font.Bold
-                                font.letterSpacing: -1 * root.scale_
-                                color: modelData.tint
+                                font.letterSpacing: -0.3 * root.scale_
+                                color: T.color.text
                             }
                             Text {
-                                text: modelData.note
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: modelData.label + (modelData.note ? " · " + modelData.note : "")
                                 font.family: T.font.ui
                                 font.features: T.tabular
-                                font.pixelSize: 10.5 * root.scale_
+                                font.pixelSize: T.size.micro * root.scale_
                                 color: T.color.textDim
-                                opacity: 0.85
                             }
-                        }
-
-                        // Hairline between figures, not after the last.
-                        Rectangle {
-                            visible: index < 3
-                            anchors.right: parent.right
-                            anchors.rightMargin: 12 * root.scale_
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 1
-                            height: 58 * root.scale_
-                            color: T.color.strokeSoft
                         }
                     }
                 }
-            }
-
-            Rectangle {
-                width: parent.width
-                height: 1
-                color: T.color.strokeSoft
             }
 
             // ── the bar ──────────────────────────────────────────────
@@ -133,7 +127,7 @@ Item {
                     Text {
                         id: progressLabel
                         anchors.left: parent.left
-                        text: "Collection progress"
+                        text: "Progress"
                         font.family: T.font.ui
                         font.pixelSize: T.size.body * root.scale_
                         font.weight: Font.DemiBold
@@ -152,7 +146,7 @@ Item {
 
                 Rectangle {
                     width: parent.width
-                    height: 7 * root.scale_
+                    height: 6 * root.scale_
                     radius: height / 2
                     color: T.color.glassLift
 
@@ -182,17 +176,6 @@ Item {
                                               easing.type: Easing.OutCubic }
                         }
                     }
-                }
-
-                Text {
-                    width: parent.width
-                    text: root.finished === 0
-                          ? "Mark a game beaten or mastered on its page to start tracking this."
-                          : "Finish games to increase your overall percentage."
-                    font.family: T.font.ui
-                    font.pixelSize: T.size.small * root.scale_
-                    color: T.color.textDim
-                    opacity: 0.85
                 }
             }
         }

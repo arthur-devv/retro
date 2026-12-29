@@ -57,6 +57,7 @@ Api::Api(const QString& libraryPath, const QString& configDir,
         m_gamepad->setActive(!m_launcher->running());
         emit playingChanged();
     });
+    connect(m_launcher, &Launcher::stoppingChanged, this, &Api::stoppingChanged);
     // The emulator can open where it is not seen, on another workspace.
     connect(m_launcher, &Launcher::started, this, [this](Game* game) {
         if (game)
@@ -64,6 +65,10 @@ Api::Api(const QString& libraryPath, const QString& configDir,
     });
 
     m_launcher->setProvider(m_provider.get());
+    m_launcher->setController(m_gamepad->mapping());
+    connect(m_gamepad, &Gamepad::connectedChanged, this, [this]() {
+        m_launcher->setController(m_gamepad->mapping());
+    });
     m_launcher->setFullscreen(m_emulators->fullscreen());
     connect(m_emulators, &Emulators::Manager::settingsChanged, this, [this]() {
         m_launcher->setFullscreen(m_emulators->fullscreen());
@@ -155,6 +160,10 @@ QObject* Api::padObject() const { return m_gamepad; }
 QObject* Api::catalogueObject() const { return m_catalogue; }
 QObject* Api::emulatorsObject() const { return m_emulators; }
 QString Api::home() const { return m_library->homePath(); }
+Game* Api::activeGame() const { return m_launcher->activeGame(); }
+bool Api::stopping() const { return m_launcher->stopping(); }
+void Api::stopGame(Game* game) { m_launcher->stop(game); }
+
 bool Api::playing() const { return m_launcher->running(); }
 QString Api::error() const { return m_library->error(); }
 

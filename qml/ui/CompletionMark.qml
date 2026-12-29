@@ -39,13 +39,11 @@ Rectangle {
         radius: width / 2
         color: root.tint
     }
-    Text {
+    Icon {
         anchors.centerIn: parent
         visible: root.done
-        text: "✓"
-        font.family: T.font.ui
-        font.pixelSize: Math.max(1, root.width * 0.56)
-        font.weight: Font.Bold
+        name: "check"
+        size: root.width * 0.7
         color: T.color.groundDeep
     }
 }

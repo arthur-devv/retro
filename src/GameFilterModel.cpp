@@ -210,11 +210,8 @@ bool GameFilterModel::lessThan(const QModelIndex& ai, const QModelIndex& bi) con
         if (a->lastPlayed() != b->lastPlayed())
             cmp = a->lastPlayed() < b->lastPlayed() ? -1 : 1;
     } else if (m_sortMode == QLatin1String("status")) {
-        const QString status = a->status();
-        cmp = int(Game::statuses().indexOf(status) - Game::statuses().indexOf(b->status()));
-        // What you are playing starts with what you played last.
-        if (cmp == 0 && status == QLatin1String("playing") && a->lastPlayed() != b->lastPlayed())
-            cmp = a->lastPlayed() > b->lastPlayed() ? -1 : 1;
+        // Within a status, by series and in release order, like the rest below.
+        cmp = int(Game::statuses().indexOf(a->status()) - Game::statuses().indexOf(b->status()));
     } else if (m_sortMode == QLatin1String("playTime")) {
         cmp = a->playTime() - b->playTime();
     } else {

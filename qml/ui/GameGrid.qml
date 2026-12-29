@@ -34,8 +34,8 @@ FocusScope {
 
     function restart() {
         grid.currentIndex = 0
-        scroll.stop()
-        grid.contentY = grid.top_
+        glide.stop()
+        grid.contentY = glide.top_
     }
 
     GridView {
@@ -52,7 +52,8 @@ FocusScope {
         model: root.model
         boundsBehavior: Flickable.StopAtBounds
         reuseItems: true
-        cacheBuffer: cellHeight * 2
+        // Building a row takes longer than a frame, so have some ready.
+        cacheBuffer: cellHeight * 6
         currentIndex: 0
 
         readonly property int gap: Math.round(T.metric.gap * root.scale_)
@@ -80,42 +81,42 @@ FocusScope {
         property real pointerX: -1
         property real pointerY: -1
 
-        readonly property real top_: originY - topMargin
-        readonly property real bottom_: Math.max(top_, originY + contentHeight + bottomMargin - height)
-
         function reveal(animated) {
             if (count === 0 || currentIndex < 0)
                 return
             const row = originY + Math.floor(currentIndex / columns) * cellHeight
-            const from = scroll.running ? scroll.to : contentY
+            const from = glide.target
             let to = from
             if (row - topMargin < from)
                 to = row - topMargin
             else if (row + cellHeight > from + height)
                 to = row + cellHeight - height
-            to = Math.max(top_, Math.min(to, bottom_))
+            to = Math.max(glide.top_, Math.min(to, glide.bottom_))
             if (to === from)
                 return
-            scroll.stop()
             if (animated) {
-                scroll.to = to
-                scroll.start()
+                glide.to(to)
             } else {
+                glide.stop()
                 contentY = to
             }
         }
-        NumberAnimation {
-            id: scroll
-            target: grid
-            property: "contentY"
-            // Close to the gamepad's fastest repeat (see kMove in
-            // Gamepad.cpp), so the page keeps up with a held direction.
-            duration: 130
-            easing.type: Easing.OutQuad
+        // A notch is a row, so the page always rests on whole ones.
+        Glide {
+            id: glide
+            flick: grid
+            step: grid.cellHeight
         }
-        onMovementStarted: scroll.stop()
-        onColumnsChanged: Qt.callLater(reveal, false)
-        onCellHeightChanged: Qt.callLater(reveal, false)
+        // A new cover size moves where the rows start, and only laying them
+        // out says to where; scrolling can then move it once more.
+        function hold() {
+            for (let i = 0; i < 2; ++i) {
+                forceLayout()
+                reveal(false)
+            }
+        }
+        onColumnsChanged: Qt.callLater(hold)
+        onCellHeightChanged: Qt.callLater(hold)
         onCurrentIndexChanged: {
             if (!byPointer)
                 reveal(true)

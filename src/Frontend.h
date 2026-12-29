@@ -4,15 +4,17 @@
 #include "Collection.h"
 #include "Game.h"
 #include "GameFilterModel.h"
+#include "Icons.h"
 #include "Thumbnails.h"
 
 #include <QQmlEngine>
 #include <qqml.h>
 
-// The engine owns the provider.
+// The engine owns the providers.
 inline void addCoverProvider(QQmlEngine& engine)
 {
     engine.addImageProvider(QStringLiteral("covers"), new Thumbnails);
+    engine.addImageProvider(QStringLiteral("icons"), new Icons);
 }
 
 inline void registerRetroTypes()

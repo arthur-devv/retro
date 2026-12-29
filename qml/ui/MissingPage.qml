@@ -125,10 +125,10 @@ FocusScope {
                 id: wishRow
                 anchors.centerIn: parent
                 spacing: 6 * root.scale_
-                Text {
+                Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "★"
-                    font.pixelSize: T.size.small * root.scale_
+                    name: "starred"
+                    size: 13 * root.scale_
                     color: parent.parent.on ? T.color.bgDeep : T.color.textMid
                 }
                 Text {
@@ -197,10 +197,10 @@ FocusScope {
                     font.pixelSize: T.size.small * root.scale_
                     color: T.color.textMid
                 }
-                Text {
+                Icon {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: shown.sortAscending ? "↑" : "↓"
-                    font.pixelSize: T.size.small * root.scale_
+                    name: shown.sortAscending ? "up" : "down"
+                    size: 13 * root.scale_
                     color: T.color.textDim
                 }
             }
@@ -265,6 +265,7 @@ FocusScope {
         focus: true
         keyNavigationEnabled: true
         boundsBehavior: Flickable.StopAtBounds
+        Glide { flick: grid; step: grid.cellHeight }
         // Half a gap either side of each cover; the outer halves hang over
         // the page's margins, so the covers line up with the header.
         anchors.leftMargin: -gap / 2
@@ -275,6 +276,7 @@ FocusScope {
         cellHeight: Math.round(tileW * T.metric.posterRatio) + 24 * root.scale_ + gap
         topMargin: 4 * root.scale_
         reuseItems: true
+        cacheBuffer: cellHeight * 6
         model: shown
 
         delegate: CatalogueTile {

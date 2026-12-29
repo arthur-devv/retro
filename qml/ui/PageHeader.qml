@@ -9,7 +9,7 @@ Item {
     property real scale_: 1.0
     property string title: ""
     property string subtitle: ""
-    property string backLabel: "Home"
+    property string backLabel: "Back"
 
     signal closed()
 
@@ -30,9 +30,10 @@ Item {
             id: backRow
             spacing: 7 * root.scale_
 
-            Text {
-                text: "←"
-                font.pixelSize: T.size.medium * root.scale_
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: "back"
+                size: 17 * root.scale_
                 color: backMouse.containsMouse ? T.color.text : T.color.textMid
             }
             Text {

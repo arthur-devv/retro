@@ -3,7 +3,7 @@
 // ── Retro ─────────────────────────────────────────────────────────
 // Keep the canvas independent of the artwork, including on hover.
 var color = {
-    ground:       "#1d2938",
+    ground:       "#18212d",
     groundDeep:   "#0d141e",
     surface:      "#131a24",
     surfaceUp:    "#2b3e53",
@@ -27,6 +27,10 @@ var color = {
     accent:     "#83b5ff",
     accentDeep: "#4a86e0",
     accentGlow: "#8C82B5FF",
+
+    // Play, and Cancel while the game is open. Each runs left to right.
+    play:       ["#45b52c", "#159a4c"],
+    cancel:     ["#3a97ee", "#2459d2"],
 
     gold:       "#f0c468",
     good:       "#6fcf97",

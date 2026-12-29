@@ -53,6 +53,12 @@ Game::Game(const QJsonObject& j, Collection* collection, QObject* parent)
 {
     if (m_sortBy.isEmpty())
         m_sortBy = m_title;
+    const QJsonObject compatibility = j.value("compatibility").toObject();
+    const QString rating = compatibility.value("rating").toString();
+    if (QStringList{"perfect", "great", "playable", "issues", "broken"}.contains(rating))
+        m_compatibility = {{"rating", rating},
+                           {"source", compatibility.value("source").toString()},
+                           {"estimate", compatibility.value("estimate").toBool()}};
     const qint64 added = j.value("added").toInteger();
     if (added > 0 && added <= 253402300799LL)
         m_added = QDateTime::fromSecsSinceEpoch(added);

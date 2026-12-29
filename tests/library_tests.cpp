@@ -270,8 +270,11 @@ void LibraryTests::readLegacyMetadataWithoutRunningItsCommand()
     QCOMPARE(QUrl(shots.first()).toLocalFile(), temp.filePath("images/screen?.png"));
     QCOMPARE(QUrl(library.collections()->get(0)->icon()).toLocalFile(), temp.filePath("images/NES#1.png"));
 
+    QVERIFY(QDir().mkpath(temp.filePath("images/dark")));
+    QVERIFY(QFile::copy(temp.filePath("images/NES#1.png"), temp.filePath("images/dark/NES#1.png")));
     const bool trusted = library.load(path, true);
     QVERIFY2(trusted, qPrintable(library.error()));
+    QCOMPARE(QUrl(library.collections()->get(0)->icon()).toLocalFile(), temp.filePath("images/dark/NES#1.png"));
     imported = library.byId("legacy-game");
     QVERIFY(imported->playable());
     QCOMPARE(imported->launchCommand(), (QStringList{ "emulator", "--file", "{file.path}" }));

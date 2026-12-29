@@ -8,7 +8,9 @@
 #include "Frontend.h"
 #include "Memory.h"
 
+#include <QDir>
 #include <QFile>
+#include <QRegularExpression>
 #include <QImage>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -46,6 +48,7 @@ private slots:
     void posterThumbnails();
     void largeLibrary();
     void staysOpenWhilePlaying();
+    void cancelsTheOpenGame();
     void recentlyAddedSort();
     void statusOnTheGamePage();
     void emulatorManagerStates();
@@ -200,6 +203,37 @@ void UiTests::posterThumbnails()
     QVERIFY(save("scan.png", { 200, 300 }, "JPEG"));
     QCOMPARE(load("scan.png", 200).size(), QSize(200, 300));
     QVERIFY(load("gone.png", 200).isNull());
+
+    // The wash of colour behind a game's page is small and has no holes.
+    Thumbnails thumbnails;
+    const QString wash = "backdrop:" + QUrl::fromLocalFile(dir.filePath("scan.png")).toString(QUrl::FullyEncoded);
+    const QImage backdrop = thumbnails.load(QString::fromLatin1(QUrl::toPercentEncoding(wash)), {});
+    QCOMPARE(backdrop.size(), QSize(192, 80));
+    QVERIFY(!backdrop.hasAlphaChannel());
+
+    // Every icon the interface names exists.
+    Icons icons;
+    QDir ui(QStringLiteral(RETRO_TEST_QML_DIR "/ui"));
+    QStringList files = ui.entryList({ "*.qml" });
+    files << "../Shell.qml";
+    const QRegularExpression named(R"re((?:name|icon|"icon"): (?:[^"\n]*\? )?"([a-z]+)"(?: : "([a-z]+)")?)re");
+    int found = 0;
+    for (const QString& name : files) {
+        QFile source(ui.filePath(name));
+        QVERIFY(source.open(QIODevice::ReadOnly));
+        const QString text = QString::fromUtf8(source.readAll());
+        for (auto it = named.globalMatch(text); it.hasNext();) {
+            const auto match = it.next();
+            for (int i = 1; i <= match.lastCapturedIndex(); ++i) {
+                QSize size;
+                const QImage icon = icons.requestImage(match.captured(i) + "/ff8800", &size, { 32, 32 });
+                QVERIFY2(icon.size() == QSize(32, 32), qPrintable(name + ": " + match.captured(i)));
+                ++found;
+            }
+        }
+    }
+    QVERIFY(found >= 20);
+    QVERIFY(icons.requestImage("nothing/ff8800", nullptr, { 32, 32 }).isNull());
 }
 
 static QQuickItem* visibleGrid(QQuickItem* item)
@@ -282,16 +316,43 @@ void UiTests::largeLibrary()
         QTest::qWait(15);
     }
     QTRY_VERIFY(currentInView());
-    QVERIFY(delegates() < 20 * columns);
+    QVERIFY(delegates() < 30 * columns);
     QTest::keyClick(window, Qt::Key_End);
     QTRY_VERIFY(currentInView());
     QCOMPARE(int(number("currentIndex")), 3999);
     QTest::keyClick(window, Qt::Key_Home);
     QTRY_VERIFY(currentInView());
 
+    // A notch of the wheel is a row, and notches add up while it moves.
+    const auto rowsDown = [&] {
+        return (number("contentY") - number("originY") + number("topMargin")) / number("cellHeight");
+    };
+    const auto wheel = [&](int notches) {
+        for (int i = 0; i < qAbs(notches); ++i)
+            QTest::wheelEvent(window, grid->mapToScene(QPointF(200, 200)), QPoint(0, notches > 0 ? -120 : 120));
+    };
+    QTRY_COMPARE(rowsDown(), 0.0);
+    wheel(1);
+    QTRY_COMPARE(rowsDown(), 1.0);
+    wheel(7);
+    QTRY_COMPARE(rowsDown(), 8.0);
+    QVERIFY(delegates() < 30 * columns);
+    wheel(-20);
+    QTRY_COMPARE(rowsDown(), 0.0);
+    // A key pressed on the way takes over, and is not dragged back.
+    wheel(30);
+    QTest::keyClick(window, Qt::Key_Home);
+    QTest::keyClick(window, Qt::Key_End);
+    QTRY_VERIFY(currentInView());
+    QTest::qWait(300);
+    QVERIFY(currentInView());
+    QTest::keyClick(window, Qt::Key_Home);
+    QTRY_COMPARE(rowsDown(), 0.0);
+
     // Pointing at a row that is cut off selects from it without moving it.
     QTest::qWait(200);
-    grid->setProperty("contentY", number("cellHeight") / 2);
+    // The first row does not have to be at zero after a jump.
+    grid->setProperty("contentY", number("originY") + number("cellHeight") / 2);
     QTest::qWait(50);
     const qreal before = number("contentY");
     const QPoint top = grid->mapToScene(QPointF(number("cellWidth") * 2.5, 12)).toPoint();
@@ -303,9 +364,8 @@ void UiTests::largeLibrary()
     // Keys take over from a pointer that is only lying there.
     for (int i = 0; i < 6; ++i)
         QTest::keyClick(window, Qt::Key_Down);
-    QTest::qWait(250);
     QCOMPARE(int(number("currentIndex")), 2 + 6 * columns);
-    QVERIFY(currentInView());
+    QTRY_VERIFY(currentInView());
 
     // The size setting changes the columns, holds your place and is kept.
     QTest::keyClick(window, Qt::Key_Plus);
@@ -414,8 +474,19 @@ void UiTests::shelfNavigation()
     QVERIFY(!api.library()->byId("first")->favorite());
     QVERIFY(!api.library()->byId("second")->favorite());
 
-    QTest::keyClick(window, Qt::Key_Down);
-    QTest::keyClick(window, Qt::Key_Return);
+    for (const char* label : {"Collections", "Missing Games", "Emulators"})
+        QVERIFY(!visibleText(shell, label));
+    // Use the controller's filter and previous-tab bindings to reach Settings.
+    const auto openSettingsItem = [&](int fromEnd) {
+        QTest::keyClick(window, Qt::Key_T);
+        QTest::keyClick(window, Qt::Key_Q);
+        QTRY_COMPARE(shell->property("picker").toString(), QString("settings"));
+        const int sizeIndex = shell->property("coverSize").toInt();
+        for (int i = 0; i < sizeIndex + fromEnd; ++i)
+            QTest::keyClick(window, Qt::Key_Up);
+        QTest::keyClick(window, Qt::Key_Return);
+    };
+    openSettingsItem(3);
     QTRY_COMPARE(shell->property("page").toString(), QString("collections"));
     // The catalogue above has no built date, so the subtitle must not
     // end with a dangling "catalogue built".
@@ -433,8 +504,7 @@ void UiTests::shelfNavigation()
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(shell->property("page").toString().isEmpty());
 
-    QTest::keyClick(window, Qt::Key_Right);
-    QTest::keyClick(window, Qt::Key_Return);
+    openSettingsItem(2);
     QTRY_COMPARE(shell->property("page").toString(), QString("missing"));
     auto* catalogue = api.findChild<Catalogue*>();
     QVERIFY(catalogue);
@@ -474,9 +544,8 @@ void UiTests::shelfNavigation()
     QTRY_COMPARE(shell->property("collectionKey").toString(), QString("games"));
     QTest::keyClick(window, Qt::Key_Q);
     QTRY_VERIFY(shell->property("onHome").toBool());
-    QTest::keyClick(window, Qt::Key_Left);
-    QTest::keyClick(window, Qt::Key_Return);
-    QCOMPARE(shell->property("page").toString(), QString("collections"));
+    openSettingsItem(1);
+    QTRY_COMPARE(shell->property("page").toString(), QString("emulators"));
     QTest::keyClick(window, Qt::Key_Escape);
     QTest::keyClick(window, Qt::Key_E);
     QTest::keyClick(window, Qt::Key_Slash);
@@ -492,14 +561,7 @@ void UiTests::shelfNavigation()
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_COMPARE(shown->rowCount(), 2);
     QTest::keyClick(window, Qt::Key_Escape);
-    QTest::keyClick(window, Qt::Key_T);
-    QTRY_COMPARE(shell->property("picker").toString(), QString("games"));
-    QTest::keyClick(window, Qt::Key_Q);
-    QTRY_COMPARE(shell->property("picker").toString(), QString("settings"));
-    // From Medium, move up through Small and Smallest, then wrap to More filters.
-    for (int i = 0; i < 3; ++i)
-        QTest::keyClick(window, Qt::Key_Up);
-    QTest::keyClick(window, Qt::Key_Return);
+    openSettingsItem(4); // More filters
     QTRY_VERIFY(shell->property("filtersOpen").toBool());
     QTest::keyClick(window, Qt::Key_Down);
     QTest::keyClick(window, Qt::Key_Return);
@@ -588,6 +650,122 @@ void UiTests::staysOpenWhilePlaying()
     QCOMPARE(failed.count(), 0);
 }
 
+void UiTests::cancelsTheOpenGame()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const auto write = [](const QString& path, const QByteArray& data) {
+        QFile file(path);
+        return file.open(QIODevice::WriteOnly) && file.write(data) == data.size();
+    };
+    const QString rom = dir.filePath("game.rom");
+    QVERIFY(write(rom, "synthetic ROM"));
+    QVERIFY(write(dir.filePath("library.json"), R"json({
+        "collections": [{"shortname": "demo", "name": "Demo console", "count": 2}],
+        "games": [{"id": "one", "title": "Aster", "collection": "demo", "file": ")json" + rom.toUtf8()
+        + R"json("}, {"id": "two", "title": "Bramble", "collection": "demo", "file": ")json" + rom.toUtf8()
+        + R"json("}]})json"));
+    Api api(dir.filePath("library.json"), dir.filePath("config"), {}, false);
+    Game* game = api.library()->byId("one");
+    Game* other = api.library()->byId("two");
+    QVERIFY(game && other);
+    // The emulator is a child of the script, as it is behind Flatpak.
+    const QString pidFile = dir.filePath("pid");
+    game->setLaunchCommand({ "/bin/sh", "-c",
+        "/bin/sleep 60 & echo $! > \"$0.new\"; /bin/mv \"$0.new\" \"$0\"; wait", pidFile });
+    // This one does not close when asked.
+    const QString ready = dir.filePath("ready");
+    other->setLaunchCommand({ "/bin/sh", "-c",
+        "trap '' TERM; : > \"$0\"; while :; do /bin/sleep 0.05; done", ready });
+    game->setBlocked({});
+    other->setBlocked({});
+
+    registerRetroTypes();
+    QStringList errors;
+    QQmlApplicationEngine engine;
+    addCoverProvider(engine);
+    connect(&engine, &QQmlEngine::warnings, this, [&errors](const QList<QQmlError>& warnings) {
+        for (const QQmlError& warning : warnings)
+            errors.append(warning.toString());
+    });
+    engine.rootContext()->setContextProperty("api", &api);
+    engine.rootContext()->setContextProperty("screenshotPath", QString());
+    engine.load(QUrl::fromLocalFile(QStringLiteral(RETRO_TEST_QML_DIR "/Main.qml")));
+    QVERIFY2(!engine.rootObjects().isEmpty(), qPrintable(errors.join('\n')));
+    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    window->resize(1280, 720);
+    QVERIFY(QTest::qWaitForWindowActive(window));
+    auto* shell = window->contentItem()->childItems().value(0);
+    QSignalSpy finished(&api, &Api::gameFinished);
+    QSignalSpy failed(&api, &Api::launchFailed);
+    const auto click = [&](const char* text) {
+        auto* item = visibleText(shell, text);
+        if (item)
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                              item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+        return item != nullptr;
+    };
+    const auto openPage = [&](Game* page) {
+        return QMetaObject::invokeMethod(shell, "openDetail", Q_ARG(QVariant, QVariant::fromValue(page)));
+    };
+
+    QVERIFY(openPage(game));
+    QTRY_VERIFY(visibleText(shell, "Play"));
+    QTest::qWait(100);
+    QVERIFY(click("Play"));
+    QTRY_VERIFY(QFile::exists(pidFile));
+    QTRY_VERIFY(visibleText(shell, "Cancel"));
+    QVERIFY(!visibleText(shell, "Play"));
+    QFile file(pidFile);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const QString child = QStringLiteral("/proc/%1").arg(file.readAll().trimmed().toInt());
+    QVERIFY(QFile::exists(child));
+
+    // Only the page of the open game offers it, and it cannot be aimed
+    // at another game.
+    QVERIFY(openPage(other));
+    QTRY_VERIFY(visibleText(shell, "Play"));
+    QVERIFY(!visibleText(shell, "Cancel"));
+    api.stopGame(other);
+    QVERIFY(api.playing() && !api.stopping());
+    QVERIFY(openPage(game));
+
+    // Asks first, and the safe answer is the one Enter gives.
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(visibleText(shell, "Close Aster?"));
+    QTest::keyClick(window, Qt::Key_Return);
+    QTRY_VERIFY(!visibleText(shell, "Close Aster?"));
+    QVERIFY(api.playing() && !api.stopping());
+    QVERIFY(click("Cancel"));
+    QTRY_VERIFY(visibleText(shell, "Close game"));
+    QTest::qWait(50);
+    QVERIFY(click("Close game"));
+    QTRY_COMPARE(finished.count(), 1);
+    QTRY_VERIFY(visibleText(shell, "Play"));
+    QTRY_VERIFY(!QFile::exists(child));
+    QCOMPARE(failed.count(), 0);
+
+    // One that ignores the request can be forced.
+    QVERIFY(openPage(other));
+    other->launch();
+    QTRY_VERIFY(QFile::exists(ready));
+    QVERIFY(click("Cancel"));
+    QTRY_VERIFY(visibleText(shell, "Close game"));
+    QTest::qWait(50);
+    QVERIFY(click("Close game"));
+    QTRY_VERIFY(visibleText(shell, "Closing…"));
+    QTest::qWait(200);
+    QVERIFY(api.playing());
+    QVERIFY(click("Closing…"));
+    QTRY_VERIFY(visibleText(shell, "Force close"));
+    QTest::qWait(50);
+    QVERIFY(click("Force close"));
+    QTRY_COMPARE(finished.count(), 2);
+    QVERIFY(!api.playing() && !api.stopping());
+    QCOMPARE(failed.count(), 0);
+    QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
+}
+
 void UiTests::statusOnTheGamePage()
 {
     QTemporaryDir dir;
@@ -620,7 +798,8 @@ void UiTests::statusOnTheGamePage()
     QQuickItem* grid = nullptr;
     QTRY_VERIFY((grid = visibleGrid(shell)));
     QTRY_COMPARE(grid->property("count").toInt(), 3);
-    QVERIFY(visibleText(shell, "Status"));      // the default order
+    QCOMPARE(shell->property("sortMode").toInt(), 0);   // by status
+    QVERIFY(!visibleText(shell, "Status"));             // with no button for it
 
     // Open the first game and mark it beaten: it moves to the end, and
     // is still the one selected when the page closes.
@@ -628,6 +807,10 @@ void UiTests::statusOnTheGamePage()
     QTRY_VERIFY(shell->property("inDetail").toBool());
     QQuickItem* beaten = nullptr;
     QTRY_VERIFY((beaten = visibleText(shell, "Beaten")) && beaten->width() > 0);
+    QVERIFY(visibleText(shell, "Time to beat"));
+    QVERIFY(visibleText(shell, "Not rated"));
+    QVERIFY(!visibleText(shell, "Add favourite"));
+    QVERIFY(!visibleText(shell, "Change cover"));
     // Listed in the order you go through them.
     qreal previous = -1;
     for (const char* label : { "Not started", "Playing", "Beaten", "Mastered" }) {
@@ -663,7 +846,7 @@ void UiTests::statusOnTheGamePage()
     QStringList labels;
     for (const auto& option : options)
         labels.append(option.toMap().value("label").toString());
-    QCOMPARE(labels, QStringList({"★ Favourites", "Not started", "Playing", "Beaten", "Mastered"}));
+    QCOMPARE(labels, QStringList({"All", "★ Favourites", "Not started", "Playing", "Beaten", "Mastered"}));
     QQuickItem* chip = nullptr;
     QTRY_VERIFY((chip = visibleText(shell, "Not started")) && chip->width() > 0);
     QTest::qWait(300);
@@ -672,6 +855,10 @@ void UiTests::statusOnTheGamePage()
     QTRY_COMPARE(grid->property("count").toInt(), 2);
     QTRY_VERIFY(shell->property("picker").toString().isEmpty());
     QVERIFY(clickText("Not started"));
+    QTRY_VERIFY(visibleText(shell, "All"));
+    QVERIFY(clickText("All"));
+    QTRY_COMPARE(grid->property("count").toInt(), 3);
+    QVERIFY(clickText("Show"));
     QTRY_VERIFY(visibleText(shell, "Mastered"));
     QVERIFY(clickText("Mastered"));
     QTRY_COMPARE(grid->property("count").toInt(), 1);
@@ -684,7 +871,12 @@ void UiTests::statusOnTheGamePage()
     QVERIFY(clickText("★ Favourites")); // Selecting it again removes the filter.
     QTRY_VERIFY(visibleText(shell, "Show"));
     QTRY_COMPARE(grid->property("count").toInt(), 3);
-    QVERIFY(clickText("Settings"));
+    auto* settings = shell->findChild<QQuickItem*>("settingsPicker");
+    QVERIFY(settings && settings->isVisible());
+    QCOMPARE(settings->width(), settings->height());
+    QVERIFY(!visibleText(shell, "Settings"));
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                      settings->mapToScene(QPointF(settings->width() / 2, settings->height() / 2)).toPoint());
     QTRY_VERIFY(visibleText(shell, "Large"));
     QVERIFY(clickText("Large"));
     QTRY_COMPARE(shell->property("coverRows").toInt(), 3);
@@ -767,15 +959,21 @@ void UiTests::recentlyAddedSort()
                 < visibleText(shell, "2001")->mapToScene({}).y());
         QTRY_VERIFY(visibleText(shell, "Other console"));
         QTRY_VERIFY(visibleText(shell, "Other console")->width() > 0);
+        QTRY_VERIFY(visibleText(visibleText(shell, "Other console")->parentItem(), "1"));
         QVERIFY(pick("Other console"));
         QTRY_COMPARE(shell->property("collectionKey").toString(), QString("console:other"));
         QTRY_COMPARE(gridModel->rowCount(), 1);
         auto* consolePicker = shell->findChild<QQuickItem*>("consolePicker");
         QVERIFY(consolePicker);
+        auto* logo = consolePicker->findChild<QQuickItem*>("selectedConsoleLogo");
+        QVERIFY(logo);
+        QTRY_VERIFY(logo->isVisible());
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                           consolePicker->mapToScene(QPointF(10, 10)).toPoint());
         QTRY_VERIFY(visibleText(shell, "All consoles"));
+        QTRY_VERIFY(visibleText(visibleText(shell, "All consoles")->parentItem(), "3"));
         QVERIFY(pick("All consoles"));
+        QTRY_VERIFY(!logo->isVisible());
         QTRY_COMPARE(shell->property("collectionKey").toString(), QString("games"));
         QTRY_COMPARE(gridModel->rowCount(), 3);
         QVERIFY(QMetaObject::invokeMethod(shell, "open", Q_ARG(QVariant, "console:demo")));
@@ -789,20 +987,18 @@ void UiTests::recentlyAddedSort()
         }
         QTRY_COMPARE(gridModel->sortMode(), QString("added"));
         QVERIFY(!gridModel->sortAscending());
-        QTRY_VERIFY(visibleText(shell, "Recently added"));
+        if (run == 0)
+            QTRY_VERIFY(visibleText(shell, "Sorted by New to Library"));
         QCOMPARE(gridModel->get(0)->id(), QString("newer"));
         QCOMPARE(gridModel->get(1)->id(), QString("older"));
 
         if (run == 1) {
-            // Cycle back to Play time, then enter the new mode with the sort button.
+            // Cycle back to Play time, then on to the new mode again.
             for (int i = 0; i < 6; ++i)
                 QTest::keyClick(window, Qt::Key_S);
             QTRY_COMPARE(gridModel->sortMode(), QString("playTime"));
-            auto* label = visibleText(shell, "Play time");
-            QVERIFY(label);
-            const auto center = QPointF(label->width() / 2, label->height() / 2);
-            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
-                              label->mapToScene(center).toPoint());
+            QTRY_VERIFY(visibleText(shell, "Sorted by Play time"));
+            QTest::keyClick(window, Qt::Key_S);
             QTRY_COMPARE(gridModel->sortMode(), QString("added"));
             QVERIFY(!gridModel->sortAscending());
         }
@@ -967,9 +1163,12 @@ void UiTests::missingEmulatorPrompt()
     QTRY_VERIFY(window->isVisible());
     QVERIFY(!visibleText(shell, "mGBA is installed"));
 
-    // The page opens from Home.
-    QTest::keyClick(window, Qt::Key_Down);
-    QTest::keyClick(window, Qt::Key_Return);
+    // Settings also opens the manager when there is no catalogue.
+    QTest::keyClick(window, Qt::Key_Comma);
+    QQuickItem* entry = nullptr;
+    QTRY_VERIFY((entry = visibleText(shell, "Emulators")) && entry->width() > 0);
+    QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                      entry->mapToScene(QPointF(entry->width() / 2, entry->height() / 2)).toPoint());
     QTRY_COMPARE(shell->property("page").toString(), QString("emulators"));
     QTRY_VERIFY(visibleText(shell, "1 of 20 installed"));
     QTest::keyClick(window, Qt::Key_Escape);

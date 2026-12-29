@@ -16,6 +16,7 @@ struct LaunchRequest {
     QString file;
     bool fullscreen = true;
     bool ignoreFirmware = false;
+    QString controller;     // SDL's mapping of the connected controller, if any
 };
 
 struct LaunchProblem {
@@ -43,6 +44,8 @@ public:
     using QObject::QObject;
 
     virtual void start() = 0;
+    // Ask the emulator to close, or with force end it on the spot.
+    virtual void requestStop(bool force) = 0;
     // What to call the emulator in a message.
     virtual QString name() const = 0;
     // What a failing exit status means, when that is known.

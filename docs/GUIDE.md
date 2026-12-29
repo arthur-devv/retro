@@ -74,13 +74,14 @@ To use folders elsewhere, set `"covers"` or `"screenshots"` on the console to a 
 | Open filters | T | Y |
 | Cycle game grid sort modes | S | Left stick click |
 | Change the status on a game page | S | Left stick click |
+| Change the cover on a game page | C, or right-click the cover | |
 | Larger or smaller covers | + / - | Y then LB for **Settings** |
 | Switch between Home and Library | Q / E | Left / right shoulder |
 | Page up or down | Page Up / Page Down | Left / right trigger |
 
 Press `/` to search. Open **Show** to choose Favourites, Not started, Playing, Beaten or Mastered. Select the same option again to clear it. **Settings → More filters…** combines filters such as genre and decade. **All consoles** lists your systems by release year, oldest first. With a menu open, use Q/E or LB/RB to switch menus. In the game grid, click to open details or right-click to play. On the Home game cards, click to resume or right-click for details. Click the time-to-beat estimate on a game page to enter a value such as `8h 30m`, `90m` or `2.5h`.
 
-Use the game grid sort button or press **S** to cycle through sort modes. **Status** shows the games you are playing first, latest first, then not started, beaten and mastered. **Recently added** shows newer files first, using file modification time rather than the game's release date.
+The library is sorted by status. Press **S** in the game grid to cycle through the other orders. **Status** shows the games you are playing first, then not started, beaten and mastered. Each group is in order of series, then release. **New to Library** shows newer files first, using file modification time rather than the game's release date.
 
 If A and B feel reversed, use `--pad-test` to identify the SDL names. Edit `pad.json` in the configuration directory and restart Retro. For example, set `"a": "escape"` and `"b": "return"` to swap them. Use an empty string to unbind a button.
 
@@ -141,9 +142,17 @@ Each cover is downloaded once to `covers/portraits/` in the configuration direct
 
 Open the iiDB tab in the cover picker, enter your individual API key and click **Search**. Choose a matching title and select an image. iiDB receives your query and requests for the title and images. Retro keeps the key in memory only until you quit. [iiDB developer guide](https://iisu.network/wiki/iidb-developers/getting-started)
 
+## Closing a game
+
+While a game is open, **Play** on its page becomes **Cancel**. Save in the game first: Retro asks the emulator to close, and anything not saved may be lost. If it does not close, press the button again to force it. Your controller belongs to the emulator during a game, so use the mouse or keyboard. Only the Retro window that started the game can close it.
+
 ## Play history
 
 Retro records a session after the emulator exits successfully and has run for at least five seconds. Failed or shorter launches do not add play time.
+
+### How well a game runs
+
+A game page shows how well the game runs in its emulator, from **Perfect** to **Does not run**, when the library file says so. Retro does not test games or look ratings up itself. In an exported library, give the game a `compatibility` object with `rating` (`perfect`, `great`, `playable`, `issues` or `broken`), `source`, and `"estimate": true` if it describes the console rather than the game.
 
 ### Status
 

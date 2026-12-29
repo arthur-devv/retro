@@ -13,6 +13,9 @@
 // shown whole over a blurred copy of itself. Doing it here leaves each cover
 // a single texture, which is what keeps a large library scrolling smoothly.
 //
+// With "backdrop:" it is a small, heavily blurred wide picture, to stretch
+// behind a page.
+//
 // Qt decodes every Image on one thread and drops the pixels once nothing
 // shows them, so a page of full-size scans took seconds to fill, each time.
 // This decodes on every core and remembers the reduced result.

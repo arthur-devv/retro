@@ -49,6 +49,11 @@ class Game : public QObject {
                NOTIFY timeToBeatChanged)
     Q_PROPERTY(bool timeToBeatIsYours READ timeToBeatIsYours
                NOTIFY timeToBeatChanged)
+    // How well the game runs in its emulator, as the library has it:
+    // "rating" is one of perfect, great, playable, issues or broken,
+    // "source" says who found that, and "estimate" marks a rating of the
+    // console rather than of this game. Empty when nobody has said.
+    Q_PROPERTY(QVariantMap compatibility READ compatibility CONSTANT)
     Q_PROPERTY(QString legacyScan READ legacyScan CONSTANT)
     Q_PROPERTY(QVariantMap assets  READ assets      CONSTANT)
     Q_PROPERTY(Collection* collection READ collection CONSTANT)
@@ -97,6 +102,7 @@ public:
                                                              : m_timeToBeat; }
     bool timeToBeatIsYours() const { return m_ownTimeToBeat > 0; }
     void setTimeToBeat(int seconds);
+    QVariantMap compatibility() const { return m_compatibility; }
     const QStringList& launchCommand() const { return m_launchCommand; }
     void setLaunchCommand(const QStringList& command) { m_launchCommand = command; }
     QString legacyScan() const;
@@ -139,6 +145,7 @@ signals:
     void launchRequested(Game* game);
 
 private:
+    QVariantMap m_compatibility;
     QString m_id, m_title, m_sortBy, m_franchise, m_summary, m_description;
     QString m_developer, m_publisher, m_genre, m_file, m_blocked, m_emulator;
     QStringList m_launchCommand, m_tags;

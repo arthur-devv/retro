@@ -6,19 +6,26 @@
 
 - **Emulators.** Install, update, open and remove standalone emulators for 22 consoles from Home, one at a time or everything your library needs. Downloads are checked against their published checksums. [Sources, limits and test results](docs/EMULATORS.md)
 - **Play without writing a command.** A console with a known ID uses its emulator automatically. If it is missing, Retro offers to install it when you start a game.
+- **Default controls for melonDS**, which starts with none. When you start a DS game, Retro assigns your controller and the keyboard if melonDS has nothing assigned to them. Controls you set yourself are never changed.
 - **Firmware status and import** for the emulators that need files from your console.
 - **Emulator icons.** Every supported emulator shows its own icon, installed or not.
 - **Portrait covers.** Every game is shown on a larger 2:3 cover, four rows to a screen, in the library, on Home and in collections. A portrait box scan is used when you have one. Art of another shape is shown whole, over a blurred copy of itself.
 - **Cover size.** From two to six rows, with the slider at the bottom right, `+` and `-`, or **Filters**.
 - **Find portrait covers.** With your own SteamGridDB key, Retro can fetch covers for the games that only have square or landscape art.
 - **Game status.** Mark each game as not started, playing, beaten or mastered on its page, or press `S` there. Covers show a mark, Home counts beaten and mastered games, and **Filters** shows one status at a time. A game counts as playing once you have played it. Games you had marked complete are now mastered.
-- **Sort by status**, the new default: playing, not started, beaten, then mastered.
+- **Close a game from Retro.** While a game is open, **Play** on its page becomes **Cancel**. Retro asks first, and can force a game that has stopped responding.
+- **Sort by status**, the new default: playing, not started, beaten, then mastered, with each series kept together in release order. `S` changes the order, and the sort button in the top bar is gone.
+- **How well a game runs** in its emulator, on its page, for libraries that include ratings.
 - **PKG and CIA files.** Retro explains how to install one, hands it to the emulator where it can, and then plays the installed copy from the same entry.
 
 ### Changed
 
+- **A new look.** Matching icons throughout, soft shadows, smoother menus and pages, and the cover’s own colours behind each game page. Home fills the window with larger covers. The original box is now with the screenshots.
+- A game page no longer has buttons for favourites and covers. Press `F` in the library for a favourite, and right-click the cover or press `C` on the page to change it.
+- **Refresh library** is a button in the top bar, and the bottom bar is gone.
 - **Home** and **Library** tabs in the top bar replace the sidebar, leaving more room for covers. Pick a console or your favourites from **Filters**. `Q`/`E` and the shoulder buttons switch tabs, and `H` no longer does anything.
 - Covers load much faster, and a tile no longer shows the game’s initials while its cover is loading. A game without artwork shows its name on a plain cover.
+- Scrolling is faster and smoother. One notch of the wheel moves the library by a whole row, and quick turns add up.
 - The page no longer moves when you point at a row that is partly out of view.
 - Retro stays open while you play instead of hiding its window. Closing it during a game no longer closes the emulator.
 - Leaving out `emulator` used to mean browse only. For the 22 known console IDs it now selects the managed emulator. Set `"emulator": null` to browse only. Your own `program` commands work as before.
