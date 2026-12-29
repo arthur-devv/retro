@@ -20,6 +20,7 @@
 
 ### Changed
 
+- **The app is called Rift for now.** The `retro` command, your settings and your library stay where they are.
 - **A new look.** Matching icons throughout, soft shadows, smoother menus and pages, and the cover’s own colours behind each game page. Home fills the window with larger covers. The original box is now with the screenshots.
 - A game page no longer has buttons for favourites and covers. Press `F` in the library for a favourite, and right-click the cover or press `C` on the page to change it.
 - **Refresh library** is a button in the top bar, and the bottom bar is gone.

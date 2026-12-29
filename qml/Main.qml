@@ -7,7 +7,7 @@ Window {
     width: Math.min(1600, Math.floor(Screen.width * 0.90))
     height: Math.min(900, Math.floor(Screen.height * 0.85))
     visible: true
-    title: "Retro"
+    title: "Rift"
     color: T.color.ground
 
     // The emulator is our child and would be killed with us, unsaved

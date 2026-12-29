@@ -194,10 +194,10 @@ ReleaseInfo parseRelease(const QByteArray& json, const Release& release)
     else if (info.asset.isEmpty())
         info.error = QStringLiteral("The latest release has no build for this system.");
     else if (info.sha256.isEmpty())
-        info.error = QStringLiteral("The latest release has no published checksum, so Retro will not install it.");
+        info.error = QStringLiteral("The latest release has no published checksum, so Rift will not install it.");
     else if (!info.url.isValid() || info.url.scheme() != QLatin1String("https")
              || info.url.host() != QLatin1String("github.com") || info.size <= 0 || info.size > downloadLimit)
-        info.error = QStringLiteral("The release information is not what Retro expects.");
+        info.error = QStringLiteral("The release information is not what Rift expects.");
     return info;
 }
 
@@ -250,7 +250,7 @@ void DownloadJob::start()
     m_lock = std::make_unique<QLockFile>(Payload::lockPath(m_host.store));
     m_lock->setStaleLockTime(0); // a large download outlives the default
     if (!m_lock->tryLock(0)) {
-        finish(Outcome::Failed, QStringLiteral("Another Retro window is installing an emulator. "
+        finish(Outcome::Failed, QStringLiteral("Another Rift window is installing an emulator. "
                                                "Wait for it to finish, then retry."));
         return;
     }
@@ -458,7 +458,7 @@ void RemoveJob::start()
     QLockFile lock(Payload::lockPath(m_host.store));
     lock.setStaleLockTime(0);
     if (!lock.tryLock(0)) {
-        emit finished(Outcome::Failed, QStringLiteral("Another Retro window is installing an emulator. "
+        emit finished(Outcome::Failed, QStringLiteral("Another Rift window is installing an emulator. "
                                                       "Wait for it to finish, then retry."));
         return;
     }

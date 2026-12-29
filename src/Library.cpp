@@ -200,11 +200,11 @@ QStringList customCommand(QJsonObject& game, bool native, bool allowLegacyLaunch
 
     const QString raw = game.value("launch").toString();
     if (raw.trimmed().isEmpty()) {
-        game.insert("blocked", QStringLiteral("Retro has no emulator for this console, and the library gives no launch command."));
+        game.insert("blocked", QStringLiteral("Rift has no emulator for this console, and the library gives no launch command."));
         return {};
     }
     if (!allowLegacyLaunch) {
-        game.insert("blocked", QStringLiteral("Retro has no emulator for this console. The library names one, but Retro does not run commands from an imported library unless you allow it."));
+        game.insert("blocked", QStringLiteral("Rift has no emulator for this console. The library names one, but Rift does not run commands from an imported library unless you allow it."));
         return {};
     }
 

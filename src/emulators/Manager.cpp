@@ -62,7 +62,7 @@ QString Emulator::evidence() const
 {
     switch (m_definition.evidence) {
     case Definition::Evidence::Plays:
-        return QStringLiteral("Tested: Retro has started a game or test program in it and returned.");
+        return QStringLiteral("Tested: Rift has started a game or test program in it and returned.");
     case Definition::Evidence::Starts:
         return QStringLiteral("Partly tested: it installs and starts, but running a game is not confirmed.");
     case Definition::Evidence::Unverified:
@@ -566,7 +566,7 @@ QVariantMap Manager::plan(const QString& action, const QString& id, const QStrin
         body.append(QStringLiteral("From Arch’s repositories: %1. These are installed for the whole computer, so "
                                    "your system will ask for permission.").arg(join(names.value(Source::System))));
     if (names.contains(Source::Upstream))
-        body.append(QStringLiteral("Official release: %1. Retro checks each download against its published "
+        body.append(QStringLiteral("Official release: %1. Rift checks each download against its published "
                                    "checksum and keeps it in your home folder.").arg(join(names.value(Source::Upstream))));
     if (names.contains(Source::Flatpak))
         body.append(QStringLiteral("From Flathub: %1. Installed for your user account. The first one also "

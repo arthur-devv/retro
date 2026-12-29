@@ -45,7 +45,7 @@ Sheet {
          : emulator.installed ? emulator.name + " is installed"
          : emulator.name + " plays " + game.title
     body: !emulator ? ""
-        : what === "firmware" ? message + " Retro cannot download them. Import your own copy under Emulators."
+        : what === "firmware" ? message + " Rift cannot download them. Import your own copy under Emulators."
         : what === "package" || what === "licence" ? message
         : emulator.installed ? "Ready to play."
         : emulator.busy ? emulator.detail

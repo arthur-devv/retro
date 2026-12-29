@@ -32,10 +32,10 @@ Sheet {
 
     title: "Portrait covers"
     body: asking
-          ? "Games whose artwork is not portrait are shown on a backdrop. Retro can look for "
+          ? "Games whose artwork is not portrait are shown on a backdrop. Rift can look for "
             + "portrait covers for them on SteamGridDB, with a free key from your account there.\n\n"
             + "Only the names of those games are sent. Your existing artwork is kept."
-          : "Retro looks on SteamGridDB for the games whose artwork is not portrait. Each cover is "
+          : "Rift looks on SteamGridDB for the games whose artwork is not portrait. Each cover is "
             + "downloaded once and kept. A game with no match is tried again after a month."
 
     actions: {

@@ -71,7 +71,7 @@ int checkLibrary(const QString& configPath, QTextStream& out)
             const Emulators::Installation installation = Emulators::locate(*managed, host);
             row(out, QStringLiteral("Emulator"), installation
                 ? QStringLiteral("%1 (%2)").arg(managed->name, installation.program)
-                : QStringLiteral("%1 — not installed; Retro can install it").arg(managed->name));
+                : QStringLiteral("%1 — not installed; Rift can install it").arg(managed->name));
             out << '\n';
             continue;
         }

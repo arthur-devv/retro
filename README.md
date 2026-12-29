@@ -6,6 +6,8 @@
 
 <p align="center">A controller-friendly game library and emulator launcher for Linux.</p>
 
+<p align="center">The app is called <strong>Rift</strong> for now. The <code>retro</code> command, settings and downloads keep their names.</p>
+
 <p align="center">
   <strong><a href="https://github.com/arthur-devv/retro/releases/tag/v1.0.0">Download</a></strong> ·
   <a href="docs/GUIDE.md">Docs</a> ·

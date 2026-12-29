@@ -232,7 +232,7 @@ bool scanLibrary(const QString& configPath, QJsonObject& library, QString& error
         QString managed, program;
         QJsonArray arguments;
         if (!readEmulator(system.value("emulator"), id, managed, program, arguments)) {
-            error = QStringLiteral("System '%1' has an invalid emulator. Use a program name or an absolute program path and an array of argument strings, or the id of an emulator Retro manages.").arg(id);
+            error = QStringLiteral("System '%1' has an invalid emulator. Use a program name or an absolute program path and an array of argument strings, or the id of an emulator Rift manages.").arg(id);
             return false;
         }
 

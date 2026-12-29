@@ -89,7 +89,7 @@ int main(int argc, char* argv[])
 {
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("retro"));
-    app.setApplicationDisplayName(QStringLiteral("Retro"));
+    app.setApplicationDisplayName(QStringLiteral("Rift"));
     app.setOrganizationName(QStringLiteral("retro"));
     app.setApplicationVersion(QStringLiteral(RETRO_VERSION));
     // Names the Wayland app_id, which is how the compositor matches the
@@ -100,7 +100,7 @@ int main(int argc, char* argv[])
 
     QCommandLineParser parser;
     parser.setApplicationDescription(
-        QStringLiteral("Retro — a shelf for your games."));
+        QStringLiteral("Rift — a shelf for your games."));
     parser.addHelpOption();
     parser.addVersionOption();
     QCommandLineOption libraryOpt(

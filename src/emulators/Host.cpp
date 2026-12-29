@@ -28,7 +28,7 @@ QString sourceLabel(Source source)
     case Source::Upstream: return QStringLiteral("Official release");
     case Source::Aur:      return QStringLiteral("AUR");
     case Source::Flatpak:  return QStringLiteral("Flathub");
-    case Source::External: return QStringLiteral("Installed outside Retro");
+    case Source::External: return QStringLiteral("Installed outside Rift");
     case Source::None:     break;
     }
     return {};
@@ -128,9 +128,9 @@ bool Host::supports(Source source, QString* why) const
         return false;
     };
     if (os != QLatin1String("linux"))
-        return no(QStringLiteral("Retro can only install emulators on Linux for now."));
+        return no(QStringLiteral("Rift can only install emulators on Linux for now."));
     if (arch != QLatin1String("x86_64"))
-        return no(QStringLiteral("Retro can only install emulators on x86-64 for now."));
+        return no(QStringLiteral("Rift can only install emulators on x86-64 for now."));
 
     switch (source) {
     case Source::System:
@@ -138,7 +138,7 @@ bool Host::supports(Source source, QString* why) const
         if (!usesPacman())
             return no(QStringLiteral("This source needs Arch Linux."));
         if (find(QStringLiteral("pkexec")).isEmpty())
-            return no(QStringLiteral("Install polkit so Retro can ask for permission to install packages."));
+            return no(QStringLiteral("Install polkit so Rift can ask for permission to install packages."));
         if (source == Source::Aur && aurHelper().isEmpty())
             return no(QStringLiteral("Install paru or yay to use the AUR."));
         return true;
@@ -151,7 +151,7 @@ bool Host::supports(Source source, QString* why) const
     case Source::None:
         break;
     }
-    return no(QStringLiteral("Retro cannot install from here."));
+    return no(QStringLiteral("Rift cannot install from here."));
 }
 
 } // namespace Emulators

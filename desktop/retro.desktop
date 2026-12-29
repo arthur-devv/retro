@@ -1,7 +1,7 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Retro
+Name=Rift
 GenericName=Game Library
 Comment=A shelf for your games
 Exec=retro
@@ -9,7 +9,7 @@ TryExec=retro
 Icon=retro
 Terminal=false
 Categories=Game;
-Keywords=emulator;game;videogame;rom;library;launcher;
+Keywords=emulator;retro;game;videogame;rom;library;launcher;
 StartupNotify=true
 StartupWMClass=retro
 Actions=Fullscreen;

@@ -183,7 +183,7 @@ QString Covers::write(Game* game, const QByteArray& bytes)
     const QString target = pathFor(game);
     const QFileInfo info(target);
     if (target.isEmpty() || info.isSymLink() || (info.exists() && !info.isFile())) {
-        emit failed(game, QStringLiteral("Retro's cover location is unavailable"));
+        emit failed(game, QStringLiteral("Rift's cover location is unavailable"));
         return {};
     }
 
@@ -201,7 +201,7 @@ QString Covers::write(Game* game, const QByteArray& bytes)
     if (!QDir().mkpath(m_directory) || !file.open(QIODevice::WriteOnly)
         || !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)
         || !image.save(&file, "PNG") || !file.commit()) {
-        emit failed(game, QStringLiteral("Could not save the cover in Retro's configuration directory"));
+        emit failed(game, QStringLiteral("Could not save the cover in Rift's configuration directory"));
         return {};
     }
     ++m_revisions[game->id()];
@@ -242,7 +242,7 @@ bool Covers::reset(Game* game)
     const QFileInfo info(target);
     if (target.isEmpty() || info.isSymLink()
         || (info.exists() && (!info.isFile() || !QFile::remove(target)))) {
-        emit failed(game, QStringLiteral("Could not remove Retro's custom cover"));
+        emit failed(game, QStringLiteral("Could not remove Rift's custom cover"));
         return false;
     }
     emit changed(game);

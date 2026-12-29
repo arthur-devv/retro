@@ -128,7 +128,7 @@ LaunchProblem StandaloneProvider::suits(const LaunchRequest& request) const
     using Kind = LaunchProblem::Kind;
     const Definition* emulator = emulatorFor(request);
     if (!emulator)
-        return { Kind::Unsupported, {}, QStringLiteral("Retro has no emulator for this console.") };
+        return { Kind::Unsupported, {}, QStringLiteral("Rift has no emulator for this console.") };
 
     const QString suffix = QFileInfo(request.file).suffix().toLower();
     QStringList formats;
@@ -160,7 +160,7 @@ LaunchProblem StandaloneProvider::check(const LaunchRequest& request) const
     if (!installation) {
         if (!emulator->systems.contains(m_host.os))
             return { Kind::Unsupported, emulator->id,
-                     QStringLiteral("Retro cannot manage %1 on this operating system.").arg(emulator->name) };
+                     QStringLiteral("Rift cannot manage %1 on this operating system.").arg(emulator->name) };
         return { Kind::NotInstalled, emulator->id,
                  QStringLiteral("%1 is not installed. Install it from Emulators to play this game.")
                      .arg(emulator->name) };
@@ -178,7 +178,7 @@ LaunchProblem StandaloneProvider::check(const LaunchRequest& request) const
                 missing.append(firmware.name);
         if (!missing.isEmpty())
             return { Kind::MissingFirmware, emulator->id,
-                     QStringLiteral("%1 needs files Retro cannot provide: %2.")
+                     QStringLiteral("%1 needs files Rift cannot provide: %2.")
                          .arg(emulator->name, missing.join(QStringLiteral(", "))) };
     }
 
