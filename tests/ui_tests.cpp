@@ -621,6 +621,15 @@ void UiTests::statusOnTheGamePage()
     QTRY_VERIFY(shell->property("inDetail").toBool());
     QQuickItem* beaten = nullptr;
     QTRY_VERIFY((beaten = visibleText(shell, "Beaten")) && beaten->width() > 0);
+    // Listed in the order you go through them.
+    qreal previous = -1;
+    for (const char* label : { "Not started", "Playing", "Beaten", "Mastered" }) {
+        auto* item = visibleText(shell, label);
+        QVERIFY2(item, label);
+        const qreal x = item->mapToScene(QPointF()).x();
+        QVERIFY(x > previous);
+        previous = x;
+    }
     QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                       beaten->mapToScene(QPointF(beaten->width() / 2, beaten->height() / 2)).toPoint());
     auto* game = api.library()->byId(QStringLiteral("a"));

@@ -80,7 +80,7 @@ To use folders elsewhere, set `"covers"` or `"screenshots"` on the console to a 
 
 Press `/` to search. To show one console, open the filters and pick it under **Console**. In the game grid, click to open details or right-click to play. On the Home game cards, click to resume or right-click for details. Click the time-to-beat estimate on a game page to enter a value such as `8h 30m`, `90m` or `2.5h`.
 
-Use the game grid sort button or press **S** to cycle through sort modes. **Status** shows the games you are playing first, latest first, then not started, beaten and completed. **Recently added** shows newer files first, using file modification time rather than the game's release date.
+Use the game grid sort button or press **S** to cycle through sort modes. **Status** shows the games you are playing first, latest first, then not started, beaten and mastered. **Recently added** shows newer files first, using file modification time rather than the game's release date.
 
 If A and B feel reversed, use `--pad-test` to identify the SDL names. Edit `pad.json` in the configuration directory and restart Retro. For example, set `"a": "escape"` and `"b": "return"` to swap them. Use an empty string to unbind a button.
 
@@ -149,12 +149,12 @@ Retro records a session after the emulator exits successfully and has run for at
 
 | Status | Meaning |
 | --- | --- |
-| Playing | You have started it |
 | Not started | You have never played it |
+| Playing | You have started it |
 | Beaten | You finished the main story |
-| Completed | You finished everything |
+| Mastered | You finished everything |
 
-A game is not started until you play it, and playing after that. Choose any status on the game page to set it yourself. Playing a beaten or completed game again does not change its status.
+A game is not started until you play it, and playing after that. Choose any status on the game page to set it yourself. Playing a beaten or mastered game again does not change its status.
 
 ## Backups
 

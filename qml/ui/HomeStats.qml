@@ -4,7 +4,7 @@ import "../js/Theme.js" as T
 // What the collection is, in four numbers, and how far through it you
 // are underneath them.
 //
-// Beaten and completed are set by hand on the game page, so they count a
+// Beaten and mastered are set by hand on the game page, so they count a
 // deliberate act — not hours, and not a percentage of something nobody
 // decided. Play time is the opposite: the launcher times each session
 // itself, so it is the one figure here you never have to maintain.
@@ -58,7 +58,7 @@ Item {
                         { "label": "BEATEN", "value": String(root.beaten),
                           "note": "main story finished",
                           "tint": root.beaten > 0 ? T.color.good : T.color.textMid },
-                        { "label": "COMPLETED", "value": String(root.completed),
+                        { "label": "MASTERED", "value": String(root.completed),
                           "note": "everything finished",
                           "tint": root.completed > 0 ? T.color.purple : T.color.textMid },
                         { "label": "PLAY TIME", "value": T.playTime(root.playTimeTotal) || "—",
@@ -187,7 +187,7 @@ Item {
                 Text {
                     width: parent.width
                     text: root.finished === 0
-                          ? "Mark a game beaten or completed on its page to start tracking this."
+                          ? "Mark a game beaten or mastered on its page to start tracking this."
                           : "Finish games to increase your overall percentage."
                     font.family: T.font.ui
                     font.pixelSize: T.size.small * root.scale_

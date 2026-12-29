@@ -3,7 +3,7 @@ import "../js/Theme.js" as T
 
 // How far you are with a game, as one small round mark: a white ring for
 // not started, a blue dot for playing, a green tick for beaten and a
-// ringed purple tick for completed.
+// ringed purple tick for mastered.
 Rectangle {
     id: root
 

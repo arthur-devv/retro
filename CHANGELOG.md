@@ -11,8 +11,8 @@
 - **Portrait covers.** Every game is shown on a larger 2:3 cover, four rows to a screen, in the library, on Home and in collections. A portrait box scan is used when you have one. Art of another shape is shown whole, over a blurred copy of itself.
 - **Cover size.** From two to six rows, with the slider at the bottom right, `+` and `-`, or **Filters**.
 - **Find portrait covers.** With your own SteamGridDB key, Retro can fetch covers for the games that only have square or landscape art.
-- **Game status.** Mark each game as playing, not started, beaten or completed on its page, or press `S` there. Covers show a mark, Home counts beaten and completed games, and **Filters** shows one status at a time. A game counts as playing once you have played it. Games you had marked complete stay completed.
-- **Sort by status**, the new default: playing, not started, beaten, then completed.
+- **Game status.** Mark each game as not started, playing, beaten or mastered on its page, or press `S` there. Covers show a mark, Home counts beaten and mastered games, and **Filters** shows one status at a time. A game counts as playing once you have played it. Games you had marked complete are now mastered.
+- **Sort by status**, the new default: playing, not started, beaten, then mastered.
 - **PKG and CIA files.** Retro explains how to install one, hands it to the emulator where it can, and then plays the installed copy from the same entry.
 
 ### Changed

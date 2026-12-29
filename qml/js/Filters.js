@@ -7,11 +7,12 @@
 // needs them now — the panel asks the model for its own vocabulary
 // instead of recomputing it over every game on every change.
 
-// The order the library sorts them in; see Game::statuses().
+// In the order you go through them. The library sorts them differently;
+// see Game::statuses(). "completed" is the name in saved progress.
 var COMPLETION_LABELS = {
-    "playing":   "Playing",
     "unplayed":  "Not started",
+    "playing":   "Playing",
     "beaten":    "Beaten",
-    "completed": "Completed"
+    "completed": "Mastered"
 }
-var COMPLETION_ORDER = ["playing", "unplayed", "beaten", "completed"]
+var COMPLETION_ORDER = ["unplayed", "playing", "beaten", "completed"]
