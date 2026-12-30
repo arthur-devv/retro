@@ -64,6 +64,7 @@ To look around first, open the bundled sample. It needs no emulator.
 - [Installation, updates and removal](docs/INSTALL.md)
 - [Library setup, controls and Pegasus imports](docs/GUIDE.md)
 - [Emulators, firmware and updates](docs/EMULATORS.md)
+- [Storage, saves and moving your library](docs/STORAGE.md)
 - [Collections, artwork and screenshots](docs/GUIDE.md#collections-and-covers)
 - [Troubleshooting](docs/GUIDE.md#troubleshooting) · [Changelog](CHANGELOG.md)
 

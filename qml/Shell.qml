@@ -400,13 +400,14 @@ FocusScope {
                         {key: "more", label: "More filters…"},
                         {key: "collections", label: "Collections", page: true},
                         {key: "missing", label: "Missing Games", page: true},
-                        {key: "emulators", label: "Emulators", page: true}
+                        {key: "emulators", label: "Emulators", page: true},
+                        {key: "storage", label: "Storage", page: true}
                     ])
                 expanded: root.picker === "settings"
                 onToggle: root.togglePicker("settings")
                 onResized: function(size) { root.setCoverSize(size) }
                 onPicked: function(key) {
-                    if (key === "collections" || key === "missing" || key === "emulators") {
+                    if (key === "collections" || key === "missing" || key === "emulators" || key === "storage") {
                         root.picker = ""
                         if (key === "emulators")
                             root.openEmulators("")
@@ -505,7 +506,8 @@ FocusScope {
         sourceComponent: root.page === "collections" ? collectionsPage
                        : root.page === "franchise" ? franchisePage
                        : root.page === "missing" ? missingPage
-                       : root.page === "emulators" ? emulatorsPage : null
+                       : root.page === "emulators" ? emulatorsPage
+                       : root.page === "storage" ? storagePage : null
         onLoaded: {
             item.forceActiveFocus()
             pageIn.restart()
@@ -548,6 +550,14 @@ FocusScope {
         EmulatorsPage {
             scale_: root.scale_
             startAt: root.openEmulator
+            onClosed: root.page = ""
+        }
+    }
+
+    Component {
+        id: storagePage
+        StoragePage {
+            scale_: root.scale_
             onClosed: root.page = ""
         }
     }

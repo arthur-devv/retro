@@ -16,6 +16,7 @@ class Portraits;
 class Gamepad;
 class Catalogue;
 class Game;
+class Storage;
 class QQuickWindow;
 namespace Emulators { class Manager; class Provider; }
 Q_MOC_INCLUDE("Game.h")
@@ -34,6 +35,7 @@ class Api : public QObject {
     Q_PROPERTY(QObject* pad READ padObject CONSTANT)
     Q_PROPERTY(QObject* catalogue READ catalogueObject CONSTANT)
     Q_PROPERTY(QObject* emulators READ emulatorsObject CONSTANT)
+    Q_PROPERTY(QObject* storage READ storageObject CONSTANT)
     Q_PROPERTY(QString home READ home NOTIFY libraryChanged)
     Q_PROPERTY(QString error READ error NOTIFY libraryChanged)
     // A game is running in its emulator, which one, and whether it has
@@ -64,6 +66,7 @@ public:
     QObject* padObject() const;
     QObject* catalogueObject() const;
     QObject* emulatorsObject() const;
+    QObject* storageObject() const;
 
     QString home() const;
     QString error() const;
@@ -127,6 +130,7 @@ private:
     Gamepad* m_gamepad = nullptr;
     Catalogue* m_catalogue = nullptr;
     Emulators::Manager* m_emulators = nullptr;
+    Storage* m_storage = nullptr;
     std::unique_ptr<Emulators::Provider> m_provider;
     QString m_statePath;
     QString m_cataloguePath;

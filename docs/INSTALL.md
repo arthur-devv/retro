@@ -65,7 +65,7 @@ Install the runtime dependencies above and the build tools for your distribution
 | Arch Linux | `base-devel cmake ninja pkgconf python` |
 | Debian 13 | `build-essential cmake ninja-build pkg-config python3 qt6-base-dev qt6-declarative-dev libsdl2-dev` |
 
-Use GCC or Clang with C++17, CMake 3.21+, Ninja and pkg-config. Tests require Python 3.9+ and Qt Test. Other Linux distributions are untested.
+Use GCC or Clang with C++17, CMake 3.21+, Ninja and pkg-config. The Storage page needs Cargo and Rust 1.85 or newer (`rust` on Arch Linux, `cargo` on Debian), and is left out without them. The first build downloads its Rust libraries. Tests require Python 3.9+ and Qt Test. Other Linux distributions are untested.
 
 From a checkout or the extracted [source archive](https://github.com/arthur-devv/retro/releases/download/v1.0.0/retro-1.0.0-source.tar.gz), run the following commands.
 

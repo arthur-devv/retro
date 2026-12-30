@@ -2,8 +2,8 @@ import QtQuick
 import Qt.labs.folderlistmodel
 import "../js/Theme.js" as T
 
-// Choose one file from this computer, with a keyboard, a controller or
-// a pointer.
+// Choose one file or folder from this computer, with a keyboard, a
+// controller or a pointer.
 FocusScope {
     id: root
 
@@ -11,6 +11,8 @@ FocusScope {
     property string title: ""
     property string help: ""
     property string folder: ""
+    // Choose the folder that is shown instead of a file in it.
+    property bool folders: false
 
     signal picked(string fileUrl)
     signal cancelled()
@@ -29,6 +31,9 @@ FocusScope {
         const cut = folder.replace(/\/+$/, "").lastIndexOf("/")
         goTo(cut > 0 ? folder.substring(0, cut) : "/")
     }
+    function pickFolder() {
+        picked(String(files.folder))
+    }
     function activate(index) {
         if (index < 0 || index >= files.count)
             return
@@ -42,6 +47,7 @@ FocusScope {
         id: files
         folder: root.folder ? "file://" + root.folder.split("/").map(encodeURIComponent).join("/") : ""
         showDirsFirst: true
+        showFiles: !root.folders
         showDotAndDotDot: false
         caseSensitive: false
     }
@@ -144,6 +150,8 @@ FocusScope {
                     root.activate(list.currentIndex)
                 else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backspace)
                     root.goUp()
+                else if (event.key === Qt.Key_Right && root.folders)
+                    root.pickFolder()
                 else if (api.keys.isCancel(event) && !event.isAutoRepeat)
                     root.cancelled()
                 else
@@ -159,6 +167,13 @@ FocusScope {
             anchors.bottom: parent.bottom
             anchors.margins: 18 * root.scale_
             spacing: 9 * root.scale_
+            PillButton {
+                scale_: root.scale_
+                visible: root.folders
+                primary: true
+                text: "Use this folder  →"
+                onActivated: root.pickFolder()
+            }
             PillButton { scale_: root.scale_; text: "Up one folder"; onActivated: root.goUp() }
             PillButton { scale_: root.scale_; text: "Cancel"; onActivated: root.cancelled() }
         }

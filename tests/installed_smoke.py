@@ -70,7 +70,7 @@ def check(args, root):
     assert icon.read_bytes() == (source / "desktop/retro.svg").read_bytes()
     assert "\nIcon=retro\n" in desktop.read_text()
     documentation = prefix / args.docs
-    required = ["README.md", "docs/GUIDE.md", "docs/EMULATORS.md", "docs/INSTALL.md", "ROADMAP.md", "docs/THIRD-PARTY-NOTICES.md", "docs/ASSET-OWNERSHIP.md",
+    required = ["README.md", "docs/GUIDE.md", "docs/EMULATORS.md", "docs/STORAGE.md", "docs/INSTALL.md", "ROADMAP.md", "docs/THIRD-PARTY-NOTICES.md", "docs/ASSET-OWNERSHIP.md",
                 "docs/licenses/GPL-3.0-only.txt", "docs/licenses/LGPL-3.0-only.txt",
                 "desktop/retro.svg", "docs/images/home.png", "docs/images/library.png",
                 "docs/images/collections.png", "docs/images/missing.png", "docs/images/details.png"]

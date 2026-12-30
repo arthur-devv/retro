@@ -30,6 +30,7 @@ add_library(retro_core STATIC
     src/Memory.cpp
     src/Portraits.cpp
     src/Scanner.cpp
+    src/Storage.cpp
     src/Thumbnails.cpp
     src/Titles.cpp
     src/emulators/Host.cpp
@@ -55,6 +56,34 @@ add_executable(retro src/main.cpp)
 target_link_libraries(retro PRIVATE retro_core)
 target_compile_definitions(retro PRIVATE RETRO_VERSION="${PROJECT_VERSION}")
 
+file(RELATIVE_PATH retro_storage_dir "${CMAKE_INSTALL_FULL_BINDIR}" "${CMAKE_INSTALL_FULL_LIBEXECDIR}/retro")
+set_source_files_properties(src/Storage.cpp PROPERTIES
+    COMPILE_DEFINITIONS RETRO_STORAGE_DIR="${retro_storage_dir}")
+
+# Storage management is a Rust program that Retro starts. Without Cargo, Retro
+# builds as before and says that the page is not available.
+find_program(CARGO_EXECUTABLE cargo)
+option(RETRO_STORAGE "Build storage management, which needs Rust 1.85 or newer" ON)
+if(RETRO_STORAGE AND CARGO_EXECUTABLE)
+    set(retro_storage_source "${CMAKE_CURRENT_SOURCE_DIR}/rift/crates/storage")
+    set(retro_storage_program "${CMAKE_CURRENT_BINARY_DIR}/rift-storage")
+    file(GLOB retro_storage_files CONFIGURE_DEPENDS
+        "${retro_storage_source}/src/*" "${retro_storage_source}/Cargo.*")
+    add_custom_command(OUTPUT "${retro_storage_program}"
+        COMMAND "${CMAKE_COMMAND}" -E env CARGO_PROFILE_RELEASE_STRIP=true
+            "${CARGO_EXECUTABLE}" build --quiet --locked --release
+            --manifest-path "${retro_storage_source}/Cargo.toml"
+            --target-dir "${CMAKE_CURRENT_BINARY_DIR}/cargo"
+        COMMAND "${CMAKE_COMMAND}" -E copy
+            "${CMAKE_CURRENT_BINARY_DIR}/cargo/release/rift-storage" "${retro_storage_program}"
+        DEPENDS ${retro_storage_files}
+        COMMENT "Building rift-storage" VERBATIM)
+    add_custom_target(rift_storage ALL DEPENDS "${retro_storage_program}")
+    install(PROGRAMS "${retro_storage_program}" DESTINATION "${CMAKE_INSTALL_LIBEXECDIR}/retro")
+elseif(RETRO_STORAGE)
+    message(STATUS "Cargo was not found, so storage management is left out")
+endif()
+
 # Embed the interface so the installed executable can run outside the checkout.
 file(GLOB_RECURSE retro_interface CONFIGURE_DEPENDS
     RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" qml/*.qml qml/*.js qml/*.svg qml/*.png)
@@ -69,7 +98,7 @@ endif()
 install(FILES README.md ROADMAP.md CHANGELOG.md CONTRIBUTING.md SECURITY.md
     DESTINATION "${CMAKE_INSTALL_DOCDIR}")
 install(FILES desktop/retro.svg DESTINATION "${CMAKE_INSTALL_DOCDIR}/desktop")
-install(FILES docs/INSTALL.md docs/GUIDE.md docs/EMULATORS.md docs/ASSET-OWNERSHIP.md docs/THIRD-PARTY-NOTICES.md
+install(FILES docs/INSTALL.md docs/GUIDE.md docs/EMULATORS.md docs/STORAGE.md docs/ASSET-OWNERSHIP.md docs/THIRD-PARTY-NOTICES.md
     DESTINATION "${CMAKE_INSTALL_DOCDIR}/docs")
 install(DIRECTORY docs/licenses/ DESTINATION "${CMAKE_INSTALL_DOCDIR}/docs/licenses")
 install(FILES docs/images/home.png docs/images/library.png

@@ -13,7 +13,8 @@ retro_add_test(metadata_tests)
 retro_add_test(emulator_tests)
 retro_add_test(gamepad_tests)
 retro_add_test(ui_tests)
-target_compile_definitions(ui_tests PRIVATE RETRO_TEST_QML_DIR="${PROJECT_SOURCE_DIR}/qml")
+target_compile_definitions(ui_tests PRIVATE RETRO_TEST_QML_DIR="${PROJECT_SOURCE_DIR}/qml"
+    RETRO_TEST_STORAGE="${PROJECT_BINARY_DIR}/rift-storage")
 
 find_package(Python3 3.9 REQUIRED COMPONENTS Interpreter)
 add_test(NAME installed_smoke

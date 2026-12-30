@@ -8,6 +8,7 @@
 - **Play without writing a command.** A console with a known ID uses its emulator automatically. If it is missing, Retro offers to install it when you start a game.
 - **Default controls for melonDS**, which starts with none. When you start a DS game, Retro assigns your controller and the keyboard if melonDS has nothing assigned to them. Controls you set yourself are never changed.
 - **Firmware status and import** for the emulators that need files from your console.
+- **Storage.** See what games, saves, emulators and everything around them take up, and keep them in one `Rift` folder with a place for each. Import games, back up and restore saves, check files for damage and find duplicates from the new page in the settings menu. Retro can move your library there: it shows every step first, backs up your saves, and can move everything back. [Folders and safety](docs/STORAGE.md)
 - **Emulator icons.** Every supported emulator shows its own icon, installed or not.
 - **Portrait covers.** Every game is shown on a larger 2:3 cover, four rows to a screen, in the library, on Home and in collections. A portrait box scan is used when you have one. Art of another shape is shown whole, over a blurred copy of itself.
 - **Cover size.** From two to six rows, with the slider at the bottom right, `+` and `-`, or **Filters**.

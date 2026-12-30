@@ -7,6 +7,7 @@
 #include "Game.h"
 #include "Frontend.h"
 #include "Memory.h"
+#include "Storage.h"
 
 #include <QPointingDevice>
 #include <QDir>
@@ -31,10 +32,12 @@ class PageApi : public QObject {
     Q_OBJECT
     Q_PROPERTY(QObject* emulators MEMBER emulators CONSTANT)
     Q_PROPERTY(QObject* keys MEMBER keys CONSTANT)
+    Q_PROPERTY(QObject* storage MEMBER storage CONSTANT)
     Q_PROPERTY(QString home MEMBER home CONSTANT)
 public:
     QObject* emulators = nullptr;
     QObject* keys = nullptr;
+    QObject* storage = nullptr;
     QString home;
 };
 
@@ -55,6 +58,8 @@ private slots:
     void emulatorManagerStates();
     void missingEmulatorPrompt();
     void packagePrompt();
+    void storagePage();
+    void storageProgramFails();
 
 private:
     QTemporaryDir m_home;
@@ -502,7 +507,7 @@ void UiTests::shelfNavigation()
             QTest::keyClick(window, Qt::Key_Up);
         QTest::keyClick(window, Qt::Key_Return);
     };
-    openSettingsItem(3);
+    openSettingsItem(4);
     QTRY_COMPARE(shell->property("page").toString(), QString("collections"));
     // The catalogue above has no built date, so the subtitle must not
     // end with a dangling "catalogue built".
@@ -520,7 +525,7 @@ void UiTests::shelfNavigation()
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_VERIFY(shell->property("page").toString().isEmpty());
 
-    openSettingsItem(2);
+    openSettingsItem(3);
     QTRY_COMPARE(shell->property("page").toString(), QString("missing"));
     auto* catalogue = api.findChild<Catalogue*>();
     QVERIFY(catalogue);
@@ -560,9 +565,14 @@ void UiTests::shelfNavigation()
     QTRY_COMPARE(shell->property("collectionKey").toString(), QString("games"));
     QTest::keyClick(window, Qt::Key_Q);
     QTRY_VERIFY(shell->property("onHome").toBool());
-    openSettingsItem(1);
+    openSettingsItem(2);
     QTRY_COMPARE(shell->property("page").toString(), QString("emulators"));
     QTest::keyClick(window, Qt::Key_Escape);
+    openSettingsItem(1);
+    QTRY_COMPARE(shell->property("page").toString(), QString("storage"));
+    QVERIFY(visibleText(shell, "Storage"));
+    QTest::keyClick(window, Qt::Key_Escape);
+    QTRY_VERIFY(shell->property("page").toString().isEmpty());
     QTest::keyClick(window, Qt::Key_E);
     QTest::keyClick(window, Qt::Key_Slash);
     for (auto key : {Qt::Key_C, Qt::Key_O, Qt::Key_M})
@@ -577,7 +587,7 @@ void UiTests::shelfNavigation()
     QTest::keyClick(window, Qt::Key_Escape);
     QTRY_COMPARE(shown->rowCount(), 2);
     QTest::keyClick(window, Qt::Key_Escape);
-    openSettingsItem(4); // More filters
+    openSettingsItem(5); // More filters
     QTRY_VERIFY(shell->property("filtersOpen").toBool());
     QTest::keyClick(window, Qt::Key_Down);
     QTest::keyClick(window, Qt::Key_Return);
@@ -1019,6 +1029,167 @@ void UiTests::recentlyAddedSort()
             QVERIFY(!gridModel->sortAscending());
         }
     }
+}
+
+void UiTests::storageProgramFails()
+{
+    QVERIFY(QDir().mkpath(m_home.filePath("bin")));
+    const auto script = [this](const char* name, const char* body) {
+        const QString path = m_home.filePath(QString("bin/") + name);
+        QFile file(path);
+        if (file.open(QIODevice::WriteOnly))
+            file.write(QByteArray("#!/bin/sh\n") + body);
+        file.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        return path;
+    };
+
+    // A crash is an error, and so is a program that does not start.
+    for (const QString& program : { script("crash", "echo '{\"type\":\"progress\"}'; kill -9 $$\n"), QString("/nowhere") }) {
+        Storage storage(program, {}, false);
+        QSignalSpy failed(&storage, &Storage::failed);
+        QVERIFY(storage.run({ "backup" }));
+        QTRY_COMPARE(failed.size(), 1);
+        QCOMPARE(failed[0][0].toString(), QString("backup"));
+        QVERIFY(!storage.busy());
+    }
+
+    // A request waits for the sizes, but not for another request.
+    Storage storage(script("slow", "/bin/sleep 0.2; echo '{\"type\":\"result\",\"data\":{}}'\n"), {}, false);
+    QSignalSpy finished(&storage, &Storage::finished), failed(&storage, &Storage::failed);
+    QVERIFY(storage.run({ "usage" }));
+    QVERIFY(storage.run({ "backup" }));
+    QCOMPARE(storage.command(), QString("usage"));
+    QTRY_COMPARE(storage.command(), QString("backup"));
+    QVERIFY(!storage.run({ "verify" }));
+    QCOMPARE(failed.size(), 1);
+    QTRY_COMPARE(finished.size(), 2);
+
+    // Nothing moves while a game runs, and no game starts while it does.
+    storage.setPlaying(true);
+    QVERIFY(!storage.run({ "migrate", "apply", "x" }));
+    storage.setPlaying(false);
+    QVERIFY(storage.run({ "migrate", "apply", "x" }));
+    QVERIFY(storage.moving());
+    QTRY_VERIFY(!storage.moving());
+}
+
+// The page with the real program behind it, on a small library.
+void UiTests::storagePage()
+{
+    if (!QFileInfo::exists(QStringLiteral(RETRO_TEST_STORAGE)))
+        QSKIP("Built without storage management");
+    const QString home = m_home.path();
+    const auto write = [&home](const QString& path, const QByteArray& text) {
+        const QString full = home + '/' + path;
+        QDir().mkpath(QFileInfo(full).path());
+        QFile file(full);
+        return file.open(QIODevice::WriteOnly) && file.write(text) == text.size();
+    };
+    QVERIFY(write("Games/nds/Alpha.nds", QByteArray(3000, 'a')));
+    QVERIFY(write("Games/gba/Beta.gba", QByteArray(2000, 'b')));
+    QVERIFY(write("Games/gba/Beta.sav", "progress"));
+    QVERIFY(write("library.json", R"({"systems":[
+        {"id":"nds","name":"Nintendo DS","directory":"Games/nds","extensions":["nds"],
+         "emulator":{"program":"/usr/bin/true","arguments":["{file.path}"]}},
+        {"id":"gba","name":"Game Boy Advance","directory":"Games/gba","extensions":["gba"],
+         "emulator":{"program":"/usr/bin/true","arguments":["{file.path}"]}}]})"));
+
+    Storage storage(QStringLiteral(RETRO_TEST_STORAGE), home + "/library.json", true);
+    Keys keys(m_home.filePath("keys.json"));
+    PageApi api;
+    api.storage = &storage;
+    api.keys = &keys;
+    api.home = home;
+    QQmlApplicationEngine engine;
+    addCoverProvider(engine);
+    QStringList errors;
+    connect(&engine, &QQmlEngine::warnings, this, [&errors](const QList<QQmlError>& warnings) {
+        for (const QQmlError& warning : warnings)
+            errors.append(warning.toString());
+    });
+    engine.rootContext()->setContextProperty("api", &api);
+    engine.loadData(R"(
+        import QtQuick
+        import "../js/Theme.js" as T
+        Window {
+            width: 1400; height: 1000; visible: true; color: T.color.ground
+            StoragePage { objectName: "page"; anchors.fill: parent; anchors.margins: 40; focus: true }
+        }
+    )", QUrl::fromLocalFile(QStringLiteral(RETRO_TEST_QML_DIR "/ui/StorageTest.qml")));
+    QVERIFY2(!engine.rootObjects().isEmpty(), qPrintable(errors.join('\n')));
+    auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+    QVERIFY(window && QTest::qWaitForWindowActive(window));
+    QQuickItem* page = window->contentItem();
+    const auto shows = [page](const char* text) { return visibleText(page, QString::fromUtf8(text)) != nullptr; };
+    const auto press = [window](std::initializer_list<Qt::Key> pressed) {
+        for (const Qt::Key key : pressed)
+            QTest::keyClick(window, key);
+    };
+    const auto shot = [window](const char* name) {
+        const QString folder = qEnvironmentVariable("RETRO_TEST_SHOTS");
+        if (!folder.isEmpty()) {
+            QTest::qWait(300);
+            window->grabWindow().save(folder + '/' + name + ".png");
+        }
+    };
+    const auto idle = [&storage] { return !storage.busy(); };
+
+    // Looking creates nothing.
+    QTRY_VERIFY(shows("Create folders"));
+    QTRY_VERIFY(!storage.usage().isEmpty() && idle());
+    QVERIFY(!QFileInfo::exists(home + "/Rift"));
+    QVERIFY(!shows("Move library here…"));
+    shot("storage-new");
+
+    press({ Qt::Key_Up, Qt::Key_Return });
+    QTRY_VERIFY(shows("Move library here…"));
+    QTRY_VERIFY(idle());
+    QVERIFY(QFileInfo(home + "/Rift/ROMs").isDir());
+    shot("storage");
+
+    // The preview moves nothing, and a console can be left out.
+    press({ Qt::Key_Left, Qt::Key_Left, Qt::Key_Left, Qt::Key_Return });
+    QTRY_VERIFY(shows("Move 2 games…"));
+    shot("storage-move");
+    press({ Qt::Key_Return });
+    QTRY_VERIFY(shows("Move 1 game…"));
+    press({ Qt::Key_Return });
+    QTRY_VERIFY(shows("Move 2 games…"));
+    press({ Qt::Key_Up, Qt::Key_Return });
+    QTRY_VERIFY(shows("Move 2 games?"));
+    shot("storage-confirm");
+    press({ Qt::Key_Escape });
+    QTRY_VERIFY(!shows("Move 2 games?") && shows("Move 2 games…"));
+    QVERIFY(!QFileInfo::exists(home + "/Rift/ROMs/gba"));
+
+    press({ Qt::Key_Return, Qt::Key_Return });
+    QTRY_VERIFY(shows("Your library has moved"));
+    QVERIFY(QFileInfo(home + "/Rift/ROMs/gba/Beta.sav").isFile());
+    QVERIFY(QFileInfo(home + "/Games/gba").isSymLink());
+    shot("storage-moved");
+    press({ Qt::Key_Return });
+    QTRY_VERIFY(shows("Undo the last move…"));
+    QTRY_VERIFY(idle());
+    QVERIFY(!shows("Move library here…"));
+
+    // The keyboard is back on the page, and undo is its last tool.
+    press({ Qt::Key_Right, Qt::Key_Right, Qt::Key_Right, Qt::Key_Right, Qt::Key_Right, Qt::Key_Right,
+            Qt::Key_Right, Qt::Key_Right, Qt::Key_Right, Qt::Key_Return });
+    QTRY_VERIFY(shows("Move them back"));
+    press({ Qt::Key_Return });
+    QTRY_VERIFY(shows("Your files are back where they were"));
+    QVERIFY(QFileInfo(home + "/Games/gba").isDir() && !QFileInfo(home + "/Games/gba").isSymLink());
+    QVERIFY(QFileInfo(home + "/Games/gba/Beta.sav").isFile());
+    press({ Qt::Key_Return });
+    QTRY_VERIFY(idle());
+
+    // A folder for one category, with the picker.
+    press({ Qt::Key_Down, Qt::Key_Down, Qt::Key_Right, Qt::Key_Right, Qt::Key_Return });
+    QTRY_VERIFY(shows("Use this folder  →"));
+    shot("storage-picker");
+    press({ Qt::Key_Escape });
+    QTRY_VERIFY(!shows("Use this folder  →"));
+    QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
 }
 
 void UiTests::emulatorManagerStates()

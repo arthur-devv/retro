@@ -10,6 +10,7 @@
 #include "Catalogue.h"
 #include "Game.h"
 #include "StateFile.h"
+#include "Storage.h"
 #include "emulators/Manager.h"
 #include "emulators/StandaloneProvider.h"
 
@@ -32,6 +33,8 @@ Api::Api(const QString& libraryPath, const QString& configDir,
     , m_catalogue(new Catalogue(configDir + QStringLiteral("/collections.json"), m_covers, this))
     , m_emulators(new Emulators::Manager(Emulators::Host::current(),
                                          configDir + QStringLiteral("/emulators.json"), this))
+    , m_storage(new Storage(Storage::find(), nativeConfigPath.isEmpty() ? libraryPath : nativeConfigPath,
+                            !nativeConfigPath.isEmpty(), this))
     , m_provider(new Emulators::StandaloneProvider(m_emulators->host()))
     , m_statePath(configDir + QStringLiteral("/state.json"))
     , m_cataloguePath(QFileInfo(nativeConfigPath.isEmpty() ? libraryPath
@@ -55,6 +58,7 @@ Api::Api(const QString& libraryPath, const QString& configDir,
     // may even keep the focus, so without this it would follow along.
     connect(m_launcher, &Launcher::runningChanged, this, [this]() {
         m_gamepad->setActive(!m_launcher->running());
+        m_storage->setPlaying(m_launcher->running());
         emit playingChanged();
     });
     connect(m_launcher, &Launcher::stoppingChanged, this, &Api::stoppingChanged);
@@ -83,6 +87,8 @@ Api::Api(const QString& libraryPath, const QString& configDir,
         emit launchNeeds(what, problem.emulator, problem.message, game);
     });
 
+    connect(m_storage, &Storage::notice, this, &Api::notice);
+    connect(m_storage, &Storage::libraryChanged, this, &Api::refreshLibrary);
     connect(m_covers, &Covers::failed, this, [this](Game*, const QString& why) {
         emit notice(why);
     });
@@ -159,6 +165,7 @@ QObject* Api::portraitsObject() const { return m_portraits; }
 QObject* Api::padObject() const { return m_gamepad; }
 QObject* Api::catalogueObject() const { return m_catalogue; }
 QObject* Api::emulatorsObject() const { return m_emulators; }
+QObject* Api::storageObject() const { return m_storage; }
 QString Api::home() const { return m_library->homePath(); }
 Game* Api::activeGame() const { return m_launcher->activeGame(); }
 bool Api::stopping() const { return m_launcher->stopping(); }
@@ -221,6 +228,10 @@ void Api::launchGame(Game* game, bool ignoreFirmware)
         return;
     if (m_refreshing) {
         emit launchFailed(QStringLiteral("Wait for the library refresh before launching a game"), game);
+        return;
+    }
+    if (m_storage->moving()) {
+        emit launchFailed(QStringLiteral("Wait until Rift has finished moving files"), game);
         return;
     }
     const auto* emulator = m_emulators->emulator(game->emulator());
