@@ -33,7 +33,7 @@ jobs:
         if: matrix.distro == 'arch-linux'
         run: |
           pacman -Syu --noconfirm --needed base-devel git cmake ninja python desktop-file-utils \
-            qt6-base qt6-declarative qt6-5compat qt6-svg qt6-imageformats sdl2-compat ttf-dejavu
+            qt6-base qt6-declarative qt6-5compat qt6-svg qt6-imageformats sdl2-compat ttf-dejavu rust
       - name: Install Debian build dependencies
         if: matrix.distro == 'debian13'
         run: |
@@ -41,7 +41,7 @@ jobs:
           apt-get install --no-install-recommends -y ca-certificates git cmake ninja-build \
             g++ pkg-config python3 desktop-file-utils qt6-base-dev qt6-declarative-dev \
             qml6-module-qt5compat-graphicaleffects qt6-svg-plugins qt6-image-formats-plugins \
-            libsdl2-dev fonts-dejavu-core
+            libsdl2-dev fonts-dejavu-core cargo
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
           persist-credentials: false
@@ -53,6 +53,7 @@ jobs:
         run: |
           desktop-file-validate desktop/retro.desktop
           ctest --test-dir build --output-on-failure
+          cargo test --locked --all-features --manifest-path rift/crates/storage/Cargo.toml
       - name: Package and test the archive
         run: |
           cpack --config build/CPackConfig.cmake -B dist

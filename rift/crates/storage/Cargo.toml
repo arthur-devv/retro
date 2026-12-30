@@ -1,0 +1,33 @@
+[package]
+name = "rift-storage"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.85"
+description = "Where Rift keeps games, saves and everything around them"
+
+[features]
+# Types for the interface in TypeScript, see src/bindings.rs.
+ts = ["dep:ts-rs"]
+# The rift-storage program. Applications that use the library do not need it.
+default = ["cli"]
+cli = ["dep:signal-hook"]
+
+[[bin]]
+name = "rift-storage"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[dependencies]
+regex = "1"
+rustix = { version = "1", features = ["fs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+signal-hook = { version = "0.3", default-features = false, optional = true }
+ts-rs = { version = "12", features = ["serde-compat", "no-serde-warnings"], optional = true }
+walkdir = "2"
+
+[dev-dependencies]
+tempfile = "3"
+rustix = { version = "1", features = ["process"] }
