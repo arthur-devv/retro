@@ -244,7 +244,7 @@ function ProjectTile(props: {
   const job = useJob(p.id);
   const busy = job && job.stage !== "idle";
   const { label, tint } = standingOf(p);
-  const action = p.standing === "playable" ? "Play" : p.standing === "installed" ? "Set up" : p.refusal ? "Details" : "Install";
+  const action = p.standing === "playable" ? "Play" : p.standing === "installed" ? "Set up" : p.refusal || p.standing === "otherCopy" ? "Details" : "Install";
   return (
     <div style={{ width }}>
       <div

@@ -329,7 +329,7 @@ fn of_folder(folder: &Path) -> Vec<String> {
     from_name(folder)
 }
 
-fn of_file(path: &Path) -> Option<Vec<String>> {
+pub(super) fn of_file(path: &Path) -> Option<Vec<String>> {
     let mut file = File::open(path).ok()?;
     let start = at(&mut file, 0, 0x200)?;
     let one = |id: Option<String>| Some(id.into_iter().collect());
@@ -514,15 +514,25 @@ fn inside_folder(folder: &Path, check: &Check, contains: &[String]) -> Result<()
     Ok(())
 }
 
-fn n64(path: &Path, check: &Check) -> Option<CopyCheck> {
+pub(super) fn n64(path: &Path, check: &Check) -> Option<CopyCheck> {
     if check.n64_id.is_empty() && check.n64_region.is_empty() && check.n64_rev.is_none() {
         return None;
     }
-    let rom = match cartridge(path) {
-        Ok(rom) if rom.len() >= 0x40 => rom,
-        Ok(_) => return Some(answer(Verdict::Refused, "It could not be read.")),
-        Err(why) => return Some(answer(Verdict::Refused, why)),
+    let Some(mut rom) = File::open(path).ok().and_then(|mut f| at(&mut f, 0, 64)) else {
+        return Some(answer(Verdict::Refused, "It could not be read."));
     };
+    let word = match &rom[..4] {
+        [0x80, 0x37, 0x12, 0x40] => 1,
+        [0x37, 0x80, 0x40, 0x12] => 2,
+        [0x40, 0x12, 0x37, 0x80] => 4,
+        _ => {
+            return Some(answer(
+                Verdict::Refused,
+                "Choose an unpacked Nintendo 64 cartridge.",
+            ));
+        }
+    };
+    rom.chunks_exact_mut(word).for_each(<[u8]>::reverse);
     let id = String::from_utf8_lossy(&rom[0x3C..0x3E]).into_owned();
     let region = String::from_utf8_lossy(&rom[0x3E..0x3F]).into_owned();
     let differs = |wanted: &str, has: &str| !wanted.is_empty() && !wanted.eq_ignore_ascii_case(has);

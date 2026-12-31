@@ -102,7 +102,11 @@ export function EmulatorState({ emulator: { status, statusText } }: { emulator: 
 export function ProgressLine({ value, className = "" }: { value: number | null; className?: string }) {
   return (
     <span className={`block h-3 overflow-hidden rounded-full bg-surface-press ${className}`}>
-      <span className="block h-full rounded-full bg-accent transition-[width] duration-250" style={{ width: `${100 * (value ?? 0)}%` }} />
+      {value === null ? (
+        <span className="block h-full w-full rounded-full bg-accent/40 motion-safe:animate-pulse" />
+      ) : (
+        <span className="block h-full rounded-full bg-accent transition-[width] duration-250" style={{ width: `${100 * value}%` }} />
+      )}
     </span>
   );
 }
