@@ -724,3 +724,54 @@ input[type='checkbox'] {
 #notes div {
   margin-bottom: 8px;
 }
+.support {
+  border-top: 1px solid var(--line);
+  padding: 36px 0;
+}
+.support h2 {
+  font-size: 24px;
+}
+.support .button {
+  margin: 4px 12px 0 0;
+}
+.support p a,
+.submit .lead a {
+  display: inline;
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.submit .lead strong {
+  color: white;
+}
+.systems,
+.meta {
+  flex-wrap: wrap;
+}
+.systems button {
+  min-height: 44px;
+  flex: 1;
+  padding-inline: 7px;
+}
+.platforms {
+  display: flex;
+  gap: 13px;
+}
+.platforms button {
+  min-height: 36px;
+}
+.platforms button[aria-pressed='true'] {
+  color: var(--blue);
+  font-weight: 650;
+}
+@media (max-width: 410px) {
+  .meta {
+    gap: 4px 9px;
+  }
+  .platforms {
+    gap: 9px;
+  }
+  .meta > span {
+    display: none;
+  }
+}

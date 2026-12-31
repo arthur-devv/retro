@@ -4,6 +4,8 @@ about: Suggest a recompilation, decompilation or native port for maintainer revi
 title: "[Native project] "
 ---
 
+Maintainer approval is required before inclusion in Rift.
+
 <!-- Include public links only. Do not attach games, keys, firmware or executables. -->
 
 ### Game title
@@ -14,9 +16,9 @@ title: "[Native project] "
 
 ### Original platform
 
-### Supported operating systems
-
 ### Project type
+
+### Supported operating systems
 
 ### Setup instructions or manifest URL
 

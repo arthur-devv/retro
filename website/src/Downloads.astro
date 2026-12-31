@@ -1,5 +1,5 @@
 ---
-import { Download, ChevronDown, ArrowUpRight, X } from '@lucide/astro';
+import { Download, ArrowUpRight, X } from '@lucide/astro';
 import { repo } from './links';
 import { systems } from './releases';
 ---
@@ -19,12 +19,14 @@ import { systems } from './releases';
 </div>
 <div class="meta">
   <a href="#download" id="version">
-    Release notes
+    Select OS
   </a>
   <span>·</span>
-  <a href="#download">
-    All platforms <ChevronDown size={14} />
-  </a>
+  <div class="platforms" role="group" aria-label="Choose download platform">
+    {systems.map((os) => (
+      <button data-os={os}>{os}</button>
+    ))}
+  </div>
 </div>
 <noscript>
   <a href={repo + '/releases'}>View releases on GitHub</a>
@@ -49,14 +51,14 @@ import { systems } from './releases';
     <a href={repo + '/blob/main/docs/INSTALL.md'}>Installation guide ↗</a> ·{' '}
     <a href={repo + '/releases'}>GitHub releases ↗</a>
   </p>
-  <details>
+  <details hidden>
     <summary>Release notes</summary>
     <div id="notes"></div>
   </details>
 </dialog>
 <script>
   import { repo } from './links';
-  import { latest, detect, installers, type System } from './releases';
+  import { latest, detect, published, installers, type System, type Release } from './releases';
   const dialog = document.querySelector('dialog')!;
   const primary = document.querySelector<HTMLAnchorElement>('#primary')!;
   const status = document.querySelector('#status')!;
@@ -68,21 +70,40 @@ import { systems } from './releases';
     navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
       ? undefined
       : detect(navigator.userAgent);
-  let release: ReturnType<typeof latest> | undefined;
+  let releases: Release[] | undefined;
+  const notes = document.querySelector('#notes')!;
   function render() {
     buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.os === system)));
-    if (!release) return;
+    if (!releases) return;
     files.replaceChildren();
+    notes.replaceChildren();
     primary.href = '#download';
     const label = primary.querySelector('span')!;
-    if (!system) {
-      files.textContent = 'Select your operating system.';
+    const release = system && latest(releases, system);
+    details.hidden = !release;
+    if (!release || !system) {
+      version.textContent = 'Downloads';
+      label.textContent = system ? system + ' · Coming Soon' : 'Download Rift';
+      status.textContent = system ? 'No published build yet.' : 'Select your operating system.';
+      if (system) files.textContent = system + ' · Coming Soon';
       return;
     }
+    const name = release.tag_name.replace(/^rift-/i, '') + (release.prerelease ? ' beta' : '');
+    status.textContent = system + ' · ' + name;
+    version.textContent = name + ' · Release notes';
     const builds = installers(release, system);
-    label.textContent = builds.length ? 'Download for ' + system : system + ' · Coming Soon';
-    if (!builds.length) files.textContent = system + ' · Coming Soon';
+    label.textContent = 'Download for ' + system;
     if (builds.length === 1) primary.href = builds[0].browser_download_url;
+    // Keep markup from GitHub inert while making plain-text notes readable.
+
+    for (const line of (release.body || 'No notes were published.').split(/\r?\n/)) {
+      const row = document.createElement(/^#{1,6} /.test(line) ? 'h3' : 'div');
+      row.textContent = line
+        .replace(/^#{1,6} |^> ?/, '')
+        .replace(/\*\*/g, '')
+        .replace(/\[([^\]]+)\]\(https?:[^)]+\)/g, '$1');
+      notes.append(row);
+    }
     for (const build of builds) {
       const link = document.createElement('a');
       link.textContent = build.name;
@@ -96,6 +117,7 @@ import { systems } from './releases';
       (b.onclick = () => {
         system = b.dataset.os as System;
         render();
+        if (!dialog.open) location.hash = 'download';
       }),
   );
   function open() {
@@ -112,29 +134,10 @@ import { systems } from './releases';
   render();
   async function load() {
     try {
-      const response = await fetch(
-        'https://api.github.com/repos/arthur-devv/rift/releases?per_page=100',
-        { signal: AbortSignal.timeout(8000) },
-      );
-      if (!response.ok) throw Error();
-      release = latest(await response.json());
-      if (!release) throw Error();
-      const name = release.tag_name.replace(/^rift-/i, '') + (release.prerelease ? ' beta' : '');
-      version.textContent = name + ' · Release notes';
-      status.textContent = name;
-      // Keep markup from GitHub inert while making plain-text notes readable.
-      const notes = document.querySelector('#notes')!;
-      for (const line of (release.body || 'No notes were published.').split(/\r?\n/)) {
-        const row = document.createElement(/^#{1,6} /.test(line) ? 'h3' : 'div');
-        row.textContent = line
-          .replace(/^#{1,6} |^> ?/, '')
-          .replace(/\*\*/g, '')
-          .replace(/\[([^\]]+)\]\(https?:[^)]+\)/g, '$1');
-        notes.append(row);
-      }
+      releases = await published();
       render();
     } catch {
-      release = undefined;
+      releases = undefined;
       status.textContent =
         'Couldn’t check builds. Visit GitHub releases to see available downloads.';
       details.hidden = true;

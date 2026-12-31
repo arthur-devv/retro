@@ -1,4 +1,5 @@
 ---
+import { donations } from '../support';
 import Layout from '../Layout.astro';
 import Downloads from '../Downloads.astro';
 import { base, repo, discord, docs } from '../links';
@@ -177,6 +178,21 @@ const community = [
         </a>
       ))}
     </div>
+  </section>
+  <section class="wrap support" id="support">
+    <h2>Support Rift</h2>
+    <p>
+      Rift is free and open source. Help by{' '}
+      <a href={repo + '/issues/new?template=bug_report.yml'}>reporting a bug</a>,{' '}
+      <a href={base + 'submit/'}>sharing a native project</a> or{' '}
+      <a href={repo + '/blob/main/CONTRIBUTING.md'}>contributing code</a>.
+    </p>
+    {donations.map(({ name, url }) => (
+      <a class="button small" href={url}>
+        {name}
+        <ArrowUpRight size={15} />
+      </a>
+    ))}
   </section>
 </Layout>
 <script>

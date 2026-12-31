@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detect, latest, installers } from '../src/releases.ts';
+import { detect, latest, installers, published, platform } from '../src/releases.ts';
 test('desktop detection excludes phones', () => {
   for (const [ua, expected] of [
     ['X11; Linux x86_64', 'Linux'],
@@ -11,18 +11,57 @@ test('desktop detection excludes phones', () => {
   ])
     assert.equal(detect(ua), expected);
 });
-test('published Rift releases, including beta, take precedence over legacy builds', () => {
-  const release = { tag_name: 'rift-example', published_at: '2026-01-01', assets: [] };
-  assert.equal(
-    latest([
-      { ...release, tag_name: 'v1', published_at: '2026-03-01' },
-      { ...release, draft: true, published_at: '2026-04-01' },
-      release,
-      { ...release, published_at: '2025-01-01' },
-    ]),
-    release,
+const release = (name, date) => ({
+  tag_name: 'rift-' + date,
+  published_at: date,
+  assets: [
+    {
+      name,
+      browser_download_url: 'https://github.com/arthur-devv/rift/releases/download/tag/' + name,
+    },
+  ],
+});
+test('select each platform independently, ignoring drafts, legacy and Actions artifacts', () => {
+  const linux = release('rift-linux.tar.gz', '2026-03-01');
+  const win = release('Rift_amd64-setup.exe', '2026-02-01');
+  const mac = release('rift-universal.dmg', '2026-01-01');
+  const artifact = release('rift-windows.zip', '2026-05-01');
+  artifact.assets[0].browser_download_url =
+    'https://github.com/arthur-devv/rift/actions/runs/1/artifacts/22';
+  const data = [
+    win,
+    mac,
+    linux,
+    artifact,
+    { ...win, published_at: '2026-04-01', draft: true },
+    release('retro-linux.deb', '2026-06-01'),
+    release('rift-source.zip', '2026-07-01'),
+  ];
+  for (const [os, match] of [
+    ['Windows', win],
+    ['Linux', linux],
+    ['macOS', mac],
+  ])
+    assert.equal(latest(data, os), match);
+  assert.equal(latest([linux, mac, artifact], 'Windows'), undefined);
+});
+test('follow release pagination and never claim absence on incomplete results', async () => {
+  const first = new Response('[]', { headers: { link: '<next>; rel="next"' } });
+  const pages = [first.clone(), new Response(JSON.stringify([release('Rift.msi', '2026-01-01')]))];
+  assert.ok(latest(await published(() => pages.shift()), 'Windows'));
+  await assert.rejects(
+    published((url) => (url.endsWith('page=1') ? first : new Response('', { status: 403 }))),
   );
-  assert.equal(latest([]), undefined);
+});
+test('map upstream binary formats conservatively', () => {
+  for (const [name, os] of [
+    ['Game-Flatpak.zip', 'Linux'],
+    ['Game-Mac.zip', 'macOS'],
+    ['Game_Win64.zip', 'Windows'],
+    ['game-android.zip', undefined],
+    ['Game-mac.dmg.sig', undefined],
+  ])
+    assert.equal(platform(name), os);
 });
 test('only official platform packages are offered', () => {
   const assets = [

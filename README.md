@@ -7,6 +7,7 @@
 <p align="center">A controller-friendly game launcher for Linux.<br>One library for your emulated games and their native PC versions.</p>
 
 <p align="center">
+  <strong><a href="https://arthur-devv.github.io/rift/">Official website</a></strong> ·
   <strong><a href="https://github.com/arthur-devv/rift/releases/tag/rift-v0.1.1">Download the beta</a></strong> ·
   <a href="docs/GUIDE.md">Docs</a> ·
   <a href="https://github.com/arthur-devv/rift/discussions">Discussions</a> ·

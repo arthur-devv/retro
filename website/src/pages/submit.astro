@@ -11,9 +11,17 @@ import { ArrowUpRight } from '@lucide/astro';
     <div class="eyebrow">Community</div>
     <h1>Submit a recomp</h1>
     <p class="lead">
-      Suggest a native project for the catalogue. You’ll review a public issue on GitHub before
-      posting. Maintainers review every submission before inclusion.
+      <strong>A free GitHub account is required.</strong>{' '}
+      <a href="https://github.com/signup">Create an account</a> or{' '}
+      <a href="https://github.com/login">sign in</a> before filling out this form. You’ll review a
+      public issue on GitHub before posting. A Rift maintainer must approve each project before it
+      can appear in the catalogue.
     </p>
+    <noscript>
+      <a href="https://github.com/arthur-devv/rift/issues/new?template=native_project.md">
+        Open the submission template on GitHub
+      </a>
+    </noscript>
     <form id="proposal">
       <label>
         Game title
@@ -48,7 +56,7 @@ import { ArrowUpRight } from '@lucide/astro';
         </select>
       </label>
       <fieldset class="wide">
-        <legend>Supported operating systems</legend>
+        <legend>Supported operating systems (choose at least one)</legend>
         {['Linux', 'Windows', 'macOS', 'Other'].map((os) => (
           <label>
             <input type="checkbox" name="Supported operating systems" value={os} />
@@ -91,6 +99,7 @@ import { ArrowUpRight } from '@lucide/astro';
     const data = new FormData(form);
     if (!data.has('Supported operating systems')) {
       error.textContent = 'Choose at least one operating system.';
+      form.querySelector<HTMLInputElement>('input[type=checkbox]')!.focus();
       return;
     }
     const url = new URL(repo + '/issues/new');

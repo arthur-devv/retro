@@ -1,3 +1,5 @@
+import snapshots from './project-releases.json';
+import { platform, systems as desktop } from './releases';
 import ports from '../../rift/crates/core/src/ports/ports.json';
 const platforms: Record<string, string> = {
   n64: 'Nintendo 64',
@@ -37,17 +39,26 @@ export const projects = ports
   .filter((p) => Object.hasOwn(games, p.id))
   .map((p) => {
     const [title, cover, hue, author] = games[p.id];
-    const systems = ['Linux', 'Windows'];
-    if (!['opence', 'odysseyrecomp', 'unleashedrecomp', 'starship'].includes(p.id))
-      systems.push('macOS');
+    const evidence = snapshots[p.id as keyof typeof snapshots];
+    const release = evidence?.website === p.website ? evidence : undefined;
+    const systems = desktop.filter((os) => release?.assets.some((asset) => platform(asset) === os));
+    const guide = p.guide?.release;
+    const guided = guide && release?.assets.some((asset) => new RegExp(guide.asset).test(asset));
+    const compatibility = release?.prerelease
+      ? 'Experimental build'
+      : guided
+        ? 'Supported installer'
+        : 'Untested in Rift';
     return {
       ...p,
       title,
       cover,
       hue,
-      author: author ?? new URL(p.website).pathname.split('/')[1],
       systems,
-      platform: platforms[p.console],
-      status: p.guide ? 'Guided install' : 'Manual setup',
+      compatibility,
+      releaseUrl: release?.url,
+      author: author ?? new URL(p.website).pathname.split('/')[1],
+      platform: platforms[p.console] ?? p.console,
+      status: guided ? 'Guided install' : guide ? 'Installer unverified' : 'Manual setup',
     };
   });

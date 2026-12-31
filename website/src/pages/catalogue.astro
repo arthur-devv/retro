@@ -15,8 +15,8 @@ import { ArrowUpRight, Plus, Search } from '@lucide/astro';
     <div class="eyebrow">Native projects</div>
     <h1>Game catalogue</h1>
     <p class="lead">
-      Search Rift’s bundled projects. OS labels describe project builds. Guided installs use Rift on
-      Linux. Manual projects can be linked after setup.
+      OS labels reflect published project builds. A supported installer matches a Rift setup guide
+      on Linux. Gameplay hasn’t been verified. Manual projects need separate setup.
     </p>
     <div class="filters">
       <label>
@@ -37,6 +37,9 @@ import { ArrowUpRight, Plus, Search } from '@lucide/astro';
         <option value="">All setup types</option>
         <option>Guided install</option>
         <option>Manual setup</option>
+        {projects.some((p) => p.status === 'Installer unverified') && (
+          <option>Installer unverified</option>
+        )}
       </select>
       <a class="button primary" href={base + 'submit/'}>
         <Plus size={19} />
@@ -57,6 +60,8 @@ import { ArrowUpRight, Plus, Search } from '@lucide/astro';
           status,
           cover,
           hue,
+          releaseUrl,
+          compatibility,
           needs,
           limitations,
         }) => (
@@ -75,14 +80,22 @@ import { ArrowUpRight, Plus, Search } from '@lucide/astro';
                 <ArrowUpRight size={15} />
               </a>
               <div>by {author}</div>
-              <p>{systems.join(' · ')}</p>
-              <span class:list={['status', { manual: status === 'Manual setup' }]}>
-                Rift · {status}
+              <p>{systems.join(' · ') || 'Platforms unverified'}</p>
+              <span class:list={['status', { manual: compatibility !== 'Supported installer' }]}>
+                {compatibility}
               </span>
+              <div>{status}</div>
             </div>
             <details>
               <summary>Game requirements</summary>
               {needs} {limitations}
+              {releaseUrl && (
+                <div>
+                  <a href={releaseUrl}>
+                    Check upstream release <ArrowUpRight size={15} />
+                  </a>
+                </div>
+              )}
             </details>
           </article>
         ),
