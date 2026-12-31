@@ -83,7 +83,7 @@ You need 64-bit Windows 10 or 11, and Microsoft's [WebView2 Runtime](https://dev
 - **Installer.** Run the file ending in `x64-setup.exe`, then open Rift from the Start menu. If WebView2 is missing, the installer downloads it.
 - **Portable.** Install WebView2 first if it is missing. Right-click the file ending in `x64-portable.zip`, choose **Extract All**, then open `portable\rift.exe`. Keep its files together. Settings and data are still stored in AppData.
 
-**Current limits.** Automatic emulator downloads are limited to DuckStation, melonDS and xemu. For other emulators, use an existing Windows installation. Linux guided ports, sandboxed setup programs, GPU telemetry and `--shot` are unavailable. You can link a separately prepared Windows recompilation by selecting its `.exe`. Use copies of your saves for the [hardware testing checklist](docs/WINDOWS.md#native-verification-before-merge).
+**Current limits.** Automatic emulator downloads are limited to DuckStation, melonDS and xemu. For other emulators, use an existing Windows installation. Linux guided ports, sandboxed setup programs, GPU telemetry and `--shot` are unavailable. You can link a separately prepared Windows recompilation by selecting its `.exe`. Use copies of your saves for the [hardware testing checklist](docs/WINDOWS.md#testing-on-a-real-pc).
 
 There are no builds for macOS or other processors.
 

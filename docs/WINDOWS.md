@@ -1,8 +1,9 @@
 # Rift on Windows x64
 
-This port is experimental. The published Linux beta does not include Windows.
-The GNU build has been cross-compiled on Linux and exercised under Wine.
-Native Windows verification is still required before merging or publishing.
+**This is an experimental beta.** Every release is built, installed and
+started automatically on a GitHub Windows machine, with a made-up game.
+It has not been tested on real Windows PCs yet, and it is not signed.
+Back up your saves first, and [report what you find](https://github.com/arthur-devv/rift/issues/new/choose).
 
 ## Build and test on Windows
 
@@ -83,7 +84,10 @@ Cemu can be linked locally. Its Windows archive lacked a published digest
 when checked. Projects requiring a sandboxed setup program must be prepared
 separately and linked manually. Rift does not run that step unsandboxed.
 
-## Native verification before merge
+## Testing on a real PC
+
+Not done yet. Reports on any of these points help, and a release does not
+wait for them while Windows is experimental.
 
 Use a disposable Windows account and test copies of games and saves.
 Record the Windows version, CPU architecture, WebView2 version, build
@@ -111,11 +115,10 @@ on `main`. The workflow runs tests on a Windows runner and stages the
    exact commit tagged `rift-vVERSION`. Download the Windows artifact from
    that run into a fresh folder. Locate `SHA256SUMS-windows` and verify both
    files alongside it with `sha256sum -c SHA256SUMS-windows`.
-2. Complete the [native checklist](#native-verification-before-merge) on
-   physical Windows hardware using those exact files. Record both hashes
-   and the results. Keep Windows experimental and withhold both assets if
-   testing is incomplete or fails. Repeat testing if either file changes.
-3. Once both pass, attach **all three files** to the same draft release as
+2. Record any [testing on a real PC](#testing-on-a-real-pc) of those exact
+   files. Without it, say in the release notes that the Windows version is
+   experimental, unsigned and untested on real PCs.
+3. Attach **all three files** to the same draft release as
    the Linux archive and its separate `SHA256SUMS`. From the Windows artifact
    folder, replace `VERSION` with the release version and run the following
    before publishing.
@@ -125,5 +128,4 @@ on `main`. The workflow runs tests on a Windows runner and stages the
    ```
 
 4. Check both Windows downloads against the recorded hashes, then update
-   the README availability notice and the release notes with tested versions
-   and any remaining limitations. Keep the tested binaries unchanged.
+   the README and the release notes with any remaining limitations. Keep the tested binaries unchanged.

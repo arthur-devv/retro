@@ -2,7 +2,7 @@
 
 ## Rift v0.2.0 (public beta)
 
-- **Windows beta.** Rift runs on 64-bit Windows 10 and 11, as an installer or a portable ZIP. [Windows guide and limits](docs/WINDOWS.md)
+- **Experimental Windows beta.** For 64-bit Windows 10 and 11, as an installer or a portable ZIP. It is not signed and has not been tested on real PCs yet. [Windows guide and limits](docs/WINDOWS.md)
 - **A page for the settings.** The gear opens a full page with eight categories, for mouse, keyboard and controller. It also shows your controller's buttons, running installs and the version of Rift.
 - **Better matches.** Nintendo 64 games are compared by region and revision, and an add-on's ID is no longer mistaken for the game's. A copy a project cannot use is marked **Incompatible copy** and is never recommended.
 - **One recommendation per game**, with its reason. If no native version has enough evidence behind it, Rift suggests your emulator. Your own choice is never changed.
