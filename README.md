@@ -4,13 +4,21 @@
 
 <h1 align="center">Rift</h1>
 
-<p align="center">A controller-friendly game launcher for Linux with experimental Windows x64 support.<br>One library for your emulated games and their native PC versions.</p>
+<p align="center">A controller-friendly game launcher for Linux, with Windows coming soon.<br>One library for your emulated games and their native PC versions.</p>
 
 <p align="center">
-  <strong><a href="https://github.com/arthur-devv/rift/releases/tag/rift-v0.1.1">Download the Linux beta</a></strong> ·
+  <a href="https://github.com/arthur-devv/rift/releases?q=Rift&amp;expanded=true"><img src="docs/images/download-linux.svg" width="392" alt="Download for Linux. Beta, x86-64"></a>
+  <a href="#windows"><img src="docs/images/download-windows.svg" width="392" alt="Download for Windows. Beta, coming soon"></a>
+</p>
+
+<p align="center">
   <a href="docs/GUIDE.md">Docs</a> ·
   <a href="https://github.com/arthur-devv/rift/discussions">Discussions</a> ·
   <a href="https://github.com/arthur-devv/rift/issues/new/choose">Report a bug</a>
+</p>
+
+<p align="center">
+  <a href="https://discord.gg/kwhmEfx2vA"><img src="https://img.shields.io/badge/Join_us_on_Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join us on Discord"></a>
 </p>
 
 ![Rift's library: four rows of game covers from many consoles.](docs/images/library.png)
@@ -39,9 +47,9 @@ Rift puts the games from all your ROM folders on one shelf. It installs the emul
 
 ## Install
 
-[Linux x86-64](#linux-x86-64) · [Windows x64 (experimental)](#windows-x64-experimental)
+[Linux](#linux) · [Windows](#windows)
 
-### Linux x86-64
+### Linux
 
 Rift runs on **Linux x86-64** with glibc 2.39 or newer, such as Arch Linux or Debian 13.
 
@@ -54,27 +62,29 @@ Rift runs on **Linux x86-64** with glibc 2.39 or newer, such as Arch Linux or De
    sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0 bubblewrap
    ```
 
-2. Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.1.1) into one folder.
-3. Check it, unpack it and start Rift.
+2. Open [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true). Under **Assets** of the first one, download the `linux-x86_64.tar.gz` file and `SHA256SUMS` into a new folder.
+3. In that folder, check the download, unpack it and start Rift.
 
    ```sh
    sha256sum -c SHA256SUMS
-   tar -xzf rift-0.1.1-linux-x86_64.tar.gz
-   ./rift-0.1.1-linux-x86_64/bin/rift
+   tar -xzf rift-*-linux-x86_64.tar.gz
+   ./rift-*-linux-x86_64/bin/rift
    ```
 
 [Build from source, update or remove Rift on Linux](docs/INSTALL.md)
 
-### Windows x64 (experimental)
+### Windows
 
-**The current Linux beta has no Windows downloads.** The Windows build has been tested under Wine and still needs verification on Windows hardware. For now, use an unsigned test build or [build it on Windows](docs/WINDOWS.md#build-and-test-on-windows). Once verified, the next [release](https://github.com/arthur-devv/rift/releases) will include both formats below.
+**Coming soon, as a beta.** There is no public Windows download yet. The Windows version passes automated tests, but still has to be tested on real Windows PCs. After that it will appear on [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true), in two forms. Until then, you can [build it yourself](docs/WINDOWS.md#build-and-test-on-windows).
 
-Use Windows 10 or 11 x64 with the [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/#download). Rift uses WebView2 to display its interface.
+You need 64-bit Windows 10 or 11, and Microsoft's [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which most Windows PCs already have.
 
-- **Installer** — Run `Rift_VERSION_x64-setup.exe` for your user account, then open Rift from Start. If WebView2 is missing, the installer needs internet access to download it.
-- **Portable ZIP** — Install WebView2 first if needed. Right-click `Rift_VERSION_x64-portable.zip`, choose **Extract All**, then open `portable\rift.exe`. Keep all files together, including `WebView2Loader.dll` if present. The ZIP skips installation but still stores settings and data in AppData.
+- **Installer.** Run the file ending in `x64-setup.exe`, then open Rift from the Start menu. If WebView2 is missing, the installer downloads it.
+- **Portable.** Install WebView2 first if it is missing. Right-click the file ending in `x64-portable.zip`, choose **Extract All**, then open `portable\rift.exe`. Keep its files together. Settings and data are still stored in AppData.
 
 **Current limits.** Automatic emulator downloads are limited to DuckStation, melonDS and xemu. For other emulators, use an existing Windows installation. Linux guided ports, sandboxed setup programs, GPU telemetry and `--shot` are unavailable. You can link a separately prepared Windows recompilation by selecting its `.exe`. Use copies of your saves for the [hardware testing checklist](docs/WINDOWS.md#native-verification-before-merge).
+
+There are no builds for macOS or other processors.
 
 ## Getting started
 
@@ -83,7 +93,7 @@ Rift includes no games. Bring your own, and any firmware an emulator asks for.
 On Linux, open the bundled sample to look around first. It needs no emulator.
 
 ```sh
-cd rift-0.1.1-linux-x86_64
+cd rift-*-linux-x86_64
 ./bin/rift --config share/doc/rift/examples/sample/library.json
 ```
 
