@@ -98,7 +98,7 @@ Back up [your configuration](GUIDE.md#backups) before upgrading.
 
 Your configuration, covers, ROMs and emulator saves are separate from these application files. So are the emulators Retro installed: uninstall them under **Emulators** first if you no longer want them.
 
-## Rift preview
+## Rift beta
 
 The archive is for Linux x86-64 and is built on Debian 13. It needs WebKitGTK 4.1, GTK 3, SDL 2 and bubblewrap:
 

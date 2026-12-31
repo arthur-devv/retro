@@ -1,6 +1,6 @@
 # Release notes
 
-## Rift v0.1.0 (preview)
+## Rift v0.1.0 (public beta)
 
 The first public build of the new app, in Rust and Tauri. It installs beside Retro and shares its library, progress and covers.
 
@@ -8,7 +8,7 @@ The first public build of the new app, in Rust and Tauri. It installs beside Ret
 - **Ways to play.** A game's page shows emulation and its native versions together.
 - **Compare versions** by downloads, supported systems and maturity. One can be marked as recommended, with the reason. Scores are your own; there are no public ratings.
 - **Guided installs** of native versions, with checked downloads and save backups.
-- Backing up emulator saves is not there yet. [Known limits](docs/ARCHITECTURE.md#known-limits)
+- **It is a beta.** Expect bugs, and back up your settings and saves first. Backing up emulator saves is not there yet. [Known limits](docs/ARCHITECTURE.md#known-limits)
 
 ## Unreleased
 

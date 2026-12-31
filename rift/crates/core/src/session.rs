@@ -70,7 +70,15 @@ pub fn start(
     let done = async move {
         let status = child.wait().await;
         let code = status.ok().and_then(|s| s.code());
-        while follow && code == Some(0) && watched.game_runs() {
+        while follow && code == Some(0) {
+            if !watched.game_runs() {
+                // A program that is just starting has no environment to read
+                // for a moment, so look again before calling it closed.
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                if !watched.game_runs() {
+                    break;
+                }
+            }
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
         if watched.stopped.load(Relaxed) && !watched.wine_helpers().is_empty() {
