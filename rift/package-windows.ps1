@@ -28,6 +28,7 @@ try {
     try {
         Invoke-Checked '..\ui\node_modules\.bin\tauri.cmd' @('bundle','--target',$target,'--bundles','nsis','--no-sign','--config','windows-resources.json')
     } finally { Pop-Location }
+    Invoke-Checked python @('windows_assets.py',$target)
 } finally {
     $env:VITE_SAMPLES = $previousSamples
     Pop-Location

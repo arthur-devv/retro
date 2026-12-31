@@ -7,8 +7,7 @@ Native Windows verification is still required before merging or publishing.
 ## Build and test on Windows
 
 Use x64 Windows 10 or 11 with WebView2, the Visual Studio C++ desktop tools
-and Windows SDK, stable Rust (MSVC), CMake, Perl, Python 3 and Node.js 22 or
-newer. Run from the repository root in a Developer PowerShell.
+and Windows SDK, stable Rust (MSVC), CMake, Perl, Python 3.11+ and Node.js 22+. Run from the repository root in a Developer PowerShell.
 
 ```powershell
 .\rift\package-windows.ps1 -Test
@@ -19,8 +18,8 @@ frontend, core, Windows integration and desktop tests, then creates an
 unsigned build. Omit `-Test` for packaging only. The first build needs
 internet access for dependencies and Tauri's NSIS tools.
 
-Look in `rift\target\x86_64-pc-windows-msvc\release` for `rift.exe` and
-in its `bundle\nsis` subdirectory for the per-user installer. The installer
+Find the installer, portable ZIP and `SHA256SUMS-windows` in
+`rift\target\windows-assets\VERSION`. The installer
 downloads the WebView2 bootstrapper if the runtime is missing. For a GNU
 build, keep `WebView2Loader.dll` beside the executable when running unpacked.
 
@@ -101,3 +100,30 @@ revision and installer hash with the results.
 
 Wine tests use temporary files and a test executable. They do not verify
 native installation, WebView2 rendering, hardware input or real game compatibility.
+
+## Release assets
+
+Run **Experimental Windows x64 packages** manually on the release commit
+on `main`. The workflow runs tests on a Windows runner and stages the
+`rift-windows-x64` artifact. It has no release write permissions.
+
+1. Confirm the Windows run and the Linux release run both passed on the
+   exact commit tagged `rift-vVERSION`. Download the Windows artifact from
+   that run into a fresh folder. Locate `SHA256SUMS-windows` and verify both
+   files alongside it with `sha256sum -c SHA256SUMS-windows`.
+2. Complete the [native checklist](#native-verification-before-merge) on
+   physical Windows hardware using those exact files. Record both hashes
+   and the results. Keep Windows experimental and withhold both assets if
+   testing is incomplete or fails. Repeat testing if either file changes.
+3. Once both pass, attach **all three files** to the same draft release as
+   the Linux archive and its separate `SHA256SUMS`. From the Windows artifact
+   folder, replace `VERSION` with the release version and run the following
+   before publishing.
+
+   ```sh
+   gh release upload rift-vVERSION Rift_VERSION_x64-setup.exe Rift_VERSION_x64-portable.zip SHA256SUMS-windows --repo arthur-devv/rift
+   ```
+
+4. Check both Windows downloads against the recorded hashes, then update
+   the README availability notice and the release notes with tested versions
+   and any remaining limitations. Keep the tested binaries unchanged.
