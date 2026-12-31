@@ -38,14 +38,86 @@ test('rate limit keeps a link to releases', async ({ page }) => {
   await expect(page.locator('#status')).toContainText('Couldn’t');
   await expect(page.locator('#primary')).toHaveAttribute('href', /\/releases$/);
 });
-test('catalogue search and combined filters', async ({ page }) => {
-  await page.goto('catalogue/');
+test('discover search, combined filters and shareable state', async ({ page }) => {
+  await page.goto('discover/');
+  const cards = page.locator('.game:visible');
+  const total = await cards.count();
+  await expect(page.locator('.heading .count')).toHaveText(total + ' games');
+  const titles = await cards.locator('h2').allTextContents();
+  expect(new Set(titles).size).toBe(total);
   await page.getByRole('searchbox').fill('star fox');
-  await expect(page.locator('article:visible')).toHaveCount(2);
-  await page.getByLabel('Operating system').selectOption('macOS');
-  await expect(page.locator('article:visible')).toHaveCount(1);
-  await page.getByLabel('Rift compatibility').selectOption('Manual setup');
-  await expect(page.getByRole('status')).toContainText('No matches');
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('2 projects');
+  await expect(cards).toContainText('Starfox 64: Recompiled, Starship');
+  await expect(cards.getByRole('img', { name: 'Windows, Linux, macOS' })).toBeVisible();
+  await page.getByLabel('Setup type').selectOption('Manual Setup');
+  await expect(cards).toHaveCount(1);
+  // Only the guided project has a macOS build, so no single project matches both.
+  await page.getByLabel('Platform').selectOption('macOS');
+  await expect(cards).toHaveCount(0);
+  await expect(page.locator('.empty')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(cards).toHaveCount(total);
+  await page.getByLabel('Genre').selectOption('Racing');
+  await expect(cards).toHaveCount(1);
+  await cards.click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mario Kart 64');
+  await page.goBack();
+  await expect(page.getByLabel('Genre')).toHaveValue('Racing');
+  await expect(cards).toHaveCount(1);
+});
+test('every filter option matches a game', async ({ page }) => {
+  await page.goto('discover/');
+  for (const select of await page.locator('.panel select').all())
+    for (const value of await select
+      .locator('option')
+      .evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value))) {
+      await select.selectOption(value);
+      expect(await page.locator('.game:visible').count()).toBeGreaterThan(0);
+      await select.selectOption('');
+    }
+});
+test('covers load at 2:3, seven to a desktop row', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('discover/');
+  const boxes = await page
+    .locator('.game .cover')
+    .evaluateAll((all) => all.map((c) => c.getBoundingClientRect().toJSON()));
+  expect(boxes.filter((b) => b.top === boxes[0].top)).toHaveLength(7);
+  for (const { width, height } of boxes) expect(height / width).toBeCloseTo(1.5, 1);
+  for (const image of await page.locator('.game img').all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth))
+      .toBeGreaterThan(0);
+  }
+});
+test('thousands of games are shown in batches', async ({ page }) => {
+  await page.route('**/discover/', async (route) => {
+    const response = await route.fetch();
+    const html = await response.text();
+    const start = html.indexOf('<a class="game"');
+    const end = html.indexOf('</a>', html.lastIndexOf('<a class="game"')) + 4;
+    await route.fulfill({
+      response,
+      body: html.slice(0, end) + html.slice(start, end).repeat(199) + html.slice(end),
+    });
+  });
+  await page.goto('discover/');
+  const cards = page.locator('.game:visible');
+  await expect(page.locator('.game')).toHaveCount(3200);
+  await expect(cards).toHaveCount(84);
+  await page.getByRole('button', { name: 'Show more games' }).click();
+  await expect(cards).toHaveCount(168);
+  await expect(cards.nth(84)).toBeFocused();
+  await page.getByRole('searchbox').fill('halo');
+  await expect(page.getByRole('status')).toHaveText('200 games');
+  await expect(cards).toHaveCount(84);
+});
+test('the old catalogue address leads to Discover', async ({ page, baseURL }) => {
+  await page.goto('catalogue/');
+  await page.waitForURL('**/discover/');
+  expect(new URL(page.url()).pathname).toBe(new URL(baseURL!).pathname + 'discover/');
 });
 test('issue draft requires OS and includes form data', async ({ page }) => {
   await page.route('https://github.com/**', (r) => r.fulfill({ body: 'draft' }));
@@ -92,7 +164,7 @@ for (const width of [1440, 1024, 390, 320])
   test('layout ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route('https://api.github.com/**', (r) => r.abort());
-    for (const path of ['./', 'catalogue/', 'submit/']) {
+    for (const path of ['./', 'discover/', 'discover/star-fox-64/', 'submit/']) {
       await page.goto(path);
       await page.evaluate(() => document.fonts.ready);
       if (path === './')
@@ -102,13 +174,13 @@ for (const width of [1440, 1024, 390, 320])
       );
       if (process.env.SHOTS)
         await page.screenshot({
-          path: '/tmp/rift' + width + path.split('/')[0] + '.png',
+          path: '/tmp/rift' + width + path.replaceAll('/', '') + '.png',
           animations: 'disabled',
         });
     }
   });
 test('production navigation respects the deployment base', async ({ page, baseURL }) => {
-  await page.goto('catalogue/');
+  await page.goto('discover/');
   await expect(page.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute(
     'href',
     new URL(baseURL!).pathname,
@@ -172,23 +244,30 @@ test('mobile navigation and free support links', async ({ page }) => {
   await expect(page.locator('#files')).toHaveText('macOS · Coming Soon');
   await expect(page.locator('dialog')).toBeInViewport();
 });
-test('catalogue separates installer support from upstream project builds', async ({ page }) => {
-  await page.goto('catalogue/');
-  const projects = page.locator('.project');
-  for (const project of await projects.all()) {
-    await expect(project.locator('a').first()).toHaveAttribute('href', /^https:\/\//);
-    await expect(project.locator('details a')).toHaveAttribute(
-      'href',
-      /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/tag\//,
-    );
+test('game pages separate installer support from upstream project builds', async ({ page }) => {
+  await page.goto('discover/');
+  const links = await page
+    .locator('.game')
+    .evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href));
+  for (const link of links) {
+    await page.goto(link);
+    for (const version of await page.locator('.version').all()) {
+      await expect(version.getByRole('link', { name: /^Official/ })).toHaveAttribute(
+        'href',
+        /^https:\/\//,
+      );
+      await expect(version.getByRole('link', { name: 'Upstream release' })).toHaveAttribute(
+        'href',
+        /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/tag\//,
+      );
+    }
   }
-  await expect(projects.filter({ hasText: 'Ship of Harkinian' })).toContainText(
-    'Supported installer',
-  );
-  await expect(projects.filter({ hasText: 'Zelda WWHD Recomp' })).toContainText(
-    'Experimental build',
-  );
-  await expect(projects.filter({ hasText: 'Unleashed Recompiled' })).toContainText(
-    'Untested in Rift',
-  );
+  for (const [slug, project, text] of [
+    ['the-legend-of-zelda-ocarina-of-time', 'Ship of Harkinian', 'Supported Installer'],
+    ['the-legend-of-zelda-the-wind-waker-hd', 'Zelda WWHD Recomp', 'Experimental build'],
+    ['sonic-unleashed', 'Unleashed Recompiled', 'Untested in Rift'],
+  ]) {
+    await page.goto('discover/' + slug + '/');
+    await expect(page.locator('.version').filter({ hasText: project })).toContainText(text);
+  }
 });

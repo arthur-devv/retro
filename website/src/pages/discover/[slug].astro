@@ -1,0 +1,156 @@
+---
+import '../../discover.css';
+import { Image } from 'astro:assets';
+import { ArrowUpRight, ChevronLeft, CircleCheck, Wrench } from '@lucide/astro';
+import Layout from '../../Layout.astro';
+import SystemSprite from '../../SystemSprite.astro';
+import Systems from '../../Systems.astro';
+import { games, type Game } from '../../catalogue';
+import { base } from '../../links';
+export function getStaticPaths() {
+  return games.map((game) => ({ params: { slug: game.slug }, props: { game } }));
+}
+interface Props {
+  game: Game;
+}
+const { game } = Astro.props;
+const { projects } = game;
+const facts = [
+  ['Console', game.consoles.join(', ')],
+  ['Genre', game.genres.join(', ')],
+  ['First released', game.year],
+  ['Developer', game.developer],
+];
+---
+
+<Layout
+  title={game.title + ' native PC versions — Rift'}
+  description={`Native projects for ${game.title}: ${projects.map((p) => p.name).join(', ')}. See supported systems, requirements and Rift setup support.`}
+>
+  <SystemSprite />
+  <article class="details">
+    <div class="backdrop" aria-hidden="true">
+      <Image src={game.cover} alt="" width={180} />
+    </div>
+    <div class="wrap">
+      <a class="back" href={base + 'discover/'}>
+        <ChevronLeft size={18} />
+        All games
+      </a>
+      <div class="summary">
+        <span class="cover">
+          <Image
+            src={game.cover}
+            alt={game.title + ' cover'}
+            widths={[300, 400, 528]}
+            sizes="(max-width: 700px) 135px, 293px"
+            loading="eager"
+            style={game.focus && `object-position:${game.focus}`}
+          />
+        </span>
+        <div>
+          <h1>{game.title}</h1>
+          <dl class="facts">
+            {facts.map(([name, value]) => (
+              <div>
+                <dt>{name}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+            <div>
+              <dt>Builds for</dt>
+              <dd>{game.systems.length ? <Systems systems={game.systems} /> : 'Unverified'}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+      <h2>
+        Native versions <span class="count">{projects.length}</span>
+      </h2>
+      <div class="versions">
+        {projects.map((p) => (
+          <section class="version" id={p.id}>
+            <header>
+              <div>
+                <h3>{p.name}</h3>
+                <p>by {p.author}</p>
+              </div>
+              <span class="kind">{p.kind}</span>
+            </header>
+            <dl>
+              <div>
+                <dt>Operating systems</dt>
+                <dd>
+                  <Systems systems={p.systems} />
+                  {p.systems.join(', ') || 'Unverified'}
+                </dd>
+              </div>
+              <div>
+                <dt>Game copy you need</dt>
+                <dd>
+                  {p.needs}
+                  {p.accepted.length > 0 && (
+                    <details>
+                      <summary>Versions Rift accepts</summary>
+                      {p.accepted.join(', ')}
+                    </details>
+                  )}
+                </dd>
+              </div>
+              {p.vulkan && (
+                <div>
+                  <dt>Graphics</dt>
+                  <dd>Vulkan {p.vulkan} or newer</dd>
+                </div>
+              )}
+              {p.firstStart && (
+                <div>
+                  <dt>First start in Rift</dt>
+                  <dd>{p.firstStart}</dd>
+                </div>
+              )}
+              {p.limitations && (
+                <div>
+                  <dt>Good to know</dt>
+                  <dd>{p.limitations}</dd>
+                </div>
+              )}
+            </dl>
+            <div class:list={['compatibility', { guided: p.guided }]}>
+              {p.guided ? <CircleCheck size={20} /> : <Wrench size={20} />}
+              <div>
+                <strong>{p.setup}</strong>
+                <span>
+                  {p.guided
+                    ? 'Rift has a setup guide for the Linux build.'
+                    : p.setup === 'Manual Setup'
+                      ? 'Rift has no setup guide for this project. Follow the project’s own instructions.'
+                      : 'Rift’s setup guide doesn’t match the latest known build.'}
+                  {p.compatibility !== 'Supported installer' && ` ${p.compatibility}.`}
+                </span>
+              </div>
+            </div>
+            <div class="links">
+              <a class="button small primary" href={p.website}>
+                {p.website.startsWith('https://github.com/')
+                  ? 'Official repository'
+                  : 'Official website'}
+                <ArrowUpRight size={16} />
+              </a>
+              {p.releaseUrl && (
+                <a class="button small" href={p.releaseUrl}>
+                  Upstream release
+                  <ArrowUpRight size={16} />
+                </a>
+              )}
+            </div>
+          </section>
+        ))}
+      </div>
+      <p class="note">
+        Operating systems reflect builds published by each project. Rift hasn’t verified gameplay
+        and includes no games.
+      </p>
+    </div>
+  </article>
+</Layout>
