@@ -1,0 +1,198 @@
+---
+import Layout from '../Layout.astro';
+import Downloads from '../Downloads.astro';
+import { base, repo, discord, docs } from '../links';
+import { Image } from 'astro:assets';
+import home from '../../../docs/images/home.png';
+import library from '../../../docs/images/library.png';
+import discover from '../../../docs/images/discover.png';
+import game from '../../../docs/images/game-page.png';
+import {
+  Gamepad2,
+  Layers,
+  LibraryBig,
+  ArrowUpRight,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  MessagesSquare,
+  GitPullRequest,
+  Bug,
+  Lightbulb,
+  BookOpen,
+  Plus,
+  Maximize2,
+} from '@lucide/astro';
+const screens = [
+  [home, 'Home', 'Recent games, play time and new additions'],
+  [library, 'Library', 'Game covers from multiple consoles on one shelf'],
+  [discover, 'Discover', 'Native projects matched to games in the library'],
+  [game, 'Game details', 'Emulated and native options for Ocarina of Time'],
+] as const;
+const features = [
+  [
+    LibraryBig,
+    'Unified library',
+    'Bring your ROM folders together. Keep covers, play time and progress in one place, across every system.',
+    docs,
+    'Set up your library',
+  ],
+  [
+    Gamepad2,
+    'Emulation',
+    'Install and update emulators for 22 consoles from Rift. Pick a game and launch it with your controller.',
+    repo + '/blob/main/docs/EMULATORS.md',
+    'Explore emulators',
+  ],
+  [
+    Layers,
+    'Native play',
+    'Find recompilations and PC ports that match your games. Choose a native build or the original emulated version.',
+    base + 'catalogue/',
+    'Browse catalogue',
+  ],
+] as const;
+const community = [
+  [MessagesSquare, 'Join Discord', discord],
+  [GitPullRequest, 'Contribute on GitHub', repo + '/blob/main/CONTRIBUTING.md'],
+  [Plus, 'Submit a recomp', base + 'submit/'],
+  [Bug, 'Report a bug', repo + '/issues/new?template=bug_report.yml'],
+  [Lightbulb, 'Request a feature', repo + '/issues/new?template=feature_request.yml'],
+  [BookOpen, 'Read the docs', docs],
+] as const;
+---
+
+<Layout
+  title="Rift — One library. Every generation."
+  description="Bring emulated games, native recompilations and PC ports together in Rift, the open-source game launcher. Download Rift and explore native projects."
+>
+  <section class="stage">
+    <svg class="aurora" viewBox="0 0 1600 800" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="beam">
+          <stop stop-color="#1978ff" />
+          <stop offset=".35" stop-color="#46cfff" />
+          <stop offset=".65" stop-color="#724aff" />
+          <stop offset="1" stop-color="#cb62ff" />
+        </linearGradient>
+      </defs>
+      {Array.from({ length: 35 }, (_, i) => (
+        <path
+          d={`M-50 ${510 + i * 6} C 480 ${835 - i * 5} 980 ${605 + i * 6} 1680 ${-130 + i * 10}`}
+          stroke="url(#beam)"
+          stroke-width={i === 15 ? 2 : 0.8}
+          opacity={i === 15 ? 0.75 : 0.05 + 0.18 * Math.sin(i / 11)}
+          fill="none"
+        />
+      ))}
+      {Array.from({ length: 185 }, (_, i) => (
+        <circle
+          cx={(i * 137.19) % 1600}
+          cy={(i * i * 103.3) % 800}
+          r={i % 9 === 0 ? 1.6 : 0.85}
+          fill={i % 2 ? '#7ecfff' : '#c4aaff'}
+          opacity={0.15 + (i % 6) * 0.08}
+        />
+      ))}
+    </svg>
+    <div class="wrap hero">
+      <div class="intro">
+        <div class="eyebrow">
+          <span class="signal"></span>Open-source gaming platform
+        </div>
+        <h1>
+          One library.
+          <br />
+          <span>Every generation.</span>
+        </h1>
+        <p>
+          Bring emulation, native recompilations and PC ports together in one controller-friendly
+          game library.
+        </p>
+        <Downloads />
+      </div>
+      <div class="gallery">
+        <div class="frame">
+          {screens.map(([src, name, alt], i) => (
+            <a
+              hidden={i !== 0}
+              href={src.src}
+              aria-label={'Open full-size ' + name + ' screenshot'}
+            >
+              <Image
+                src={src}
+                alt={alt}
+                widths={[720, 1200, 1600]}
+                sizes="(max-width: 950px) 94vw, 53vw"
+                quality={87}
+                loading={i ? 'lazy' : 'eager'}
+                fetchpriority={i ? 'auto' : 'high'}
+              />
+              <Maximize2 />
+            </a>
+          ))}
+        </div>
+        <div class="pager">
+          <button aria-label="Previous screenshot">
+            <ChevronLeft size={18} />
+          </button>
+          {screens.map(([, name], i) => (
+            <button aria-label={name + ' screenshot'} aria-pressed={i === 0}>
+              {name}
+            </button>
+          ))}
+          <button aria-label="Next screenshot">
+            <ChevronRight size={18} />
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="wrap features">
+    {features.map(([Icon, title, copy, url, label]) => (
+      <article>
+        <Icon size={32} />
+        <h2>{title}</h2>
+        <p>{copy}</p>
+        <a href={url}>
+          {label}
+          <ArrowRight size={16} />
+        </a>
+      </article>
+    ))}
+  </div>
+  <section class="wrap community" id="community">
+    <div>
+      <div class="eyebrow">Community</div>
+      <h2>Build Rift with us.</h2>
+      <p>Share your setup, test a build or help bring another game to the catalogue.</p>
+      <p>Rift includes no games. Bring your own copies and any required firmware.</p>
+    </div>
+    <div>
+      {community.map(([Icon, name, url]) => (
+        <a href={url}>
+          <Icon size={20} />
+          {name}
+          <ArrowUpRight size={17} />
+        </a>
+      ))}
+    </div>
+  </section>
+</Layout>
+<script>
+  const slides = document.querySelectorAll<HTMLAnchorElement>('.frame a');
+  const controls = document.querySelectorAll<HTMLButtonElement>('.pager button');
+  let index = 0;
+  controls.forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        index =
+          (i === 0 ? index + slides.length - 1 : i === controls.length - 1 ? index + 1 : i - 1) %
+          slides.length;
+        slides.forEach((s, j) => {
+          s.hidden = j !== index;
+          controls[j + 1].setAttribute('aria-pressed', String(index === j));
+        });
+      }),
+  );
+</script>

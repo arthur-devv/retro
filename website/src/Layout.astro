@@ -1,0 +1,93 @@
+---
+import '@fontsource-variable/inter';
+import '@fontsource-variable/space-grotesk';
+import './site.css';
+import { ArrowUpRight, Download, Menu, X } from '@lucide/astro';
+import { base, repo, docs, discord } from './links';
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+const links = [
+  ['Home', base],
+  ['Catalogue', base + 'catalogue/'],
+  ['Submit a recomp', base + 'submit/'],
+  ['Community', base + '#community'],
+  ['Docs', docs],
+];
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta name="theme-color" content="#080912" />
+    <link rel="icon" href={base + 'logo.svg'} />
+    {Astro.site && <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />}
+  </head>
+  <body>
+    <a class="skip" href="#main">
+      Skip to content
+    </a>
+    <header>
+      <div class="wrap top">
+        <a class="brand" href={base}>
+          <img src={base + 'logo.svg'} width="42" height="42" alt="" />
+          Rift
+        </a>
+        <nav id="nav">
+          {links.map(([text, url]) => (
+            <a href={url} aria-current={Astro.url.pathname === url ? 'page' : undefined}>
+              {text}
+              {url === docs && <ArrowUpRight size={15} />}
+            </a>
+          ))}
+        </nav>
+        <a class="button small primary" href={base + '#download'}>
+          <Download size={17} />
+          Download
+        </a>
+        <button
+          class="toggle"
+          aria-label="Toggle navigation"
+          aria-expanded="false"
+          aria-controls="nav"
+        >
+          <Menu />
+          <X />
+        </button>
+      </div>
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer class="wrap">
+      <a class="brand" href={base}>
+        <img src={base + 'logo.svg'} width="32" height="32" alt="" />
+        Rift
+      </a>
+      <a href={repo}>GitHub</a>
+      {discord && <a href={discord}>Discord</a>}
+      <a href={docs}>Documentation</a>
+      <a href={repo + '/blob/main/docs/ASSET-OWNERSHIP.md'}>Artwork credits</a>
+    </footer>
+    <script>
+      const toggle = document.querySelector<HTMLButtonElement>('.toggle')!;
+      function menu(open: boolean) {
+        toggle.setAttribute('aria-expanded', String(open));
+        document.querySelector('nav')!.classList.toggle('open', open);
+      }
+      toggle.onclick = () => menu(toggle.getAttribute('aria-expanded') !== 'true');
+      document.querySelector('nav')!.onclick = () => menu(false);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') menu(false);
+      });
+    </script>
+  </body>
+</html>
