@@ -44,7 +44,7 @@ If you run Cargo yourself, use `--workspace --test NAME` and not `-p rift-core`,
 | The Qt app | Its tests on both systems |
 | Anything merged to `main` | Every app that changed is also packaged and started on both systems |
 
-[`changes.py`](.github/scripts/changes.py) holds these rules. A file it does not know runs everything. A failing test is a bug in the test or in Rift: fix it, do not rerun it until it passes. Tests wait for something to happen, never for time to pass.
+[`changes.py`](.github/scripts/changes.py) holds these rules. A file it does not know runs everything. A failing test is a bug in the test or in Rift: fix it, do not rerun it until it passes. Let a test wait for what should happen, not for a guessed amount of time.
 
 ### Releasing Rift
 
