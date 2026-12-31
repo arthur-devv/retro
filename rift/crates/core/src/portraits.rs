@@ -170,22 +170,37 @@ fn the_game(json: &Value, title: &str, years: Years) -> Option<i64> {
         let ends = parts
             .is_some_and(|(series, own)| same(series, own) || (words >= 2 && alike(own) == wanted))
             || (words >= 3 && whole.ends_with(&wanted))
-            || (wanted.len() >= 12 && one_slip(&whole, &wanted))
             || (words >= 2
                 && OWNER
                     .find(name)
                     .is_some_and(|m| alike(&name[m.end()..]) == wanted));
+        let slip = wanted.len() >= 12 && one_slip(&whole, &wanted);
         let long = numbered || (words >= 4 && name.contains(": "));
         let starts = long && parts.is_some_and(|(series, _)| alike(series) == wanted);
         let remake = |t: &str| t.to_lowercase().contains("remake");
+        // A name begins with a capital, half a sentence may not.
+        let ends = ends && !title.starts_with(char::is_lowercase);
         let base = match (whole == wanted, remake(name) == remake(title)) {
             (true, _) => 0,
             (_, true) if ends => 3,
+            (_, true) if slip => 3,
             (_, true) if starts => 6,
             _ => continue,
         };
         let released = entry["release_date"].as_i64().filter(|r| *r != 0);
         let released = released.and_then(DateTime::<Utc>::from_timestamp_secs);
+        if let (Some(date), Some((from, to))) = (released, years) {
+            // Another game that took the name long after. Longer names are the
+            // same game sold again.
+            let other = date.year() > to + 8 && words < 3;
+            if other || (slip && base == 3 && !(from..=to).contains(&date.year())) {
+                continue;
+            }
+        }
+        // Nothing older was ever brought to a PC.
+        if released.is_some_and(|r| r.year() < 1972) {
+            continue;
+        }
         // One word is the name of many games, also of small new ones. Steam
         // gives those with the minute they appeared.
         let small = |r: DateTime<Utc>| r.year() > 2012 && r.timestamp() % 86_400 != 0;
@@ -555,6 +570,8 @@ mod tests {
             ("Star Quest", Some((1996, 2002)), Some(3)),
             // The first of that name.
             ("Star Quest", None, Some(3)),
+            ("Ember", Some((1983, 1996)), None),
+            ("Star Quest: The Darc Moon", Some((2010, 2012)), None),
             ("Star Quest", Some((2017, 2040)), Some(4)),
             ("The Dark Moon", None, Some(1)),
             ("Moon Racer 3", None, Some(5)),
