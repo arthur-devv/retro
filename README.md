@@ -13,6 +13,10 @@
   <a href="https://github.com/arthur-devv/rift/issues/new/choose">Report a bug</a>
 </p>
 
+<p align="center">
+  <a href="https://discord.gg/kwhmEfx2vA"><img src="https://img.shields.io/badge/Join_us_on_Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join us on Discord"></a>
+</p>
+
 ![Rift's library: four rows of game covers from many consoles.](docs/images/library.png)
 
 Rift puts the games from all your ROM folders on one shelf. It installs the emulators they need, finds recompilations, decompilations and ports of the games you have, and lets you choose how to play each one.
