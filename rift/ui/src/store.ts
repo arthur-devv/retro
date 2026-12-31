@@ -25,6 +25,10 @@ import { setMeanings } from "./keys";
 
 export interface State {
   ready: boolean;
+  version: string;
+  beta: boolean;
+  /** The name of the connected one, or empty. */
+  controller: string;
   games: Map<string, Game>;
   /** Changes when any game does, so that views ask Rust for their order again. */
   revision: number;
@@ -51,6 +55,9 @@ export interface State {
 
 let state: State = {
   ready: false,
+  version: "",
+  beta: false,
+  controller: "",
   games: new Map(),
   revision: 0,
   consoles: [],
@@ -154,6 +161,8 @@ export function receive(event: Exclude<Event, { type: "key" }>) {
       return set({ portraits: event.portraits });
     case "iidbChanged":
       return set({ iidb: event.iidb });
+    case "controllerChanged":
+      return set({ controller: event.name });
     case "collectionsChanged":
       return set({ decisions: state.decisions + 1 });
     case "notice":

@@ -1,0 +1,126 @@
+---
+import Layout from '../Layout.astro';
+import { ArrowUpRight } from '@lucide/astro';
+---
+
+<Layout
+  title="Submit a recomp — Rift"
+  description="Propose a native port, recompilation or decompilation for maintainer review in Rift’s Discover page."
+>
+  <section class="page wrap submit">
+    <div class="eyebrow">Community</div>
+    <h1>Submit a recomp</h1>
+    <p class="lead">
+      <strong>A free GitHub account is required.</strong>{' '}
+      <a href="https://github.com/signup">Create an account</a> or{' '}
+      <a href="https://github.com/login">sign in</a> before filling out this form. You’ll review a
+      public issue on GitHub before posting. A Rift maintainer must approve each project before it
+      can appear in Discover.
+    </p>
+    <noscript>
+      <a href="https://github.com/arthur-devv/rift/issues/new?template=native_project.md">
+        Open the submission template on GitHub
+      </a>
+    </noscript>
+    <form id="proposal">
+      <label>
+        Game title
+        <input name="Game title" maxlength="100" required />
+      </label>
+      <label>
+        Project name
+        <input name="Project name" maxlength="100" required />
+      </label>
+      <label class="wide">
+        GitHub repository or official project URL
+        <input
+          name="Project URL"
+          type="url"
+          pattern="https://.+"
+          placeholder="https://"
+          maxlength="350"
+          required
+        />
+      </label>
+      <label>
+        Original platform
+        <input name="Original platform" placeholder="Nintendo 64" maxlength="80" required />
+      </label>
+      <label>
+        Project type
+        <select name="Project type" required>
+          <option value="">Select type</option>
+          <option>Recompilation</option>
+          <option>Decompilation</option>
+          <option>Native port</option>
+        </select>
+      </label>
+      <fieldset class="wide">
+        <legend>Supported operating systems (choose at least one)</legend>
+        {['Linux', 'Windows', 'macOS', 'Other'].map((os) => (
+          <label>
+            <input type="checkbox" name="Supported operating systems" value={os} />
+            {os}
+          </label>
+        ))}
+      </fieldset>
+      <label class="wide">
+        Setup instructions or manifest URL
+        <textarea
+          required
+          name="Setup instructions or manifest URL"
+          rows="4"
+          maxlength="900"
+        ></textarea>
+      </label>
+      <label class="wide">
+        Additional information (optional)
+        <textarea name="Additional information" rows="3" maxlength="500"></textarea>
+      </label>
+      <div class="wide">
+        <p>
+          Only share public information. Leave out game files, firmware and keys. Rift won’t run
+          your code or publish downloads from this form.
+        </p>
+        <button class="button primary" type="submit">
+          Review on GitHub <ArrowUpRight size={18} />
+        </button>
+        <p role="alert"></p>
+      </div>
+    </form>
+  </section>
+</Layout>
+<script>
+  import { repo } from '../links';
+  const form = document.querySelector<HTMLFormElement>('#proposal')!;
+  const error = form.querySelector('[role=alert]')!;
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const data = new FormData(form);
+    if (!data.has('Supported operating systems')) {
+      error.textContent = 'Choose at least one operating system.';
+      form.querySelector<HTMLInputElement>('input[type=checkbox]')!.focus();
+      return;
+    }
+    const url = new URL(repo + '/issues/new');
+    const body = [];
+    for (const key of new Set(data.keys())) {
+      const value = data.getAll(key).join(', ').trim();
+      if (!value && key !== 'Additional information') {
+        error.textContent = 'Please complete ' + key + '.';
+        return;
+      }
+      body.push('### ' + key + '\n\n' + (value || '—'));
+    }
+    url.search = new URLSearchParams({
+      template: 'native_project.md',
+      title: '[Native project] ' + data.get('Project name') + ' — ' + data.get('Game title'),
+      body: body.join('\n\n'),
+    }).toString();
+    if (url.href.length > 7500) {
+      error.textContent = 'Please shorten the text or link to setup instructions.';
+      return;
+    }
+    location.assign(url);
+  };
+</script>

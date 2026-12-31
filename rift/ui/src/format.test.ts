@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { GameDetails } from "./bindings";
-import { ago, bytes, fitTiles, lastPlayed, longDate, measured, parseDuration, playTime, released, short } from "./format";
+import { ago, bytes, fitTiles, hueOf, lastPlayed, longDate, measured, parseDuration, playTime, released, short } from "./format";
 
 test("play time", () => {
   expect([0, 45, 60, 3600, 5400, 3599].map(playTime)).toEqual(["", "45s", "1 min", "1 h", "1 h 30 min", "1 h"]);
@@ -45,4 +45,11 @@ test("shortens large numbers and times", () => {
   expect(ago("2026-12-31T01:00:00Z", now)).toBe("today");
   expect(ago("2026-12-22T01:00:00Z", now)).toBe("last week");
   expect(ago("", now)).toBe("");
+});
+
+test("the colour of a name", () => {
+  expect(hueOf("Star Quest")).toBe(hueOf("STAR QUEST"));
+  const hues = new Set(["Star Quest", "Moon Racer", "Zakuro", "", "ポケモン"].map(hueOf));
+  expect(hues.size).toBeGreaterThan(2);
+  for (const hue of hues) expect(hue >= 205 && hue <= 333).toBe(true);
 });

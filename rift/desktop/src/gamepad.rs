@@ -103,7 +103,7 @@ fn key(name: &str) -> Option<String> {
         .map(String::from)
 }
 
-type Buttons = HashMap<String, String>;
+pub type Buttons = HashMap<String, String>;
 
 /// Read the button map, or write the defaults out once so that there is
 /// something to edit.

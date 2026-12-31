@@ -22,6 +22,7 @@ use super::sandbox;
 use super::sandbox::MISSING;
 use super::setup::{Installed, NO_RUNNER, Setup, place_of, read_manifest, root, slug};
 use super::{Project, store};
+use crate::Quiet;
 use crate::emulators::host::Host;
 use crate::emulators::jobs::{BUSY, Cancel, Progress, cancelled, receive, unpack};
 use crate::emulators::payload::{self, Origin};
@@ -866,6 +867,7 @@ fn extract(input: &Input, own: &Path, place: &Path, cancel: &Cancel) -> Result<(
         .arg("-C")
         .arg(place)
         .stdin(Stdio::null())
+        .quiet()
         .spawn()
         .map_err(|_| "Install bsdtar to unpack your disc image.")?;
     let began = Instant::now();

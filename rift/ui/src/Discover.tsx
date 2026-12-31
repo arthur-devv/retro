@@ -8,7 +8,6 @@ import { Icon } from "./icons";
 import * as ipc from "./ipc";
 import { useFocusKeys } from "./keys";
 import { ProgressLine } from "./marks";
-import { Cover as SmallCover } from "./Native";
 import { Cover } from "./Poster";
 import { useGlide } from "./scroll";
 import { ordered, PreviewTag, RecommendedBadge, SignalBar, SignalColumns, SignalPanel, signalsOf, usePreview, type Order } from "./Signals";
@@ -219,11 +218,11 @@ function YourReview({ project: p, then }: { project: ProjectRow; then: (work: Pr
 export const stars = (p: ProjectRow) => (p.stars ? `★ ${short(p.stars)}` : "");
 
 /** Your cover of the game it plays, else one found for it, else its name. */
-export function ProjectCover({ project: p, width }: { project: ProjectRow; width: number }) {
-  const game = useGame(p.games[0]?.id ?? null);
+export function ProjectCover({ project: p, width, playing }: { project: ProjectRow; width: number; playing?: string }) {
+  const game = useGame(playing || (p.games[0]?.id ?? null));
   // Passing by asks for nothing.
   const [stayed, setStayed] = useState(false);
-  const wanted = !game && p.art === "wanted";
+  const wanted = !game?.cover && p.art === "wanted";
   useEffect(() => {
     if (!wanted) return;
     const timer = setTimeout(() => setStayed(true), 350);
@@ -231,7 +230,7 @@ export function ProjectCover({ project: p, width }: { project: ProjectRow; width
   }, [wanted]);
   const note = [p.plays !== p.title && p.plays, p.consoles.length === 1 && p.consoles[0]].filter(Boolean).join("  ·  ");
   if (game?.cover) return <Cover kind="poster" id={game.id} version={game.cover} title={p.title} note={note} width={width} />;
-  return <Cover kind="project" id={p.id} version={wanted && !stayed ? "" : p.art} title={p.title} note={note} width={width} slow />;
+  return <Cover kind="project" id={p.id} version={wanted && !stayed ? "" : p.art} title={p.title} note={note} width={width} slow={wanted} />;
 }
 
 /** Start it the way its game knows it. False when its page has to say what is missing. */
@@ -279,7 +278,9 @@ function Row({ project: p, game, current, onSelect }: { project: ProjectRow; gam
   const signals = signalsOf(p, usePreview(), game);
   return (
     <SplitRow current={current} onSelect={onSelect}>
-      <SmallCover id={p.games[0]?.id ?? ""} className="h-42 w-28" />
+      <div className="w-28 shrink-0">
+        <ProjectCover project={p} width={60} />
+      </div>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-8">
           <span className="truncate text-medium leading-tight font-semibold">{p.title}</span>
@@ -408,7 +409,9 @@ function Details(props: {
         </div>
       ) : (
         <div className="flex items-center gap-14">
-          <SmallCover id={chosen} className="h-78 w-52" />
+          <div className="w-52 shrink-0">
+            <ProjectCover project={p} width={90} playing={chosen} />
+          </div>
           <div className="min-w-0">
             <h2 className="truncate font-display text-title leading-tight font-bold">{p.title}</h2>
             <div className="mt-5">
@@ -800,7 +803,7 @@ function BindingSheet(props: { setting: SettingView; onDone: (changed: [string, 
 }
 
 /** What GitHub is asked with. */
-function AccountSheet({ onClose }: { onClose: () => void }) {
+export function AccountSheet({ onClose }: { onClose: () => void }) {
   const { account, tool } = useRift((s) => s.projects);
   const [token, setToken] = useState("");
   const [error, setError] = useState("");

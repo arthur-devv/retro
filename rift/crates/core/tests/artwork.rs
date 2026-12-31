@@ -11,11 +11,15 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rift_core::catalogue::{Decision, Have, ReleaseQuery};
+use rift_core::covers::Covers;
 use rift_core::engine::{Engine, Event};
 use rift_core::iidb::ArtKind;
 use rift_core::library::Source;
 use rift_core::network::{Answer, Network, Reply, Request};
 use rift_core::pictures::Place;
+use rift_core::portraits::Finder;
+use rift_core::projects::art::Art;
+use rift_core::projects::naming::{Name, alike};
 use rift_core::{Host, state_file};
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -184,12 +188,22 @@ async fn portraits_are_fetched_once_and_only_where_needed() {
     let key = app.root.join("config/steamgriddb.json");
     assert_eq!(key.metadata().unwrap().permissions().mode() & 0o077, 0);
 
+    // The projects Rift knows of look for theirs meanwhile.
+    let ours = || {
+        let asked = app.network.asked.lock().unwrap();
+        let of = |r: &&Request| {
+            ["Comet", "Unknown", "game/6", "en.png"]
+                .iter()
+                .any(|n| r.url.as_str().contains(n))
+        };
+        asked.iter().filter(of).count()
+    };
     let before = app.cover("square");
     app.engine.find_portraits();
     let status = app.portraits().await;
     assert_eq!(status, "1 new portrait cover, 1 not found.");
     // Three for the one that was found, one for the one that was not.
-    assert_eq!(app.network.count(), 4);
+    assert_eq!(ours(), 4);
     app.network
         .check("Authorization", &format!("Bearer {KEY}"), GRID);
     assert_ne!(app.cover("square"), before);
@@ -203,7 +217,7 @@ async fn portraits_are_fetched_once_and_only_where_needed() {
     let again = App::open(app.root.clone(), app.network.clone(), None);
     again.engine.begin();
     assert_eq!(again.portraits().await, "Your covers are up to date.");
-    assert_eq!(app.network.count(), 4);
+    assert_eq!(ours(), 4);
     assert!(!format!("{:?}", again.engine.snapshot()).contains(KEY));
 }
 
@@ -363,4 +377,86 @@ fn collections_follow_the_library() {
     assert_eq!(wanted.ids, ["2"]);
     let saved = state_file::read(&app.root.join("config/collections.json")).unwrap();
     assert_eq!(saved["wishlist"], json!(["2"]));
+}
+
+fn name(title: &str) -> Name {
+    Name {
+        title: title.into(),
+        key: alike(title),
+        years: None,
+    }
+}
+
+fn art_in(root: &std::path::Path, network: &Arc<Pages>) -> Art {
+    let covers = Arc::new(Covers::new(root.join("own"), root.join("drawn")));
+    let silent = || Box::new(|_| ());
+    let finder = Finder::new(root, covers, network.clone(), silent(), Box::new(|_| ()));
+    finder.set_key(KEY).unwrap();
+    Art::new(&root.join("cache"), finder)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn projects_of_one_game_share_its_cover() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = dir.path().join("cache/rift/project-covers");
+    fs::create_dir_all(&old).unwrap();
+    let network = Arc::new(Pages::default());
+    let found = r#"{"data":[{"id":6,"name":"Star Quest: Dusk"},{"id":7,"name":"Star Quest"}]}"#;
+    network.put(
+        format!("{GRID}/search/autocomplete/Star%20Quest:%20Dusk"),
+        found,
+    );
+    network.put(format!("{GRID}/search/autocomplete/Dusk%20Quest"), found);
+    let page = "https://cdn2.steamgriddb.com/grid/en.png";
+    let grids = json!({ "data": [{ "url": page, "language": "en" }] });
+    network.put(format!("{GRID}/grids/game/6"), grids.to_string());
+    network.put(page, png(600, 900));
+
+    let art = art_in(dir.path(), &network);
+    assert!(!old.exists(), "the covers of before are gone");
+    let names = [name("Dusk Quest"), name("Star Quest: Dusk")];
+    assert_eq!(art.version(&names), "wanted");
+    // At once, from several projects of the same game.
+    let (a, b, c) = tokio::join!(art.find(&names), art.find(&names), art.look(&names));
+    assert!(a.is_some() && a == b && c);
+    assert_eq!(art.version(&names), "g6");
+    // Two searches, the list of covers and the cover.
+    assert_eq!(network.count(), 4);
+    assert_eq!(art.find(&names[1..]).await, a, "another name for it");
+    assert_eq!(network.count(), 4);
+
+    // Without a match there is no cover, least of all one of another game.
+    assert_eq!(art.find(&names[..1]).await, None);
+    assert_eq!(art.version(&names[..1]), "");
+    assert_eq!(art.version(&[]), "");
+    // The next run knows all of this.
+    let art = art_in(dir.path(), &network);
+    assert_eq!(art.version(&names), "g6");
+    assert_eq!(art.find(&names).await, a);
+    assert_eq!(art.find(&names[..1]).await, None);
+    assert_eq!(network.count(), 4);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refusal_gives_steamgriddb_a_rest_and_is_no_answer() {
+    let dir = tempfile::tempdir().unwrap();
+    let network = Arc::new(Pages::default());
+    let art = art_in(dir.path(), &network);
+    let names = [name("Star Quest"), name("Quest")];
+    network.say(Some(429));
+    assert!(!art.look(&names).await);
+    assert!(!art.look(&names).await && art.find(&names).await.is_none());
+    assert_eq!(network.count(), 1, "nothing more is asked");
+    assert_eq!(art.version(&names), "wanted", "it may still exist");
+    // An empty page, or one of whoever stands in front, is no answer either.
+    network.say(Some(200));
+    art.wake();
+    assert!(!art.look(&names).await);
+    assert_eq!((network.count(), &*art.version(&names)), (2, "wanted"));
+    network.say(None);
+    network.put(format!("{GRID}/search/autocomplete/Star%20Quest"), "{}");
+    network.put(format!("{GRID}/search/autocomplete/Quest"), "{}");
+    art.wake();
+    assert!(art.look(&names).await);
+    assert_eq!(art.version(&names), "");
 }

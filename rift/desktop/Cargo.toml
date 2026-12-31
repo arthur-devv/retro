@@ -20,7 +20,7 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 sdl2 = { version = "0.39", features = ["bundled", "static-link"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

@@ -12,6 +12,8 @@ use rustix::process::{Pid, Signal, kill_process_group};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
+use crate::Quiet;
+
 use super::host::Host;
 use super::installation::Installation;
 use super::payload::{self, Origin};
@@ -289,7 +291,8 @@ async fn run_steps(steps: Vec<Step>, cancellable: bool, mut cancel: Cancel) -> O
                 .env("LC_ALL", "C.UTF-8")
                 .stdin(Stdio::null())
                 .stdout(output.try_clone()?)
-                .stderr(output.try_clone()?);
+                .stderr(output.try_clone()?)
+                .quiet();
             #[cfg(unix)]
             process
                 // Its own group, so cancelling reaches what it started.
@@ -568,6 +571,7 @@ pub(crate) async fn unpack(archive: &Path, target: &Path, host: &Host) -> Result
     let status = command
         .stdin(Stdio::null())
         .kill_on_drop(true)
+        .quiet()
         .status()
         .await;
     match status {

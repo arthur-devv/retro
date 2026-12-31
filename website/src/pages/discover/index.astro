@@ -1,0 +1,207 @@
+---
+import '../../discover.css';
+import { Image } from 'astro:assets';
+import { ChevronDown, Plus, Search } from '@lucide/astro';
+import Layout from '../../Layout.astro';
+import SystemSprite from '../../SystemSprite.astro';
+import Systems from '../../Systems.astro';
+import { games, filters } from '../../catalogue';
+import { base, repo } from '../../links';
+const selects = [
+  ['platform', 'Platform', filters.platforms],
+  ['genre', 'Genre', filters.genres],
+  ['console', 'Console', filters.consoles],
+  ['setup', 'Setup type', filters.setups],
+] as const;
+---
+
+<Layout
+  title="Discover Games — Rift"
+  description="Find native PC ports, recompilations and decompilations of console games. Filter by platform, genre, console and Rift setup support."
+>
+  <SystemSprite />
+  <section class="discover wrap">
+    <div class="heading">
+      <h1>Discover Games</h1>
+      <span class="count">
+        {games.length} {games.length === 1 ? 'game' : 'games'}
+      </span>
+      <a class="button small primary" href={base + 'submit/'}>
+        <Plus size={18} />
+        Submit a Recomp
+      </a>
+    </div>
+    <form id="filters" role="search">
+      <label class="search">
+        <Search size={20} />
+        <input
+          type="search"
+          name="q"
+          aria-label="Search games"
+          placeholder="Search games, projects or authors…"
+          autocomplete="off"
+        />
+      </label>
+      <div class="panel">
+        {selects.map(([name, label, options]) => (
+          <label>
+            <span>{label}</span>
+            <select name={name} aria-label={label}>
+              <option value="">All</option>
+              {options.map((o) => (
+                <option>{o}</option>
+              ))}
+            </select>
+            <ChevronDown size={16} />
+          </label>
+        ))}
+        <label>
+          <span>Sort by</span>
+          <select name="sort" aria-label="Sort by">
+            <option value="">Alphabetical</option>
+            {filters.recent && <option value="recent">Recently Added</option>}
+          </select>
+          <ChevronDown size={16} />
+        </label>
+      </div>
+      <div class="results">
+        <p role="status">All games</p>
+        <button type="reset" hidden>
+          Clear filters
+        </button>
+      </div>
+    </form>
+    <div class="shelf">
+      {games.map((game, i) => (
+        <a
+          class="game"
+          href={base + 'discover/' + game.slug + '/'}
+          data-search={[
+            game.title,
+            ...game.consoles,
+            ...game.projects.flatMap((p) => [p.name, p.author]),
+          ].join('|')}
+          data-genre={game.genres.join('|')}
+          data-projects={JSON.stringify(game.projects.map((p) => [p.systems, p.setup, p.console]))}
+          data-added={game.added}
+        >
+          <span class="cover">
+            <Image
+              src={game.cover}
+              alt=""
+              widths={[200, 300, 400, 528]}
+              sizes="(max-width: 560px) 52vw, 200px"
+              loading={i < 14 ? 'eager' : 'lazy'}
+              style={game.focus && `object-position:${game.focus}`}
+            />
+            <Systems systems={game.systems} />
+            <span class="badge">
+              {game.projects.length} {game.projects.length === 1 ? 'project' : 'projects'}
+            </span>
+          </span>
+          <h2>{game.title}</h2>
+          <span class="names">{game.projects.map((p) => p.name).join(', ')}</span>
+          <span class="console">{game.consoles.join(', ')}</span>
+        </a>
+      ))}
+    </div>
+    <p class="empty" hidden>
+      No games match. Try another name or clear the filters.
+    </p>
+    <button class="button more" type="button" hidden>
+      Show more games
+    </button>
+    <p class="note">
+      Platform icons reflect builds published by each project. Rift includes no games. Covers come
+      from <a href="https://www.igdb.com/">IGDB</a> and belong to their respective owners.{' '}
+      <a href={repo + '/blob/main/docs/ASSET-OWNERSHIP.md'}>Artwork credits</a>
+    </p>
+  </section>
+</Layout>
+<script>
+  // Cards are only laid out in batches, so a long catalogue stays quick.
+  const BATCH = 84;
+  const form = document.querySelector<HTMLFormElement>('#filters')!;
+  const shelf = document.querySelector('.shelf')!;
+  const more = document.querySelector<HTMLButtonElement>('.more')!;
+  const reset = form.querySelector<HTMLButtonElement>('[type=reset]')!;
+  const plain = (s: string) =>
+    s
+      .normalize('NFD')
+      .toLowerCase()
+      .replace(/[^a-z0-9|]/g, '');
+  const cards = [...document.querySelectorAll<HTMLElement>('.game')].map((element) => ({
+    element,
+    search: plain(element.dataset.search!),
+    genres: element.dataset.genre!.split('|'),
+    projects: JSON.parse(element.dataset.projects!) as [string[], string, string][],
+    added: element.dataset.added!,
+  }));
+  let limit = BATCH;
+  let order = '';
+
+  function show() {
+    const value = Object.fromEntries(new FormData(form)) as Record<string, string>;
+    const words = value.q.split(/\s+/).map((w) => plain(w).replaceAll('|', ''));
+    let count = 0;
+    for (const { element, search, genres, projects } of cards) {
+      const matches =
+        words.every((w) => search.includes(w)) &&
+        (!value.genre || genres.includes(value.genre)) &&
+        // One project has to satisfy all of these, not several together.
+        projects.some(
+          ([systems, setup, console]) =>
+            (!value.platform || systems.includes(value.platform)) &&
+            (!value.setup || setup === value.setup) &&
+            (!value.console || console === value.console),
+        );
+      if (matches) count++;
+      element.hidden = !matches || count > limit;
+    }
+    if (order !== value.sort) {
+      order = value.sort;
+      sort();
+      return show();
+    }
+    document.querySelector<HTMLElement>('.empty')!.hidden = count > 0;
+    more.hidden = count <= limit;
+    const query = new URLSearchParams(Object.entries(value).filter(([, v]) => v.trim()));
+    reset.hidden = !query.size;
+    form.querySelector('[role=status]')!.textContent =
+      count === cards.length ? 'All games' : count + (count === 1 ? ' game' : ' games');
+    history.replaceState(null, '', location.pathname + (query.size ? '?' + query : ''));
+  }
+  const alphabetical = new Map(cards.map((c, i) => [c, i]));
+  function sort() {
+    cards.sort(
+      (a, b) =>
+        (order === 'recent' ? b.added.localeCompare(a.added) : 0) ||
+        alphabetical.get(a)! - alphabetical.get(b)!,
+    );
+    shelf.append(...cards.map((c) => c.element));
+  }
+  function refresh() {
+    limit = BATCH;
+    show();
+  }
+  for (const [name, value] of new URLSearchParams(location.search)) {
+    const field = form.elements.namedItem(name);
+    if (field instanceof HTMLInputElement) field.value = value;
+    else if (
+      field instanceof HTMLSelectElement &&
+      [...field.options].some((o) => o.value === value)
+    )
+      field.value = value;
+  }
+  form.addEventListener('input', refresh);
+  form.addEventListener('submit', (e) => e.preventDefault());
+  // The fields are only empty after this event.
+  form.addEventListener('reset', () => setTimeout(refresh));
+  more.onclick = () => {
+    const next = cards.filter((c) => !c.element.hidden).length;
+    limit += BATCH;
+    show();
+    cards.filter((c) => !c.element.hidden)[next]?.element.focus();
+  };
+  show();
+</script>

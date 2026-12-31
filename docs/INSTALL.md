@@ -13,15 +13,15 @@ sudo pacman -S --needed webkit2gtk-4.1 gtk3 sdl2-compat bubblewrap
 sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0 bubblewrap
 ```
 
-Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.1.1) into one folder, then:
+Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.2.0) into one folder, then:
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf rift-0.1.1-linux-x86_64.tar.gz
-./rift-0.1.1-linux-x86_64/bin/rift
+tar -xzf rift-0.2.0-linux-x86_64.tar.gz
+./rift-0.2.0-linux-x86_64/bin/rift
 ```
 
-[Configure your library](GUIDE.md#library-setup) before playing. Rift reads `~/.config/retro/retro/library.json`, the same file as Retro. To look around without games of your own, add `--config rift-0.1.1-linux-x86_64/share/doc/rift/examples/sample/library.json`.
+[Configure your library](GUIDE.md#library-setup) before playing. Rift reads `~/.config/retro/retro/library.json`, the same file as Retro. To look around without games of your own, add `--config rift-0.2.0-linux-x86_64/share/doc/rift/examples/sample/library.json`.
 
 Discover starts empty. Choose **Refresh catalogue** to look on GitHub. A GitHub account is optional; without one, the search is slow and downloads are counted only for projects you open.
 
@@ -33,7 +33,7 @@ To remove Rift, delete its folder. Its own data is in `~/.local/share/rift`, inc
 
 ## Windows
 
-You need 64-bit Windows 10 or 11 on an x86-64 PC. Download one of these from [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true), with `SHA256SUMS-windows` from the same release:
+The Windows version is experimental and has not been tested on real PCs yet. You need 64-bit Windows 10 or 11 on an x86-64 PC. Download one of these from [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true), with `SHA256SUMS-windows` from the same release:
 
 | File | Use it to |
 | --- | --- |

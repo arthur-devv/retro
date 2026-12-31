@@ -65,7 +65,7 @@ export function PortraitPrompt({ onClose }: { onClose: () => void }) {
             Games whose artwork is not portrait are shown on a backdrop. Rift can look for portrait covers for them on SteamGridDB, with a free key
             from your account there.
           </p>
-          <p className="mt-10">Only the names of those games are sent. Your existing artwork is kept.</p>
+          <p className="mt-10">It then also gets covers for the projects in Discover. Only the names of games are sent. Your existing artwork is kept.</p>
           <input
             autoFocus
             type="password"

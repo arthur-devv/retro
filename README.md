@@ -12,6 +12,7 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://arthur-devv.github.io/rift/">Official website</a></strong> ·
   <a href="docs/GUIDE.md">Docs</a> ·
   <a href="https://github.com/arthur-devv/rift/discussions">Discussions</a> ·
   <a href="https://github.com/arthur-devv/rift/issues/new/choose">Report a bug</a>
@@ -80,7 +81,7 @@ Rift runs on **64-bit Windows 10 and 11** (x86-64). Open [Rift's releases](https
 - **Installer.** Run the file ending in `x64-setup.exe`, then open Rift from the Start menu. It installs for your user account only, and downloads Microsoft's [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if it is missing.
 - **Portable.** Right-click the file ending in `x64-portable.zip`, choose **Extract All**, then open `rift.exe` in the `portable` folder. Keep its files together. If Rift does not open, install WebView2 first. Settings and data are still stored in AppData.
 
-The files are not signed, so Windows may warn you before opening them. [Check the download, update or remove Rift on Windows](docs/INSTALL.md#windows)
+**The Windows version is experimental.** It has only been tested automatically, not on real PCs, so back up your saves first. The files are not signed, so Windows may warn you before opening them. [Check the download, update or remove Rift on Windows](docs/INSTALL.md#windows)
 
 **Current limits.** Automatic emulator downloads are limited to DuckStation, melonDS and xemu. For other emulators, use an existing Windows installation. Linux guided ports, sandboxed setup programs, GPU telemetry and `--shot` are unavailable. You can link a separately prepared Windows recompilation by selecting its `.exe`. [Windows guide](docs/WINDOWS.md)
 
@@ -101,8 +102,8 @@ For your own games:
 
 1. On Linux, save [the example configuration](examples/library.json) as `~/.config/retro/retro/library.json`. On Windows, save the [Windows example](docs/WINDOWS.md#library-and-saves) as `%APPDATA%\rift\library.json`.
 2. Set each console's ID, ROM folder and [file extensions](docs/GUIDE.md#library-setup).
-3. Run `./bin/rift --check` on Linux or `.\rift.exe --check` from the Windows program folder to confirm each folder, then open Rift. Press **F5** after adding games.
-4. Open **Settings → Emulators** and check which emulators are available.
+3. Run `./bin/rift --check` on Linux or `.\rift.exe --check | Out-Host` in PowerShell from the Windows program folder to confirm each folder, then open Rift. Press **F5** after adding games.
+4. Open **Settings → Emulation → Manage emulators** and check which emulators are available.
 5. Open **Discover** and choose **Refresh catalogue** to look for native versions. A GitHub account is optional, but makes this much faster.
 
 **Projects in Discover are made by other people, and nobody here has reviewed them.** Once installed, they run like any other program on your computer.

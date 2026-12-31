@@ -2,7 +2,12 @@
 
 ## Rift, unreleased
 
-- **Windows beta.** Rift runs on 64-bit Windows 10 and 11, as an installer or a portable ZIP. [Install it](docs/INSTALL.md#windows) · [Limits](docs/WINDOWS.md#platform-audit)
+- **Covers in Discover.** With your SteamGridDB key, Rift finds the game behind every project, also behind names like LAS Recomp or Starship, and shows its cover. This happens once, in the background. Projects without a certain match get a plate with their title instead of plain text.
+
+## Rift v0.2.0 (public beta)
+
+- **Experimental Windows beta.** For 64-bit Windows 10 and 11, as an installer or a portable ZIP. It is not signed and has not been tested on real PCs yet. [Install it](docs/INSTALL.md#windows) · [Limits](docs/WINDOWS.md#platform-audit)
+- **A page for the settings.** The gear opens a full page with eight categories, for mouse, keyboard and controller. It also shows your controller's buttons, running installs and the version of Rift.
 - **Better matches.** Nintendo 64 games are compared by region and revision, and an add-on's ID is no longer mistaken for the game's. A copy a project cannot use is marked **Incompatible copy** and is never recommended.
 - **One recommendation per game**, with its reason. If no native version has enough evidence behind it, Rift suggests your emulator. Your own choice is never changed.
 - **Clearer projects.** Each page says how the version was made, when it was last released, whether its author archived it, and everything setup still needs. Archived projects are hidden unless you filter for them.

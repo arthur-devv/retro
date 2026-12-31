@@ -11,6 +11,7 @@ use super::payload;
 #[cfg(unix)]
 use super::registry::Base;
 use super::registry::{Emulator, Firmware, FirmwareCheck, Location, Source};
+use crate::Quiet;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Installation {
@@ -71,6 +72,7 @@ async fn output_of(program: &Path, arguments: &[&str]) -> String {
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .kill_on_drop(true)
+        .quiet()
         .output();
     match tokio::time::timeout(Duration::from_secs(15), run).await {
         Ok(Ok(output)) => String::from_utf8_lossy(&output.stdout).into_owned(),

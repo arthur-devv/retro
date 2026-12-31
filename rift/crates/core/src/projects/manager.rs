@@ -2,12 +2,13 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
-use tokio::sync::watch;
+use tokio::sync::{Notify, watch};
 use ts_rs::TS;
 
 use super::art::Art;
@@ -19,9 +20,11 @@ use super::index::Index;
 use super::install::{self, Stop};
 use super::manifest::{Paths, Role};
 use super::matching::{Evidence, Owned, matches, without_doubles};
+use super::naming;
 use super::opinion::{Count, Kept, Review, key, reason, suits};
 use super::setup::{self, Installed, Need};
 use super::{Project, identify, store, values};
+use crate::Quiet;
 use crate::emulators::host::Host;
 use crate::emulators::installation::program_runs;
 use crate::emulators::jobs::{Progress, describe};
@@ -48,6 +51,12 @@ const FEW: usize = 10;
 const COUNTED: usize = 10;
 /// How long to leave counting alone after GitHub did not answer.
 const REST: Duration = Duration::from_secs(20 * 60);
+/// Between covers nobody is waiting for, to be a polite guest.
+const COVER_PAUSE: Duration = Duration::from_millis(600);
+/// How often to see if SteamGridDB may be asked again.
+const COVER_REST: Duration = Duration::from_secs(20);
+/// How often an open list is told of covers found in the background.
+const COVER_NEWS: Duration = Duration::from_secs(20);
 
 // ── what the interface sees ──────────────────────────────────────────
 
@@ -496,6 +505,8 @@ pub struct Manager {
     around: Box<dyn Around>,
     state: Mutex<State>,
     settled: Condvar,
+    /// The list changed, so covers may be missing.
+    covers: Arc<Notify>,
 }
 
 fn number(id: &str) -> u64 {
@@ -744,6 +755,7 @@ impl Manager {
             sink,
             around,
             settled: Condvar::new(),
+            covers: Arc::default(),
         })
     }
 
@@ -839,6 +851,8 @@ impl Manager {
                 }
             }
         }
+        let filling = Self::fill_covers(Arc::downgrade(self), self.covers.clone());
+        tokio::spawn(filling);
         let this = self.clone();
         let read = tokio::task::spawn_blocking(move || this.read_index());
         let scan = games.map(|games| {
@@ -902,6 +916,7 @@ impl Manager {
                 projects.push(Project::of_guide(port, number));
             }
         }
+        naming::settle(&mut projects);
         let projects = Arc::new(projects);
         let places = projects
             .iter()
@@ -920,6 +935,7 @@ impl Manager {
             state.matched = Arc::new(matched);
             break;
         }
+        self.covers.notify_one();
         self.locate();
     }
 
@@ -1019,7 +1035,8 @@ impl Manager {
                 let gh = self.host.find("gh").ok_or("The GitHub tool is gone.")?;
                 let mut command = tokio::process::Command::new(gh);
                 let output = command.args(["auth", "token", "--hostname", "github.com"]);
-                let output = output.stdin(std::process::Stdio::null()).output().await;
+                let output = output.stdin(std::process::Stdio::null()).quiet().output();
+                let output = output.await;
                 let output = output.map_err(|e| e.to_string())?;
                 let token = String::from_utf8_lossy(&output.stdout).trim().to_owned();
                 if !output.status.success() || token.is_empty() {
@@ -1400,12 +1417,8 @@ impl Manager {
         for (i, standing) in found.into_iter().take(limit) {
             let project = &state.projects[i];
             let games = games.remove(&i).unwrap_or_default();
-            // Your own cover is better, and nothing has to be looked for.
-            let art = if games.is_empty() {
-                self.art.version(&project.names)
-            } else {
-                String::new()
-            };
+            // Shown when your own copy has none, too.
+            let art = self.art.version(&project.cover_names);
             let row = state.row(project, games, standing, guides, art);
             list.items.push(row);
         }
@@ -1420,11 +1433,64 @@ impl Manager {
         list
     }
 
+    /// There is a key now, so look again.
+    pub fn find_covers(&self) {
+        self.art.wake();
+        self.covers.notify_one();
+    }
+
+    /// Find covers for every project, the best known first, whenever the list
+    /// changes. What is on the screen goes first, and nothing is asked twice.
+    async fn fill_covers(this: Weak<Self>, wake: Arc<Notify>) {
+        loop {
+            wake.notified().await;
+            let Some(manager) = this.upgrade() else {
+                return;
+            };
+            let projects = manager.state().projects.clone();
+            let mut order: Vec<_> = projects
+                .iter()
+                .filter(|p| manager.art.open(&p.cover_names))
+                .collect();
+            order.sort_by_key(|p| std::cmp::Reverse(p.repository.stars));
+            if order.is_empty() || !manager.art.has_key() {
+                continue;
+            }
+            let next = AtomicUsize::new(0);
+            tokio::join!(
+                manager.fill_from(&order, &next),
+                manager.fill_from(&order, &next)
+            );
+            manager.changed_much();
+        }
+    }
+
+    async fn fill_from(&self, order: &[&Project], next: &AtomicUsize) {
+        let done = || self.state().closing || !self.art.has_key();
+        let mut told = std::time::Instant::now();
+        while let Some(project) = order.get(next.fetch_add(1, Ordering::Relaxed)) {
+            while self.art.is_urgent() {
+                tokio::time::sleep(COVER_PAUSE).await;
+            }
+            while !done() && !self.art.look(&project.cover_names).await {
+                tokio::time::sleep(COVER_REST).await;
+            }
+            if done() {
+                return;
+            }
+            // Lists that are open learn of them now and then.
+            if told.elapsed() > COVER_NEWS {
+                told = std::time::Instant::now();
+                self.changed_much();
+            }
+            tokio::time::sleep(COVER_PAUSE).await;
+        }
+    }
+
     /// The cover of the game a project is of, looked for if need be.
     pub async fn picture(&self, id: &str) -> Option<PathBuf> {
-        let names = self.state().project(number(id))?.names.clone();
-        self.art.find(&names).await;
-        self.art.file(&names)
+        let names = self.state().project(number(id))?.cover_names.clone();
+        self.art.find(&names).await
     }
 
     /// Reads your copy, so call it away from the interface.
@@ -1445,7 +1511,7 @@ impl Manager {
             games.swap(0, i);
         }
         let standing = state.standing(project, &games, guides, &self.host);
-        let art = self.art.version(&project.names);
+        let art = self.art.version(&project.cover_names);
         let row = state.row(project, games, standing, guides, art);
         let installed = state.installed.get(&id).cloned();
         let refused = state

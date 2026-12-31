@@ -66,7 +66,7 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 - **Your copy.** Cartridges are compared by SHA-1 in any byte order, discs only by their ID. A project that wants the game in its own folder gets a copy, never a link, because some write to it. Your file is only read.
 - **Saves.** Rift backs them up before and after playing and before an update, removal, restore or import. A backup is made only when something changed. The newest 30 made around playing are kept, and all others stay. Removing a project leaves its saves alone.
 - **Conversion.** Two formats are supported, both from RMG: Majora's Mask to Zelda 64: Recompiled and Star Fox 64 to Starfox 64: Recompiled. The save has to pass the game's own checksum. Save states are never converted.
-- **Overlay.** MangoHud is off until you turn it on under This Computer.
+- **Overlay.** MangoHud is off until you turn it on under **Settings → General**.
 
 ## Projects from GitHub
 
@@ -78,7 +78,8 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 | `github` | Paces API requests and reads a release and its public setup file concurrently |
 | `classify` | Whether a repository is a game that runs natively |
 | `describe` | How a project was made, how far it says it is, and what its game is called |
-| `art` | Covers for games you do not have, from SteamGridDB with your key, kept in the cache |
+| `naming` | Which game a project is probably of, from its description, its own name and other projects of that name |
+| `art` | A cover for every project, from SteamGridDB with your key, kept in the cache |
 | `builds` | Which file of a release is for Linux or Windows |
 | `index` | What was found, in SQLite |
 | `manifest` | Reads and checks `recomplauncher.json`, the open setup format |
@@ -112,7 +113,11 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 | `keys` | Translates `keys.json` into what a browser calls the keys |
 | `network` | The one way to the internet. `ask` refuses redirects and limits size and time |
 
-SteamGridDB and iiDB get only titles and your key. Discover also asks SteamGridDB for the games of projects it is showing. The key goes to their API and never to their image servers. The iiDB key is not saved.
+SteamGridDB and iiDB get only titles and your key. The key goes to their API and never to their image servers. The iiDB key is not saved.
+
+A project in Discover shows, in order: your own cover of the game it plays, the cover of its game from SteamGridDB, and a plate with its title. No project declares a cover of its own yet, so there is no step for that. `naming` proposes up to six names, and `portraits::the_game` accepts one only when SteamGridDB has a game of that name, or of which it is the full subtitle. The console or year in the description decides between games of the same name. What fits two games is no match, so a wrong cover is less likely than none.
+
+Covers are looked for in the background after the list changes, most stars first, about three a second, and those on the screen go before all others. `project-art/answers.db` in the cache keeps what each name led to and `project-art/portraits/` one picture per game, so projects of the same game share it. Names without a match are tried again after 30 days. A refusal, an empty reply or no connection is not a miss: Rift leaves SteamGridDB alone for five minutes and goes on. To see what is found for a copy of the index and why the rest is not, run `cargo run --release --example covers`.
 
 Which releases you own is worked out on every refresh and never stored. The keyboard is translated in one place, so the rest of the interface knows only the default keys, and a controller works whatever `keys.json` says.
 

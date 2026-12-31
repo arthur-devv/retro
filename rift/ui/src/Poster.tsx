@@ -2,10 +2,37 @@ import { memo, useState } from "react";
 import type { Game } from "./bindings";
 import { Icon } from "./icons";
 import { picture } from "./ipc";
+import { hueOf } from "./format";
 import { StatusMark } from "./marks";
 import { useRift } from "./store";
 
-/** A 2:3 cover, or the title on a plate when there is no art. */
+/** The cover of something without art. Its colour comes from its name, so it
+    looks the same everywhere and always. */
+function Plate({ title, note, dimmed, waiting }: { title: string; note: string; dimmed?: boolean; waiting: boolean }) {
+  const hue = hueOf(title);
+  return (
+    <div
+      className={`absolute inset-0 grid place-items-center overflow-hidden ${dimmed ? "opacity-45" : ""}`}
+      style={{ background: `linear-gradient(160deg, oklch(0.4 0.1 ${hue}), oklch(0.24 0.07 ${hue + 20}) 55%, oklch(0.17 0.04 ${hue + 35}))` }}
+    >
+      <svg viewBox="0 9 64 48" aria-hidden className={`absolute -right-[22%] -bottom-[4%] w-[112%] -rotate-14 fill-white/6 ${waiting ? "animate-pulse" : ""}`}>
+        <path fillRule="evenodd" d={MARK} />
+      </svg>
+      <div className="relative flex w-full flex-col items-center gap-[5cqw] px-[9cqw] text-center">
+        <img src="/logo.svg" alt="" className="w-[17cqw] @max-[70px]:w-[64cqw]" />
+        <div className="line-clamp-5 max-w-full font-display leading-tight font-bold text-balance wrap-break-word text-white/92 @max-[70px]:hidden" style={{ fontSize: `${fontOf(title)}cqw` }}>{title}</div>
+        {note && <div className="line-clamp-2 text-[7.5cqw] text-white/62 @max-[70px]:hidden">{note}</div>}
+      </div>
+    </div>
+  );
+}
+/** Large, as long as its longest word fits on a line. */
+const fontOf = (title: string) => Math.min(title.length > 14 ? 12 : 15, 128 / Math.max(...title.split(/[\s-]+/).map((w) => w.length)));
+/** The controller of the logo. */
+const MARK =
+  "M6 23Q8 11 20 11H44Q56 11 58 23L62 44C64 55 52 59 46 51L39 42H25L18 51C12 59 0 55 2 44ZM20 16A11 11 0 0 0 20 38H44A11 11 0 0 0 44 16Z";
+
+/** A 2:3 cover, or a plate with the title when there is no art. */
 export function Cover(props: {
   kind: "poster" | "release" | "project";
   id: string;
@@ -16,23 +43,22 @@ export function Cover(props: {
   width: number;
   /** Something you do not have. */
   dimmed?: boolean;
-  /** It may take a while, so the title is there until then. */
+  /** It has to be looked for, so the title is there until then. */
   slow?: boolean;
 }) {
-  const { version, title, dimmed } = props;
+  const { title, dimmed } = props;
   // Which cover loaded or failed, so a changed one starts over.
   const [shown, setShown] = useState("");
   const [failed, setFailed] = useState("");
+  // What was looked for is on the screen before its name is known.
+  const version = shown === "wanted" && props.version ? shown : props.version;
   const missing = !version || failed === version;
   return (
     <div
       className={`@container relative aspect-2/3 w-full overflow-hidden rounded-[4.5%/3%] bg-linear-to-b from-surface-up to-surface`}
     >
       {(missing || (props.slow && shown !== version)) && (
-        <div className="absolute inset-0 flex h-full flex-col items-center justify-center gap-[5cqw] px-[9cqw] text-center">
-          <div className={`line-clamp-5 font-display text-[11.5cqw] leading-tight font-bold ${dimmed ? "text-dim" : "text-mid"}`}>{title}</div>
-          <div className="line-clamp-2 text-[7.5cqw] text-dim">{props.note}</div>
-        </div>
+        <Plate title={title} note={props.note} dimmed={dimmed} waiting={!missing} />
       )}
       {!missing && (
         <img

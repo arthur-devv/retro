@@ -17,9 +17,10 @@ use ts_rs::TS;
 use url::Url;
 
 use crate::artwork::MAX_INPUT_BYTES;
-use crate::covers::Covers;
+use crate::covers::{Covers, is_takedown};
 use crate::library::Game;
 use crate::network::{Network, ask};
+use crate::projects::naming::{Years, alike};
 use crate::state_file;
 use crate::titles::folded;
 
@@ -66,6 +67,9 @@ enum Problem {
     Refused(&'static str),
     Unreachable,
 }
+
+/// Covers of one game, when the first were taken down.
+const MOST_TRIED: usize = 4;
 
 /// How titles are compared: only certain matches are used.
 pub fn comparable(title: &str) -> String {
@@ -118,9 +122,114 @@ fn best_match(json: &Value, wanted: &str, year: i32) -> Option<i64> {
     best
 }
 
+/// One letter is different, missing or too many. A digit makes another game.
+fn one_slip(a: &str, b: &str) -> bool {
+    let (long, short) = if a.len() >= b.len() { (a, b) } else { (b, a) };
+    let start = long.bytes().zip(short.bytes()).take_while(|(x, y)| x == y);
+    let start = start.count();
+    let (l, s) = (&long.as_bytes()[start..], &short.as_bytes()[start..]);
+    let rest = match (l.len(), s.len()) {
+        (0, _) => return false,
+        (x, y) if x == y => &s[1..],
+        (x, y) if x == y + 1 => s,
+        _ => return false,
+    };
+    // "Star Quest V" is not "Star Quest", but "Star Quests" may be.
+    let number = |b: Option<&u8>| b.is_some_and(|b| b.is_ascii_digit() || b"vxi".contains(b));
+    l[1..] == *rest && !number(l.first()) && !number(s.first())
+}
+
+/// The game a project is of. There is only its name to go by, and when that
+/// console was sold, so what is not certain is no match at all.
+fn the_game(json: &Value, title: &str, years: Years) -> Option<i64> {
+    static OWNER: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^(?:[\w.]+ )?[\w.]+(?:'|’)s ").unwrap());
+    let wanted = alike(title);
+    let words = comparable(title).split(' ').count();
+    let mut found: Vec<(u8, bool, i32, i64, String)> = Vec::new();
+    for entry in json["data"].as_array().into_iter().flatten() {
+        let id = entry["id"].as_i64().unwrap_or_default();
+        let name = entry["name"].as_str().unwrap_or_default();
+        if id <= 0 || name.is_empty() {
+            continue;
+        }
+        let whole = alike(name);
+        // "Tears of the Kingdom" is "The Legend of Zelda: Tears of the
+        // Kingdom", and "Fear Effect 2" has only one subtitle.
+        let parts = [": ", " - ", " – "].iter().find_map(|d| name.split_once(d));
+        let numbered = title.ends_with(|c: char| c.is_ascii_digit() || "IVX".contains(c));
+        // "Quest: The Third One" is "Quest Future: The Third One".
+        let same = |series: &str, own: &str| {
+            title.split_once(": ").is_some_and(|(s, o)| {
+                let (series, s) = (alike(series), alike(s));
+                o.contains(' ')
+                    && alike(o) == alike(own)
+                    && (series.starts_with(&s) || s.starts_with(&series))
+            })
+        };
+        let ends = parts
+            .is_some_and(|(series, own)| same(series, own) || (words >= 2 && alike(own) == wanted))
+            || (words >= 3 && whole.ends_with(&wanted))
+            || (words >= 2
+                && OWNER
+                    .find(name)
+                    .is_some_and(|m| alike(&name[m.end()..]) == wanted));
+        let slip = wanted.len() >= 12 && one_slip(&whole, &wanted);
+        let long = numbered || (words >= 4 && name.contains(": "));
+        let starts = long && parts.is_some_and(|(series, _)| alike(series) == wanted);
+        let remake = |t: &str| t.to_lowercase().contains("remake");
+        // A name begins with a capital, half a sentence may not.
+        let ends = ends && !title.starts_with(char::is_lowercase);
+        let base = match (whole == wanted, remake(name) == remake(title)) {
+            (true, _) => 0,
+            (_, true) if ends => 3,
+            (_, true) if slip => 3,
+            (_, true) if starts => 6,
+            _ => continue,
+        };
+        let released = entry["release_date"].as_i64().filter(|r| *r != 0);
+        let released = released.and_then(DateTime::<Utc>::from_timestamp_secs);
+        if let (Some(date), Some((from, to))) = (released, years) {
+            // Another game that took the name long after. Longer names are the
+            // same game sold again.
+            let other = date.year() > to + 8 && words < 3;
+            if other || (slip && base == 3 && !(from..=to).contains(&date.year())) {
+                continue;
+            }
+        }
+        // Nothing older was ever brought to a PC.
+        if released.is_some_and(|r| r.year() < 1972) {
+            continue;
+        }
+        // One word is the name of many games, also of small new ones. Steam
+        // gives those with the minute they appeared.
+        let small = |r: DateTime<Utc>| r.year() > 2012 && r.timestamp() % 86_400 != 0;
+        if words < 2 && base == 0 && released.is_some_and(small) {
+            continue;
+        }
+        let away = match (released, years) {
+            (Some(date), Some((from, to))) if (from..=to).contains(&date.year()) => 0,
+            // One word is the name of many games.
+            (Some(_), Some(_)) if words < 2 && whole.len() < 8 => continue,
+            (Some(_), Some(_)) => 2,
+            _ => 1,
+        };
+        // What is brought to the PC is mostly the first of that name.
+        let year = released.map_or(2010, |r| r.year());
+        let other = comparable(name) != comparable(title);
+        found.push((base + away, other, year, id, whole));
+    }
+    let (best, _, _, id, name) = found.iter().min()?;
+    // Two games it could be a part of: neither.
+    let alike = |rank: &u8| rank / 3 == best / 3;
+    let mut close = found.iter().filter(|(rank, ..)| alike(rank));
+    let doubt = *best >= 3 && close.any(|(.., other)| other != name);
+    (!doubt).then_some(*id)
+}
+
 /// Best rated first. English, or art without words, over the rest.
-fn best_cover(json: &Value) -> Option<Url> {
-    let mut best = None;
+fn best_covers(json: &Value) -> Vec<Url> {
+    let mut found = Vec::new();
     for entry in json["data"].as_array().into_iter().flatten() {
         let flagged = |name: &str| entry[name].as_bool().unwrap_or(false);
         let url = Url::parse(entry["url"].as_str().unwrap_or_default()).ok();
@@ -130,12 +239,16 @@ fn best_cover(json: &Value) -> Option<Url> {
         if flagged("nsfw") || flagged("humor") {
             continue;
         }
-        if ["", "en"].contains(&entry["language"].as_str().unwrap_or_default()) {
-            return Some(url);
-        }
-        best = best.or(Some(url));
+        let foreign = !["", "en"].contains(&entry["language"].as_str().unwrap_or_default());
+        found.push((foreign, url));
     }
-    best
+    found.sort_by_key(|(foreign, _)| *foreign);
+    found.into_iter().map(|(_, url)| url).collect()
+}
+
+/// What it sends when it cannot answer is no answer, whatever the status.
+fn parsed(json: &[u8]) -> Result<Value, Problem> {
+    serde_json::from_slice(json).map_err(|_| Problem::Unreachable)
 }
 
 impl Finder {
@@ -330,14 +443,21 @@ impl Finder {
         !self.state().key.is_empty()
     }
 
-    /// The cover of something that is not in the library, or `None` when
-    /// there is none. An error says that asking for more makes no sense now.
-    pub async fn cover_of(&self, title: &str) -> Result<Option<Vec<u8>>, ()> {
+    /// The number of the game with this name, for something that is not in
+    /// the library. An error says that asking for more makes no sense now.
+    pub async fn game_of(&self, title: &str, years: Years) -> Result<Option<i64>, ()> {
+        let json = self.named(&self.key()?, title).await.map_err(drop)?;
+        Ok(the_game(&json, title, years))
+    }
+
+    /// The cover of a game by its number.
+    pub async fn cover_of(&self, game: i64) -> Result<Option<Vec<u8>>, ()> {
+        self.cover(&self.key()?, game).await.map_err(drop)
+    }
+
+    fn key(&self) -> Result<String, ()> {
         let key = self.state().key.clone();
-        if key.is_empty() {
-            return Err(());
-        }
-        self.look(&key, title, 0).await.map_err(drop)
+        if key.is_empty() { Err(()) } else { Ok(key) }
     }
 
     async fn look(&self, key: &str, title: &str, year: i32) -> Result<Option<Vec<u8>>, Problem> {
@@ -345,16 +465,24 @@ impl Finder {
         if wanted.is_empty() {
             return Ok(None);
         }
+        let json = self.named(key, title).await?;
+        match best_match(&json, &wanted, year) {
+            Some(id) => self.cover(key, id).await,
+            None => Ok(None),
+        }
+    }
+
+    /// The games a name brings up.
+    async fn named(&self, key: &str, title: &str) -> Result<Value, Problem> {
         let mut url = Url::parse(API).expect("a fixed address");
         url.path_segments_mut()
             .expect("an address with a path")
             .extend(["search", "autocomplete", title]);
         let json = self.ask(url, Some(key), JSON_LIMIT).await?;
-        let json = serde_json::from_slice(&json).unwrap_or_default();
-        let Some(id) = best_match(&json, &wanted, year) else {
-            return Ok(None);
-        };
+        parsed(&json)
+    }
 
+    async fn cover(&self, key: &str, id: i64) -> Result<Option<Vec<u8>>, Problem> {
         let mut url = Url::parse(&format!("{API}/grids/game/{id}")).expect("a number in a path");
         url.query_pairs_mut().extend_pairs([
             ("dimensions", "600x900"),
@@ -363,14 +491,16 @@ impl Finder {
             ("nsfw", "false"),
             ("humor", "false"),
         ]);
-        let json = self.ask(url, Some(key), JSON_LIMIT).await?;
-        let json = serde_json::from_slice(&json).unwrap_or_default();
-        let Some(url) = best_cover(&json) else {
-            return Ok(None);
-        };
-
-        let bytes = self.ask(url, None, MAX_INPUT_BYTES as usize).await?;
-        Ok(Some(bytes))
+        let json = parsed(&self.ask(url, Some(key), JSON_LIMIT).await?)?;
+        for url in best_covers(&json).into_iter().take(MOST_TRIED) {
+            let bytes = self.ask(url, None, MAX_INPUT_BYTES as usize).await?;
+            let look = bytes.clone();
+            let gone = tokio::task::spawn_blocking(move || is_takedown(&look));
+            if !gone.await.unwrap_or(false) {
+                return Ok(Some(bytes));
+            }
+        }
+        Ok(None)
     }
 
     /// The key goes to the API only. Nothing there is an empty answer.
@@ -378,7 +508,8 @@ impl Finder {
         let headers = key.map(|k| ("Authorization", format!("Bearer {k}")));
         let headers = headers.into_iter().collect();
         match ask(&*self.network, url, headers, limit, PATIENCE).await {
-            Ok((200 | 404, body)) => Ok(body),
+            Ok((200, body)) => Ok(body),
+            Ok((404, _)) => Ok(b"{}".to_vec()),
             Ok((401 | 403, _)) if key.is_some() => {
                 Err(Problem::Refused("SteamGridDB rejected the key."))
             }
@@ -418,6 +549,52 @@ mod tests {
     }
 
     #[test]
+    fn a_game_known_only_by_its_name() {
+        let day = |year: i64| (year - 1970) * 31_557_600 / 86_400 * 86_400;
+        let found = json!({ "data": [
+            { "id": 1, "name": "Star Quest: The Dark Moon", "release_date": day(1999) },
+            { "id": 2, "name": "Star Quest II", "release_date": day(2001) },
+            { "id": 3, "name": "Star Quest", "release_date": day(1998) },
+            { "id": 4, "name": "Star Quest", "release_date": day(2018) },
+            { "id": 5, "name": "Moon Racer 3: Lap One", "release_date": day(2005) },
+            { "id": 6, "name": "Tom Clancy's Night Watch", "release_date": day(2005) },
+            { "id": 7, "name": "Night Watch: Red Sun" },
+            { "id": 8, "name": "Day Watch: Red Sun" },
+            { "id": 12, "name": "Moon Racer 4: Lap Two Remake", "release_date": day(2024) },
+            { "id": 9, "name": "Ember", "release_date": day(2016) + 4_321 },
+            { "id": 10, "name": "Ember", "release_date": day(2007) },
+            { "id": 11, "name": "Moon Racer Future: The Long Way" },
+        ]});
+        for (title, years, id) in [
+            ("star quest 2", None, Some(2)),
+            ("Star Quest", Some((1996, 2002)), Some(3)),
+            // The first of that name.
+            ("Star Quest", None, Some(3)),
+            ("Ember", Some((1983, 1996)), None),
+            ("Star Quest: The Darc Moon", Some((2010, 2012)), None),
+            ("Star Quest", Some((2017, 2040)), Some(4)),
+            ("The Dark Moon", None, Some(1)),
+            ("Moon Racer 3", None, Some(5)),
+            ("Night Watch", None, Some(6)),
+            // Of two games, so of neither.
+            ("Red Sun", None, None),
+            // A part of the series is not the whole of it, and the reverse.
+            ("Moon Racer", None, None),
+            ("Star Quest III", None, None),
+            ("The Star Quest V", None, None),
+            ("Moon Racer 4", None, None),
+            ("Moon Racer: The Long Way", None, Some(11)),
+            // A slip of the pen.
+            ("Star Quest: The Darc Moon", None, Some(1)),
+            // Not the small new one of that name.
+            ("Ember", None, Some(10)),
+            ("Ember", Some((1990, 2000)), None),
+        ] {
+            assert_eq!(the_game(&found, title, years), id, "{title} {years:?}");
+        }
+    }
+
+    #[test]
     fn matches_name_and_year() {
         let found = json!({ "data": [
             { "id": 4, "name": "Paper Comet Dusk 2" },
@@ -435,7 +612,8 @@ mod tests {
         let entry = |url: &str, language: &str| json!({ "url": url, "language": language });
         let good = "https://cdn2.steamgriddb.com/grid/en.png";
         let french = "https://cdn2.steamgriddb.com/grid/fr.png";
-        let pick = |entries: Vec<Value>| best_cover(&json!({ "data": entries }));
+        let pick =
+            |entries: Vec<Value>| best_covers(&json!({ "data": entries })).into_iter().next();
         let picked = pick(vec![entry(french, "fr"), entry(good, "en")]);
         assert_eq!(picked.unwrap().as_str(), good);
         assert_eq!(pick(vec![entry(french, "fr")]).unwrap().as_str(), french);

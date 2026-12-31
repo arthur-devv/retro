@@ -50,7 +50,7 @@ If you run Cargo yourself, use `--workspace --test NAME` and not `-p rift-core`,
 
 ### Releasing Rift
 
-1. Raise the version in `rift/Cargo.toml`, update `CHANGELOG.md` and merge.
+1. Raise the version in `rift/Cargo.toml` and set `channel` there to `beta` or `stable`, update `CHANGELOG.md` and merge.
 2. Wait for **All checks passed** on that commit on `main`.
 3. Publish the archive that run built and tested, not a local build: `gh run download RUN -n rift-linux-x86_64`. Tag the same commit `rift-vVERSION`.
 
