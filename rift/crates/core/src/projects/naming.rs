@@ -39,7 +39,7 @@ pattern!(
     BEFORE,
     r"(?i)^(?:(?:the|an?|your|my|its?|his|her)\s+)?(?:(?:",
     SYSTEMS,
-    r"|own|your|extracted|unmodified|(?:disc|disk|cd)(?: image)?|folder|(?:19|20)\d\d|legal(?:ly)?|dumped|classic|in progress|open-source|source-only|unreleased|decompiled|amateur|optimized|mit|unofficial|official|experimental|fan-?made|full|complete|original|classic|retail|decrypted|native|run|play|overclocked|installs?|game|games|title|dump|copy|version|edition|release|port|konami's|capcom's|apogee's|sega's|nintendo's|ea's|ubisoft's|rockstar's|bungie's|rare's|namco's|treasure's|disney[^\w\s]?\s?pixar(?:'s)?)(?:\s+(?:of|for))?\s+)+"
+    r"|own|your|extracted|unmodified|(?:disc|disk|cd)(?: image)?|folder|(?:19|20)\d\d|legal(?:ly)?|dumped|classic|heavily|in progress|open-source|source-only|unreleased|decompiled|amateur|optimized|mit|unofficial|official|experimental|fan-?made|full|complete|original|classic|retail|decrypted|native|run|play|overclocked|installs?|game|games|title|dump|copy|version|edition|release|port|konami's|capcom's|apogee's|sega's|nintendo's|ea's|ubisoft's|rockstar's|bungie's|rare's|namco's|treasure's|disney[^\w\s]?\s?pixar(?:'s)?)(?:\s+(?:of|for))?\s+)+"
 );
 // Where it certainly ends.
 pattern!(
@@ -158,6 +158,8 @@ const SHORT: &[(&str, &str)] = &[
     ("sonic 2", "Sonic the Hedgehog 2"),
     ("sonic 3", "Sonic the Hedgehog 3"),
     ("sonic 3 knuckles", "Sonic the Hedgehog 3 & Knuckles"),
+    ("superman 64", "Superman: The New Adventures"),
+    ("rage wars", "Turok: Rage Wars"),
     ("svr 06", "WWE SmackDown! vs. Raw 2006"),
     ("svr 07", "WWE SmackDown vs. Raw 2007"),
     ("svr 08", "WWE SmackDown vs. Raw 2008"),
@@ -245,6 +247,7 @@ pub struct Name {
 pub type Years = Option<(i32, i32)>;
 
 const ERAS: &[(&str, (i32, i32))] = &[
+    (r"arcade", (1975, 2004)),
     (r"nes|famicom", (1983, 1996)),
     (r"snes|super nes|super nintendo|super famicom", (1990, 2000)),
     (r"n64|nintendo 64", (1996, 2002)),
@@ -259,7 +262,7 @@ const ERAS: &[(&str, (i32, i32))] = &[
     (r"switch|nintendo switch|nsw", (2017, 2040)),
     (r"ps1|psx|playstation(?: 1)?", (1994, 2004)),
     (r"ps2|playstation 2", (2000, 2013)),
-    (r"ps3|playstation 3", (2006, 2018)),
+    (r"ps3|playstation 3", (2004, 2015)),
     (r"ps4|playstation 4", (2013, 2040)),
     (r"psp", (2004, 2015)),
     (r"ps ?vita", (2011, 2022)),
@@ -357,7 +360,7 @@ fn general(name: &str) -> bool {
         SYSTEMS,
         r"|",
         MADE,
-        r"|64|open|beta|disney(?:['’]s)?|pixar|studio|visit|suyu|yuzu|ryujinx|xenia|rpcs3|emulators?|games?|fighting|fighter|racing|racer|puzzle|rpgs?|shooters?|platformers?|action|adventure|horror|open[- ]world|indie|retro|the|an?|own|rom|iso|this|that|it|use|personal|classic|video|mods?|unknown|free|full|new|of|for|and|with|to|on|your|my|copy|source|code|project|version|editions?|hd|online|tools?|engine|disc|disk|image|file|files|folder|cartridge|dump|usa?|pal|recompiled|popular|personal|hobbyist|simple|cancell?ed|moved|deprecated|archived|experimental|work|updated?|simplified|arabic|spanish|chinese|french|german|translation|patch|cross-platform|source-only|standalone|template|based|easy|pcs|today's|other|handhelds?|homebrew|matching|unmodified|extracted|from|each|every|platforms?|six|into|turns?|sony|capcom|or|all|these|some|playstation|consoles?|not|included|are|is|needed|programs?|titles?|runtime|launcher|various|issues|steam ?os)(?:[ :,/]|$)+"
+        r"|64|open|beta|extended|definitive|special|ultimate|deluxe|dashboard|flight|atari st|disney(?:['’]s)?|pixar|studio|visit|suyu|yuzu|ryujinx|xenia|rpcs3|emulators?|games?|fighting|fighter|racing|racer|puzzle|rpgs?|shooters?|platformers?|action|adventure|horror|open[- ]world|indie|retro|the|an?|own|rom|iso|this|that|it|use|personal|classic|video|mods?|unknown|free|full|new|of|for|and|with|to|on|your|my|copy|source|code|project|version|editions?|hd|online|tools?|engine|disc|disk|image|file|files|folder|cartridge|dump|usa?|pal|recompiled|popular|personal|hobbyist|simple|cancell?ed|moved|deprecated|archived|experimental|work|updated?|simplified|arabic|spanish|chinese|french|german|translation|patch|cross-platform|source-only|standalone|template|based|easy|pcs|today's|other|handhelds?|homebrew|matching|unmodified|extracted|from|each|every|platforms?|six|into|turns?|sony|capcom|or|all|these|some|playstation|consoles?|not|included|are|is|needed|programs?|titles?|runtime|launcher|various|issues|steam ?os)(?:[ :,/]|$)+"
     );
     let mut left = name.trim();
     while let Some(found) = ONLY.find(left) {
@@ -696,12 +699,17 @@ fn names(project: &Project, told: &[String], known: &HashMap<String, String>) ->
     if names.len() < 2 {
         let mentioned = NAMED.captures_iter(about).map(|c| c[1].to_owned());
         let parts = short.split(['-', '_']).map(str::to_owned);
+        // Its own name may be that of another project, with another game.
+        let text = alike(about);
+        let agrees = |k: &&String| text.contains(&alike(k));
         for word in mentioned.chain(parts) {
             let stem = self::stem(&word);
             let found = spelled(&stem).or_else(|| {
                 (MARK.is_match(&word) && key(&stem).len() > 2 && !general(&stem))
-                    .then(|| known.get(&key(&stem)).cloned())
+                    .then(|| known.get(&key(&stem)))
                     .flatten()
+                    .filter(|k| told.is_empty() || key(&stem) != own || agrees(k))
+                    .cloned()
             });
             names.extend(found);
         }
