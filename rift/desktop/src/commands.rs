@@ -523,7 +523,9 @@ pub fn reset_cover(rift: Rift, game: String) -> Result<(), String> {
 
 #[tauri::command(async)]
 pub fn set_portrait_key(rift: Rift, key: String) -> Result<(), String> {
-    rift.portraits().set_key(&key)
+    rift.portraits().set_key(&key)?;
+    rift.projects().find_covers();
+    Ok(())
 }
 
 #[tauri::command(async)]

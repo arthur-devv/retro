@@ -118,3 +118,10 @@ export function fitTiles(width: number, tile: number, gap: number): { columns: n
   const columns = Math.max(1, Math.ceil((width + gap) / (tile + gap) - 0.001));
   return { columns, tile: Math.max(1, Math.floor((width + gap) / columns) - gap) };
 }
+
+/** A colour for a name, from the blue of the logo to its pink. */
+export function hueOf(name: string): number {
+  let sum = 0;
+  for (const letter of name.toLowerCase()) sum = (sum * 31 + letter.codePointAt(0)!) % 9973;
+  return 205 + (sum % 9) * 16;
+}

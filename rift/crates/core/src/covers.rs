@@ -143,6 +143,11 @@ impl Covers {
 
     /// Keep a fetched portrait. Never replaces or removes other artwork.
     pub fn write_portrait(&self, id: &str, bytes: &[u8]) -> bool {
+        self.write_portrait_at(id, bytes, 92)
+    }
+
+    /// The same, for thousands of covers where every one should be small.
+    pub fn write_portrait_at(&self, id: &str, bytes: &[u8], quality: u8) -> bool {
         let Some(file) = self.place(self.portrait_path(id)) else {
             return false;
         };
@@ -155,7 +160,7 @@ impl Covers {
         if art.width().max(art.height()) > 1200 {
             art = art.resize(1200, 1200, FilterType::CatmullRom);
         }
-        let Some(jpeg) = jpeg(&flatten(&art), 92) else {
+        let Some(jpeg) = jpeg(&flatten(&art), quality) else {
             return false;
         };
         let folder = file.parent().expect("inside the covers");
@@ -273,6 +278,26 @@ pub fn original(file: &Path) -> Option<Picture> {
 /// A readable file of our own, and not a link to another.
 fn is_ours(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| m.is_file()) && is_raster(path)
+}
+
+/// The picture SteamGridDB serves for a cover it had to remove: a line of
+/// pink text on black.
+pub fn is_takedown(bytes: &[u8]) -> bool {
+    let Some(art) = decode_outside(bytes) else {
+        return false;
+    };
+    let art = art.to_rgb8();
+    let (mut dark, mut pink, mut other) = (0, 0, 0);
+    for [r, g, b] in art.pixels().step_by(3).map(|p| p.0) {
+        if r.max(g).max(b) < 40 {
+            dark += 1;
+        } else if g < 60 && r > b && b > r / 3 {
+            pink += 1;
+        } else {
+            other += 1;
+        }
+    }
+    dark > 20 * (pink + other) && pink > 0 && other * 20 <= pink
 }
 
 fn jpeg(art: &RgbImage, quality: u8) -> Option<Vec<u8>> {
@@ -536,6 +561,21 @@ mod tests {
         assert_eq!(image::image_dimensions(&kept).unwrap(), (800, 1200));
         assert!(!covers.needs_portrait(&game));
         assert_eq!(image::image_dimensions(&wide).unwrap(), (30, 30));
+        let mut note = RgbImage::new(60, 90);
+        for x in 10..50 {
+            note.put_pixel(x, 45, image::Rgb([222, 22, 120]));
+        }
+        let png_of = |art: &RgbImage| {
+            let mut out = std::io::Cursor::new(Vec::new());
+            art.write_to(&mut out, image::ImageFormat::Png).unwrap();
+            out.into_inner()
+        };
+        assert!(is_takedown(&png_of(&note)));
+        for x in 10..50 {
+            note.put_pixel(x, 46, image::Rgb([230, 170, 40]));
+        }
+        assert!(!is_takedown(&png_of(&note)), "gold letters on black");
+        assert!(!is_takedown(&png(60, 90)));
         assert!(preview(&png(3000, 1000)).is_some());
         assert!(preview(&png(5000, 4000)).is_none(), "too many pixels");
     }
