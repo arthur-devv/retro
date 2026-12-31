@@ -254,8 +254,12 @@ mod tests {
         std::thread::scope(|scope| {
             for n in 0..8 {
                 let path = &path;
+                // A slow disk can keep the file in use for longer than one
+                // update waits. That changes nothing, so take another turn.
                 scope.spawn(move || {
-                    update(path, |v| drop(v.insert(n.to_string(), n.into()))).unwrap()
+                    while let Err(e) = update(path, |v| drop(v.insert(n.to_string(), n.into()))) {
+                        assert_eq!(e.kind(), io::ErrorKind::WouldBlock, "{e}");
+                    }
                 });
             }
         });
