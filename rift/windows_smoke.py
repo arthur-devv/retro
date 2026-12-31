@@ -52,6 +52,7 @@ def smoke(assets, work):
     game = roms / "Rift Sample.nes"
     game.write_bytes(b"synthetic fixture")
     marker = work / "received.txt"
+    marker.touch()  # --check rejects arguments naming paths that do not exist.
     player = work / "player.py"
     player.write_text("from pathlib import Path\nimport sys\n"
                       "assert len(sys.argv) == 3\n"

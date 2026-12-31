@@ -42,8 +42,16 @@ jobs:
 
   smoke:
     needs: package
+    # [windows-smoke] in a commit message retests the last packages built on
+    # this branch, for corrections that do not touch the app itself.
+    if: >-
+      !cancelled() && (needs.package.result == 'success' ||
+      (needs.package.result == 'skipped' && contains(github.event.head_commit.message, '[windows-smoke]')))
     runs-on: windows-2022
     timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
@@ -51,10 +59,27 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      - name: Find the packages to test
+        id: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILT: ${{ needs.package.result }}
+        shell: bash
+        run: |
+          run=$GITHUB_RUN_ID
+          if [ "$BUILT" != success ]; then
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=rift-windows-x64" \
+              --jq "[.artifacts[] | select(.expired | not) | .workflow_run | select(.head_branch == \"$GITHUB_REF_NAME\")][0].id // empty")
+          fi
+          [ -n "$run" ] || { echo "No packages to test"; exit 1; }
+          echo "Testing the packages from run $run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
           name: rift-windows-x64
           path: candidates
+          run-id: ${{ steps.packages.outputs.run }}
+          github-token: ${{ github.token }}
       - name: Ensure WebView2 is available for portable startup
         run: |
           if (!(Test-Path "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe")) {
