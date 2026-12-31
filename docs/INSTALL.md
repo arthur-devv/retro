@@ -2,9 +2,7 @@
 
 ## Install the beta
 
-The archive is for Linux x86-64 with glibc 2.39 or newer, such as Arch Linux or Debian 13. The v0.1.0 download starts only where OpenSSL 4 is installed, so on Debian 13 [build it from source](#build-from-source) until the next beta.
-
-Rift needs WebKitGTK 4.1, GTK 3, SDL 2 and bubblewrap:
+The archive is for Linux x86-64 with glibc 2.39 or newer, such as Arch Linux or Debian 13. It needs WebKitGTK 4.1, GTK 3, SDL 2 and bubblewrap:
 
 ```sh
 # Arch Linux
@@ -13,15 +11,15 @@ sudo pacman -S --needed webkit2gtk-4.1 gtk3 sdl2-compat bubblewrap
 sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0 bubblewrap
 ```
 
-Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.1.0) into one folder, then:
+Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.1.1) into one folder, then:
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf rift-0.1.0-linux-x86_64.tar.gz
-./rift-0.1.0-linux-x86_64/bin/rift
+tar -xzf rift-0.1.1-linux-x86_64.tar.gz
+./rift-0.1.1-linux-x86_64/bin/rift
 ```
 
-[Configure your library](GUIDE.md#library-setup) before playing. Rift reads `~/.config/retro/retro/library.json`, the same file as Retro. To look around without games of your own, add `--config rift-0.1.0-linux-x86_64/share/doc/rift/examples/sample/library.json`.
+[Configure your library](GUIDE.md#library-setup) before playing. Rift reads `~/.config/retro/retro/library.json`, the same file as Retro. To look around without games of your own, add `--config rift-0.1.1-linux-x86_64/share/doc/rift/examples/sample/library.json`.
 
 Discover starts empty. Choose **Refresh catalogue** to look on GitHub. A GitHub account is optional; without one, the search is slow and downloads are counted only for projects you open.
 

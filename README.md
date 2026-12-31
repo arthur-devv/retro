@@ -7,7 +7,7 @@
 <p align="center">A controller-friendly game launcher for Linux.<br>One library for your emulated games and their native PC versions.</p>
 
 <p align="center">
-  <strong><a href="https://github.com/arthur-devv/rift/releases/tag/rift-v0.1.0">Download the beta</a></strong> ·
+  <strong><a href="https://github.com/arthur-devv/rift/releases/tag/rift-v0.1.1">Download the beta</a></strong> ·
   <a href="docs/GUIDE.md">Docs</a> ·
   <a href="https://github.com/arthur-devv/rift/discussions">Discussions</a> ·
   <a href="https://github.com/arthur-devv/rift/issues/new/choose">Report a bug</a>
@@ -39,7 +39,7 @@ Rift puts the games from all your ROM folders on one shelf. It installs the emul
 
 ## Install
 
-Rift runs on **Linux x86-64** with glibc 2.39 or newer, such as Arch Linux or Debian 13. The v0.1.0 download starts only where OpenSSL 4 is installed, such as Arch Linux. On Debian 13, [build it from source](docs/INSTALL.md#build-from-source) until the next beta.
+Rift runs on **Linux x86-64** with glibc 2.39 or newer, such as Arch Linux or Debian 13.
 
 1. Install what it needs.
 
@@ -50,13 +50,13 @@ Rift runs on **Linux x86-64** with glibc 2.39 or newer, such as Arch Linux or De
    sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0 bubblewrap
    ```
 
-2. Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.1.0) into one folder.
+2. Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.1.1) into one folder.
 3. Check it, unpack it and start Rift.
 
    ```sh
    sha256sum -c SHA256SUMS
-   tar -xzf rift-0.1.0-linux-x86_64.tar.gz
-   ./rift-0.1.0-linux-x86_64/bin/rift
+   tar -xzf rift-0.1.1-linux-x86_64.tar.gz
+   ./rift-0.1.1-linux-x86_64/bin/rift
    ```
 
 There are no builds for Windows, macOS or other processors. [Build from source, update or remove](docs/INSTALL.md)
@@ -68,7 +68,7 @@ Rift includes no games. Bring your own, and any firmware an emulator asks for.
 To look around first, open the bundled sample. It needs no emulator.
 
 ```sh
-cd rift-0.1.0-linux-x86_64
+cd rift-0.1.1-linux-x86_64
 ./bin/rift --config share/doc/rift/examples/sample/library.json
 ```
 

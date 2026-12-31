@@ -1,5 +1,10 @@
 # Release notes
 
+## Rift v0.1.1 (public beta)
+
+- **Starts on Debian 13.** The v0.1.0 download needed OpenSSL 4, which Debian 13 does not have. OpenSSL is now part of Rift, so one download works on Arch Linux and Debian 13.
+- The guides and the project page are about Rift now, and the repository has moved to `arthur-devv/rift`. Your library and settings stay where they are.
+
 ## Rift v0.1.0 (public beta)
 
 The first public build of the new app, in Rust and Tauri. It installs beside Retro and shares its library, progress and covers.
