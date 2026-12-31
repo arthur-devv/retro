@@ -8,7 +8,7 @@ export type Game = { id: string, title: string, version: string, ambiguous: bool
  */
 cover: string, playable: boolean, native: boolean, favorite: boolean, status: Status, playCount: number, playTime: number, lastPlayed: number, timeToBeat: number, timeToBeatIsYours: boolean, };
 
-export type Runner = "linux" | "wine" | "proton";
+export type Runner = "windows" | "linux" | "wine" | "proton";
 
 export type NativeVersion = { id: number, name: string, program: string, arguments: Array<string>, runner: Runner, 
 /**

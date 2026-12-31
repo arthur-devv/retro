@@ -482,7 +482,8 @@ fn read_player(value: Option<&Value>, system: &str) -> Option<Player> {
     if program.trim().is_empty()
         || program.contains('\0')
         || program.contains("{file.")
-        || (program.contains('/') && !program.starts_with('/'))
+        || ((program.contains('/') || (cfg!(windows) && program.contains(['\\', ':'])))
+            && !Path::new(program).is_absolute())
     {
         return None;
     }
@@ -523,7 +524,10 @@ fn game_id(system: &str, relative: &Path) -> String {
     let mut hash = Sha256::new();
     hash.update(system);
     hash.update([0]);
-    hash.update(relative.to_string_lossy().as_bytes());
+    let relative = relative.to_string_lossy();
+    #[cfg(windows)]
+    let relative = relative.replace('\\', "/");
+    hash.update(relative.as_bytes());
     format!("scan:{}", hex(&hash.finalize()))
 }
 

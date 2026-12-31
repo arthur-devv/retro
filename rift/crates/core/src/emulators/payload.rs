@@ -7,6 +7,7 @@
 
 use std::fs;
 use std::io;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
@@ -80,7 +81,9 @@ fn stays_inside(path: &str) -> bool {
             _ => return false,
         }
     }
-    !path.is_empty() && plain.as_os_str() == path
+    #[cfg(windows)]
+    let path = path.replace('/', "\\");
+    !path.is_empty() && plain.as_os_str() == std::ffi::OsStr::new(&path)
 }
 
 fn receipt(folder: &Path) -> Receipt {
@@ -190,16 +193,24 @@ pub fn commit(
     origin: Origin,
 ) -> Result<(), String> {
     let program = staged.join(executable);
-    let mut mode = match program.symlink_metadata() {
-        Ok(meta) if stays_inside(executable) && meta.is_file() => meta.permissions(),
+    let metadata = match program.symlink_metadata() {
+        Ok(meta) if stays_inside(executable) && meta.is_file() => meta,
         _ => return Err("The download does not contain the program.".into()),
     };
-    mode.set_mode(mode.mode() | 0o111);
-    fs::set_permissions(&program, mode)
-        .map_err(|_| "Could not make the program executable.".to_owned())?;
+    #[cfg(windows)]
+    if !is_executable(&program) {
+        return Err("The download does not contain a Windows executable.".into());
+    }
+    #[cfg(unix)]
+    {
+        let mut mode = metadata.permissions();
+        mode.set_mode(mode.mode() | 0o111);
+        fs::set_permissions(&program, mode)
+            .map_err(|_| "Could not make the program executable.".to_owned())?;
+    }
 
     let write = || -> io::Result<()> {
-        let meta = program.metadata()?;
+        let meta = metadata;
         let receipt = Receipt {
             version: origin.version,
             published: origin.published,
@@ -309,20 +320,23 @@ mod tests {
         fs::create_dir_all(root(&store, "x")).unwrap();
         stage(
             &staged,
-            &[("bin/x", "one"), ("lib/old", ""), ("shared", "1")],
+            &[("bin/x.exe", "one"), ("lib/old", ""), ("shared", "1")],
         );
-        commit(&store, "x", &staged, "bin/x", origin("1")).unwrap();
+        commit(&store, "x", &staged, "bin/x.exe", origin("1")).unwrap();
         let app = app(&store, "x");
         stage(&app, &[("saves/a.sav", "progress")]);
 
-        stage(&staged, &[("bin/x", "two"), ("shared", "2")]);
-        commit(&store, "x", &staged, "bin/x", origin("2")).unwrap();
+        stage(&staged, &[("bin/x.exe", "two"), ("shared", "2")]);
+        commit(&store, "x", &staged, "bin/x.exe", origin("2")).unwrap();
         assert_eq!(read(&app).unwrap().version, "2");
-        assert_eq!(files_under(&app), ["bin/x", "saves/a.sav", "shared"]);
+        assert_eq!(
+            files_under(&app).iter().map(Path::new).collect::<Vec<_>>(),
+            ["bin/x.exe", "saves/a.sav", "shared"].map(Path::new)
+        );
         assert!(!exists(&previous(&store, "x")));
 
         // One that replaced itself is still there, in a version nobody knows.
-        fs::write(app.join("bin/x"), "updated itself").unwrap();
+        fs::write(app.join("bin/x.exe"), "updated itself").unwrap();
         assert_eq!(read(&app).unwrap().version, "");
 
         assert_eq!(remove(&store, "x"), Ok(true));
@@ -338,8 +352,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (store, staged) = (dir.path().join("store"), dir.path().join("staged"));
         fs::create_dir_all(root(&store, "x")).unwrap();
-        stage(&staged, &[("x", "one")]);
-        commit(&store, "x", &staged, "x", origin("1")).unwrap();
+        stage(&staged, &[("x.exe", "one")]);
+        commit(&store, "x", &staged, "x.exe", origin("1")).unwrap();
         let app = app(&store, "x");
         fs::rename(&app, previous(&store, "x")).unwrap();
         assert_eq!(read(&app), None);

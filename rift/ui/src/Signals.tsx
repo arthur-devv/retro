@@ -1,3 +1,4 @@
+import { system, systemName } from "./platform";
 import { useSyncExternalStore, type ReactNode } from "react";
 import type { ProjectRow } from "./bindings";
 import { PillButton } from "./controls";
@@ -259,8 +260,8 @@ export function SignalBar(props: {
   /** Leaves out the others, or for one game puts it first. */
   recommended: boolean;
   onRecommended: () => void;
-  linux: boolean;
-  onLinux: () => void;
+  nativeOnly: boolean;
+  onNative: () => void;
 }) {
   const { order, onOrder } = props;
   const pill = (label: string, icon: IconName, on: boolean, onClick: () => void) => (
@@ -276,7 +277,7 @@ export function SignalBar(props: {
       {pill("Recommended", "starred", props.recommended, props.onRecommended)}
       {ORDERS.map((o) => pill(o.label, o.icon, o.key === order, () => onOrder(o.key === order ? "" : o.key)))}
       <span className="mx-2 h-22 w-1 self-center bg-stroke" />
-      {pill("Runs on Linux", "linux", props.linux, props.onLinux)}
+      {pill(`Runs on ${systemName}`, system, props.nativeOnly, props.onNative)}
     </>
   );
 }

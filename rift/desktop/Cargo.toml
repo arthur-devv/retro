@@ -16,16 +16,22 @@ serde_json.workspace = true
 tokio.workspace = true
 log.workspace = true
 percent-encoding = "2"
-sdl2 = "0.39"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+sdl2 = { version = "0.39", features = ["bundled", "static-link"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+sdl2 = "0.39"
 webkit2gtk = { version = "2.0", features = ["v2_40"] }
 gtk = "0.18"
 # Only for --shot, which writes a PNG.
 cairo-rs = { version = "0.18", features = ["png"] }
 
 [build-dependencies]
-tauri-build = "2"
+tauri-build = { version = "2", features = [] }
 
 [dev-dependencies]
 ts-rs.workspace = true

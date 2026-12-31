@@ -1,3 +1,4 @@
+import { system, systemName, windows } from "./platform";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Evidence, InputView, Making, Maturity, ProjectDetails, ProjectJob, ProjectRow, SettingView, System } from "./bindings";
 import { status as standingOf } from "./choices";
@@ -16,7 +17,7 @@ import { ALL_PROJECTS, toast, useGame, useProjects, useRift } from "./store";
 import { useSize } from "./Tiles";
 
 const complain = (why: unknown) => toast(String(why));
-const SYSTEMS: Record<System, string> = { linux: "Linux", windows: "Windows, through Proton" };
+const SYSTEMS: Record<System, string> = { linux: "Linux", windows: windows ? "Windows" : "Windows, through Proton" };
 const EVIDENCE: Record<Evidence, string> = {
   id: "It names the copy you have",
   otherCopy: "It asks for another version than yours",
@@ -48,8 +49,8 @@ export function GameProjectsPage(props: { game: string; onPort: (port: string) =
   const [look, account] = useSearch(props.game, setSheet);
   const preview = usePreview();
   const [order, setOrder] = useState<Order>("");
-  const [linux, setLinux] = useState(false);
-  const items = ordered((found?.items ?? []).filter((p) => !linux || p.linux), order, preview, props.game);
+  const [nativeOnly, setNativeOnly] = useState(false);
+  const items = ordered((found?.items ?? []).filter((p) => !nativeOnly || p[system]), order, preview, props.game);
   const current = items.find((p) => p.id === id) ?? items[0];
   useDownloads(items.slice(0, 10).map((p) => p.id));
   return (
@@ -63,7 +64,7 @@ export function GameProjectsPage(props: { game: string; onPort: (port: string) =
             <PillButton onClick={account}>Account…</PillButton>
             {all.searching && <ProgressLine value={all.searchProgress} className="mt-15 w-120" />}
             <span className="mx-2 h-22 w-1 self-center bg-stroke" />
-            <SignalBar order={order} onOrder={setOrder} recommended={!order} onRecommended={() => setOrder("")} linux={linux} onLinux={() => setLinux(!linux)} />
+            <SignalBar order={order} onOrder={setOrder} recommended={!order} onRecommended={() => setOrder("")} nativeOnly={nativeOnly} onNative={() => setNativeOnly(!nativeOnly)} />
             <span className="flex flex-1 items-center justify-end">
               <PreviewTag />
             </span>
@@ -81,7 +82,7 @@ export function GameProjectsPage(props: { game: string; onPort: (port: string) =
         ) : (
           found && (
             <p className="pt-6 leading-[1.5] text-mid">
-              {linux && found.total > 0 ? "None of them runs on Linux." : "Rift knows no project that plays this game. Looking on GitHub sends its title there."}
+              {nativeOnly && found.total > 0 ? `None of them runs on ${systemName}.` : "Rift knows no project that plays this game. Looking on GitHub sends its title there."}
             </p>
           )
         )}
@@ -449,7 +450,7 @@ function Details(props: {
             .filter((b) => !b.refusal)
             .map((b, i) => (
               <PillButton key={b.system} primary={i === 0} onClick={() => install(b.system)}>
-                {job?.error ? `Retry · ${SYSTEMS[b.system]}` : b.system === "linux" ? "Install" : i === 0 ? "Install with Proton" : "Windows version"}
+                {job?.error ? `Retry · ${SYSTEMS[b.system]}` : windows || b.system === "linux" ? "Install" : i === 0 ? "Install with Proton" : "Windows version"}
               </PillButton>
             ))}
         {can && details.needsSetup && (

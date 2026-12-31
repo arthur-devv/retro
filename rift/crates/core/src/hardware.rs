@@ -1,15 +1,19 @@
 //! What this computer is made of, as far as games care. Read from files the
 //! system keeps, so no driver is loaded to ask it.
 
+#[cfg(unix)]
 use std::fs;
+#[cfg(unix)]
 use std::path::PathBuf;
 
 use serde::Serialize;
+#[cfg(unix)]
 use serde_json::Value;
 use ts_rs::TS;
 
 use crate::emulators::host::Host;
 use crate::emulators::version;
+#[cfg(unix)]
 use crate::native;
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -51,11 +55,13 @@ pub struct Need {
     pub detail: String,
 }
 
+#[cfg(unix)]
 fn text(path: PathBuf) -> String {
     let text = fs::read_to_string(path).unwrap_or_default();
     text.trim().to_owned()
 }
 
+#[cfg(unix)]
 fn field<'a>(text: &'a str, name: &str) -> &'a str {
     let line = text.lines().find_map(|l| l.strip_prefix(name));
     line.and_then(|l| l.split_once(':'))
@@ -63,6 +69,40 @@ fn field<'a>(text: &'a str, name: &str) -> &'a str {
 }
 
 pub fn detect(host: &Host) -> Hardware {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut status = MEMORYSTATUSEX {
+            dwLength: size_of::<MEMORYSTATUSEX>() as u32,
+            ..Default::default()
+        };
+        unsafe {
+            GlobalMemoryStatusEx(&mut status);
+        }
+        return Hardware {
+            system: "Windows".into(),
+            kernel: host.arch.clone(),
+            processor: std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_default(),
+            threads: std::thread::available_parallelism().map_or(1, |n| n.get() as u32),
+            vectors: if is_x86_feature_detected!("avx2") {
+                "AVX2"
+            } else if is_x86_feature_detected!("avx") {
+                "AVX"
+            } else {
+                ""
+            }
+            .into(),
+            memory: status.ullTotalPhys,
+            graphics: vec![],
+            helpers: vec![],
+        };
+    }
+    #[cfg(unix)]
+    detect_linux(host)
+}
+
+#[cfg(unix)]
+fn detect_linux(host: &Host) -> Hardware {
     let release = fs::read_to_string("/etc/os-release").unwrap_or_default();
     let named = release.lines().find_map(|l| l.strip_prefix("PRETTY_NAME="));
     let processor = text(host.proc.join("cpuinfo"));
@@ -110,6 +150,7 @@ pub fn detect(host: &Host) -> Hardware {
     }
 }
 
+#[cfg(unix)]
 fn graphics(host: &Host) -> Vec<Graphics> {
     let names = fs::read(host.share.join("hwdata/pci.ids")).unwrap_or_default();
     let names = String::from_utf8_lossy(&names);
@@ -143,6 +184,7 @@ fn graphics(host: &Host) -> Vec<Graphics> {
 
 /// From the list every distribution has: vendors at the start of a line,
 /// their devices below them after a tab.
+#[cfg(unix)]
 fn device_name(names: &str, vendor: &str, device: &str) -> String {
     let maker = match vendor {
         "10de" => "NVIDIA",
@@ -168,6 +210,7 @@ fn device_name(names: &str, vendor: &str, device: &str) -> String {
 }
 
 /// What the driver says in the file the Vulkan loader finds it by.
+#[cfg(unix)]
 fn vulkan(host: &Host, driver: &str) -> String {
     let prefixes: &[&str] = match driver {
         "nvidia" => &["nvidia"],
@@ -213,6 +256,7 @@ impl Hardware {
     }
 }
 
+#[cfg(unix)]
 #[cfg(test)]
 mod tests {
     use super::*;

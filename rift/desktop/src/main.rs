@@ -1,3 +1,6 @@
+// Without this, Windows opens a terminal beside Rift that closes it too.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 #[cfg(test)]
 mod bindings;
 mod cli;
@@ -14,6 +17,13 @@ use rift_core::{Engine, Event, Host, check};
 use cli::{Action, Options};
 
 fn main() -> ExitCode {
+    // Started from a terminal, a windowed program still has to ask for it.
+    // Fails without one, and leaves redirected output alone.
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+        AttachConsole(ATTACH_PARENT_PROCESS);
+    }
     log::set_logger(&Stderr).expect("the first logger");
     log::set_max_level(log::LevelFilter::Warn);
     let options = match cli::parse(std::env::args().skip(1)) {
@@ -23,9 +33,16 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    #[cfg(windows)]
+    if options.shot.is_some() {
+        eprintln!("--shot is only available on Linux.");
+        return ExitCode::from(2);
+    }
     let host = Host::current();
     // Shared with the Qt application until that is retired.
-    let config = host.config_home.join("retro/retro");
+    let config = host
+        .config_home
+        .join(if cfg!(windows) { "rift" } else { "retro/retro" });
     match &options.action {
         Action::Help => print!("{}", cli::HELP),
         Action::Version => println!("rift {}", env!("CARGO_PKG_VERSION")),

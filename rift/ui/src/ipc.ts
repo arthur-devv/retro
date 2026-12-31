@@ -1,3 +1,4 @@
+import { artworkOrigin } from "./platform";
 // The only file that talks to Rust. Each function mirrors a command in
 // desktop/src/commands.rs, with types generated from Rust.
 import { invoke } from "@tauri-apps/api/core";
@@ -147,5 +148,5 @@ export const onEvent = (handler: (event: Event) => void) => listen<Event>("rift"
 /** The address of a picture. `version` changes when the picture does. */
 export function picture(kind: string, id: string, version = "", width = 0): string {
   const size = width ? `&width=${Math.ceil(width * devicePixelRatio)}` : "";
-  return `rift://localhost/${encodeURIComponent(kind)}/${encodeURIComponent(id)}?v=${version}${size}`;
+  return `${artworkOrigin}/${encodeURIComponent(kind)}/${encodeURIComponent(id)}?v=${version}${size}`;
 }

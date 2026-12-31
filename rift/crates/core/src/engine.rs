@@ -506,6 +506,7 @@ impl Engine {
                 name: version.name.clone(),
                 play_time: 0,
                 detail: match version.runner {
+                    Runner::Windows => "Native Windows version".into(),
                     Runner::Linux if !version.port.is_empty() => "Installed by Rift".into(),
                     Runner::Linux => "Native Linux version".into(),
                     Runner::Wine => "Windows version through Wine".into(),
@@ -859,7 +860,10 @@ impl Engine {
                 .projects
                 .installed(project)
                 .is_some_and(|p| p.windows());
-            return Ok((self.projects.command(project, "")?, !windows));
+            return Ok((
+                self.projects.command(project, "")?,
+                cfg!(windows) || !windows,
+            ));
         }
         let game = state
             .library

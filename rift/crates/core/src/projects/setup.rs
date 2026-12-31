@@ -137,7 +137,12 @@ pub fn installed(host: &Host) -> BTreeMap<u64, Installed> {
 pub fn applies(choice: &Choice, windows: bool, host: &Host) -> bool {
     // The program decides: one for Windows gets what Windows would.
     let os = if windows { "windows" } else { "linux" };
-    if !choice.os.is_empty() && !choice.os.iter().any(|o| o == os || o == "linux") {
+    if !choice.os.is_empty()
+        && !choice
+            .os
+            .iter()
+            .any(|o| o == os || (host.os != "windows" && o == "linux"))
+    {
         return false;
     }
     let vendor = match choice.gpu.as_str() {
@@ -186,14 +191,16 @@ impl Installed {
             install: app,
             data,
             home: host.home.clone(),
-            documents: host.home.join("Documents"),
+            documents: host.documents(),
             local: host.data_home.clone(),
             config: host.config_home.clone(),
             appdata: host.data_home.clone(),
             inputs: BTreeMap::new(),
             windows: self.windows(),
         };
-        if self.windows() {
+        if host.os == "windows" {
+            paths.appdata = host.config_home.clone();
+        } else if self.windows() {
             // What Windows calls its folders is inside the prefix.
             let mut user = self.prefix(host).join("pfx/drive_c/users/steamuser");
             if self.runner(host).is_some_and(|(r, _)| r == Runner::Wine) {
@@ -471,6 +478,9 @@ impl Installed {
 
     /// The command that plays `game`, one of several in the release or "".
     pub fn command(&self, game: &str, host: &Host) -> Result<Command, String> {
+        if host.os == "windows" && !self.windows() {
+            return Err("This project needs a Windows build.".into());
+        }
         let paths = self.paths(host);
         let folder = |p: &Path| {
             std::fs::create_dir_all(p).map_err(|e| format!("Could not create {}: {e}", p.display()))
@@ -632,10 +642,10 @@ impl Installed {
         let mut seen = BTreeSet::new();
         places.retain(|p| seen.insert(*p));
         let cache = paths.data.join("cache");
-        let roots = places.iter().map(|template| {
-            let path = paths.resolve(template).unwrap_or_default();
-            Root::of(path, cache.clone())
-        });
+        let roots = places
+            .iter()
+            .filter_map(|template| paths.resolve(template))
+            .map(|path| Root::of(path, cache.clone()));
         Place {
             id: format!("project:{}", self.setup.repository),
             name: self.setup.title.clone(),

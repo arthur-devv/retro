@@ -1,3 +1,4 @@
+#![cfg(unix)]
 //! Covers from elsewhere, against a pretend SteamGridDB and iiDB.
 
 use std::collections::HashMap;

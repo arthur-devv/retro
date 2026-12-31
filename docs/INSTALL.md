@@ -1,5 +1,7 @@
 # Installing Rift
 
+See [Windows x64](WINDOWS.md) for the experimental Windows build.
+
 ## Install the beta
 
 The archive is for Linux x86-64 with glibc 2.39 or newer, such as Arch Linux or Debian 13. It needs WebKitGTK 4.1, GTK 3, SDL 2 and bubblewrap:

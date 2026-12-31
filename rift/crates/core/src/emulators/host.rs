@@ -1,6 +1,7 @@
 //! The machine Rift runs on, as a plain value so tests can describe any.
 
 use std::env;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -32,6 +33,35 @@ pub struct Host {
 }
 
 impl Host {
+    #[cfg(windows)]
+    pub fn current() -> Self {
+        let home = dirs::home_dir().expect("Windows user profile");
+        let data_home = dirs::data_local_dir().unwrap_or_else(|| home.join("AppData/Local"));
+        Self {
+            config_home: dirs::config_dir().unwrap_or_else(|| home.join("AppData/Roaming")),
+            config_home_set: true,
+            cache_home: data_home.join("rift/cache"),
+            store: data_home.join("rift/emulators"),
+            path: env::split_paths(&env::var_os("PATH").unwrap_or_default())
+                .filter(|p| p.is_absolute())
+                .collect(),
+            data_home,
+            home,
+            os: env::consts::OS.into(),
+            arch: env::consts::ARCH.into(),
+            ..Default::default()
+        }
+    }
+
+    pub fn documents(&self) -> PathBuf {
+        #[cfg(windows)]
+        if let Some(folder) = dirs::document_dir() {
+            return folder;
+        }
+        self.home.join("Documents")
+    }
+
+    #[cfg(unix)]
     pub fn current() -> Self {
         let home = env::home_dir().unwrap_or_else(|| "/".into());
         let xdg = |name: &str| {
@@ -71,12 +101,20 @@ impl Host {
     }
 
     pub fn find(&self, program: &str) -> Option<PathBuf> {
-        if program.is_empty() || program.contains('/') {
+        if program.is_empty()
+            || program.contains('/')
+            || (self.os == "windows" && program.contains(['\\', ':']))
+        {
             return None;
         }
+        let name = if self.os == "windows" && !program.to_ascii_lowercase().ends_with(".exe") {
+            format!("{program}.exe")
+        } else {
+            program.to_owned()
+        };
         self.path
             .iter()
-            .map(|folder| folder.join(program))
+            .map(|folder| folder.join(&name))
             .find(|p| is_executable(p))
     }
 
@@ -105,6 +143,14 @@ impl Host {
 
     /// Can emulators be installed from here? If not, why.
     pub fn supports(&self, source: Source) -> Result<(), &'static str> {
+        if self.os == "windows" {
+            if cfg!(windows) && source == Source::Upstream && self.arch == "x86_64" {
+                return Ok(());
+            }
+            return Err(
+                "Install the Windows emulator separately and add its folder to PATH or Rift's emulators folder.",
+            );
+        }
         if self.os != "linux" {
             return Err("Rift can only install emulators on Linux for now.");
         }
@@ -130,6 +176,15 @@ impl Host {
     }
 }
 
+#[cfg(windows)]
+pub fn is_executable(path: &Path) -> bool {
+    path.is_file()
+        && path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("exe"))
+}
+
+#[cfg(unix)]
 pub fn is_executable(path: &Path) -> bool {
     path.metadata()
         .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)

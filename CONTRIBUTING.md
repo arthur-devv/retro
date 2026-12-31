@@ -12,6 +12,8 @@ Comment on the issue before you start so others know it is taken. Ask questions 
 
 ## Build and test
 
+For Windows builds, follow the [Windows test guide](docs/WINDOWS.md). Before publishing the next Rift release, [check the Windows release requirements](docs/WINDOWS.md#release-assets) for the installer and portable ZIP.
+
 Fork the repository, clone your fork and create a topic branch. New work belongs in [`rift/`](rift). Install [its build tools](docs/INSTALL.md#build-from-source), then run these commands from the checkout.
 
 ```sh

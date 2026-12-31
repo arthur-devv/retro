@@ -17,9 +17,12 @@ use super::github;
 use super::identify::{self, Xdvdfs};
 use super::manifest::Input;
 use super::program::{Form, flatten, form, guess, needed_glibc, own_glibc, runs_on, tidy};
-use super::sandbox::{self, MISSING};
+use super::sandbox;
+#[cfg(unix)]
+use super::sandbox::MISSING;
 use super::setup::{Installed, NO_RUNNER, Setup, place_of, read_manifest, root, slug};
 use super::{Project, store};
+use crate::Quiet;
 use crate::emulators::host::Host;
 use crate::emulators::jobs::{BUSY, Cancel, Progress, cancelled, receive, unpack};
 use crate::emulators::payload::{self, Origin};
@@ -64,8 +67,7 @@ fn asset(project: &Project, file: &github::File) -> Result<Asset, String> {
 }
 
 fn has_room(folder: &Path, bytes: u64) -> bool {
-    rustix::fs::statvfs(folder)
-        .is_ok_and(|disk| disk.f_bavail.saturating_mul(disk.f_frsize) >= bytes)
+    crate::available_space(folder).is_some_and(|space| space >= bytes)
 }
 
 /// Install a project, or replace what is installed with its present release.
@@ -209,6 +211,9 @@ async fn stage(
         }
         Form::Foreign(why) => return Err(why.into()),
         Form::Linux | Form::Windows | Form::Script => {
+            if cfg!(windows) && !super::manifest::inside(&asset.name) {
+                return Err("Invalid Windows executable name.".into());
+            }
             fs::rename(&download, app.join(plain_name(&asset.name))).map_err(|e| e.to_string())?;
         }
         _ => {
@@ -224,6 +229,9 @@ async fn stage(
         Some(manifest) => Some(manifest?),
         None => None,
     };
+    if cfg!(windows) && manifest.as_ref().is_some_and(|m| m.prepare.is_some()) {
+        return Err(WINDOWS_SETUP.into());
+    }
     let title = manifest.as_ref().map(|m| m.name.trim().to_owned());
     let title = title
         .filter(|t| !t.is_empty())
@@ -275,6 +283,8 @@ async fn stage(
         image,
     })
 }
+
+const WINDOWS_SETUP: &str = "This project needs a sandboxed setup program. On Windows, set it up separately and link its executable as a native version.";
 
 /// A file name that is nothing but one.
 fn plain_name(name: &str) -> String {
@@ -338,8 +348,14 @@ async fn unpack_inner(folder: &Path, system: System, host: &Host) -> Result<bool
     Ok(false)
 }
 
+#[cfg(windows)]
+async fn unpack_image(_: &Path, _: &Path, _: &Host) -> Result<(), Stop> {
+    Err("AppImages require Linux.".into())
+}
+
 /// An AppImage unpacks itself, which means running it. It gets to see nothing
 /// but the folder it writes to.
+#[cfg(unix)]
 async fn unpack_image(image: &Path, folder: &Path, host: &Host) -> Result<(), Stop> {
     use std::os::unix::fs::PermissionsExt;
     let place = folder.join("image");
@@ -404,6 +420,14 @@ pub async fn prepare(
     mut cancel: Cancel,
     say: &(dyn Fn(Option<f64>, &str) + Send + Sync),
 ) -> Result<Vec<String>, Stop> {
+    if cfg!(windows)
+        && installed
+            .manifest
+            .as_ref()
+            .is_some_and(|m| m.prepare.is_some())
+    {
+        return Err(WINDOWS_SETUP.into());
+    }
     let mut notes = Vec::new();
     let app = installed.app(host);
     for (input, _) in installed.asked(game) {
@@ -804,6 +828,9 @@ fn copy_file(from: &Path, to: &Path, cancel: &Cancel) -> Result<(), Stop> {
     let mut source = File::open(from).map_err(|e| e.to_string())?;
     let mut target = File::create(&aside).map_err(|e| e.to_string())?;
     // On btrfs and XFS this takes no time and no space.
+    #[cfg(windows)]
+    let copied = copy(&mut source, |bytes| target.write_all(bytes), cancel);
+    #[cfg(unix)]
     let copied = match rustix::fs::ioctl_ficlone(&target, &source) {
         Ok(()) => Ok(()),
         Err(_) => copy(&mut source, |bytes| target.write_all(bytes), cancel),
@@ -834,12 +861,13 @@ fn extract(input: &Input, own: &Path, place: &Path, cancel: &Cancel) -> Result<(
         }
         return Ok(());
     }
-    let mut child = std::process::Command::new("bsdtar")
+    let mut child = std::process::Command::new(if cfg!(windows) { "tar.exe" } else { "bsdtar" })
         .arg("-xf")
         .arg(own)
         .arg("-C")
         .arg(place)
         .stdin(Stdio::null())
+        .quiet()
         .spawn()
         .map_err(|_| "Install bsdtar to unpack your disc image.")?;
     let began = Instant::now();

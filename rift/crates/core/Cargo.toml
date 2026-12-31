@@ -17,7 +17,6 @@ regex = "1"
 # OpenSSL is built in: Arch and Debian ship different major versions of it.
 reqwest = { version = "0.13", default-features = false, features = ["http2", "native-tls-vendored", "system-proxy"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
-rustix = { version = "1", features = ["fs", "param", "process", "system"] }
 md-5 = "0.10"
 sha1 = "0.10"
 sha2 = "0.10"
@@ -25,6 +24,17 @@ tempfile = "3"
 unicode-normalization = "0.1"
 url = "2"
 walkdir = "2"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs", "param", "process", "system"] }
+
+[target.'cfg(windows)'.dependencies]
+dirs = "7"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Security",
+    "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_ProcessStatus",
+    "Win32_System_SystemInformation", "Win32_UI_WindowsAndMessaging"
+] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

@@ -151,6 +151,34 @@ pub fn open_website(url: String) -> Result<(), String> {
     open_with_desktop(&url)
 }
 
+#[cfg(windows)]
+fn open_with_desktop(target: impl AsRef<std::ffi::OsStr>) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    let target = target.as_ref();
+    if !target.to_string_lossy().starts_with("https://") && !std::path::Path::new(target).is_dir() {
+        return Err("Expected a folder or HTTPS page.".into());
+    }
+    let name: Vec<_> = target.encode_wide().chain([0]).collect();
+    // ShellExecute receives one terminated filename, never a shell command.
+    let result = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            name.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    if result as isize <= 32 {
+        Err("Windows could not open this location.".into())
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(unix)]
 fn open_with_desktop(target: impl AsRef<std::ffi::OsStr>) -> Result<(), String> {
     let opened = tokio::process::Command::new("xdg-open").arg(target).spawn();
     opened

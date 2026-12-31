@@ -20,6 +20,7 @@ use crate::ports;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum Runner {
+    Windows,
     Linux,
     Wine,
     Proton,
@@ -28,6 +29,7 @@ pub enum Runner {
 impl Runner {
     pub fn key(self) -> &'static str {
         match self {
+            Self::Windows => "windows",
             Self::Linux => "linux",
             Self::Wine => "wine",
             Self::Proton => "proton",
@@ -35,6 +37,7 @@ impl Runner {
     }
     pub fn from_key(key: &str) -> Self {
         match key {
+            "windows" => Self::Windows,
             "wine" => Self::Wine,
             "proton" => Self::Proton,
             _ => Self::Linux,
@@ -82,6 +85,13 @@ pub(crate) fn steam_roots(host: &Host) -> Vec<PathBuf> {
 
 /// Proton first, newest first, then Wine.
 pub fn windows_runners(host: &Host) -> Vec<WindowsRunner> {
+    if host.os == "windows" {
+        return vec![WindowsRunner {
+            runner: Runner::Windows,
+            name: "Directly on Windows".into(),
+            path: String::new(),
+        }];
+    }
     static LIBRARY: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r#""path"\s+"([^"]+)""#).unwrap());
     let mut folders = vec![PathBuf::from("/usr/share/steam/compatibilitytools.d")];
@@ -152,8 +162,16 @@ pub fn validate(version: &NativeVersion, host: &Host) -> Result<(), String> {
     if !program.is_absolute() || !program.is_file() {
         return Err("Choose the program that starts the game.".into());
     }
+    if host.os == "windows" {
+        return if version.runner == Runner::Windows && suffix(program) == "exe" {
+            Ok(())
+        } else {
+            Err("Choose a Windows executable (.exe).".into())
+        };
+    }
     let windows = matches!(suffix(program).as_str(), "exe" | "bat" | "msi");
     match version.runner {
+        Runner::Windows => Err("Choose Proton or Wine on Linux.".into()),
         Runner::Linux if windows => {
             Err("This is a Windows program. Choose Proton or Wine to run it.".into())
         }
@@ -191,7 +209,7 @@ pub fn command(version: &NativeVersion, game: &Path, host: &Host) -> Result<Comm
             .complete(&mut command, game, host)
             .map_err(|e| Problem::failed(format!("Could not prepare {}: {e}", version.name)))?;
     }
-    if version.runner == Runner::Linux {
+    if matches!(version.runner, Runner::Linux | Runner::Windows) {
         return Ok(command);
     }
 
@@ -208,6 +226,12 @@ pub fn windows_command(
     prefix: &Path,
     host: &Host,
 ) -> Result<Command, String> {
+    if host.os == "windows" {
+        if runner != Runner::Windows || suffix(&command.program) != "exe" {
+            return Err("Choose a Windows executable (.exe).".into());
+        }
+        return Ok(command);
+    }
     let umu = host.find("umu-run");
     if runner != Runner::Wine && umu.is_none() {
         return proton_command(command, "waitforexitandrun", proton, prefix, host);
@@ -264,7 +288,7 @@ pub fn proton_command(
     Ok(command)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;

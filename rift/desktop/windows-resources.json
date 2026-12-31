@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "resources": {
+      "../../LICENSE": "LICENSE",
+      "../../docs/THIRD-PARTY-NOTICES.md": "THIRD-PARTY-NOTICES.md",
+      "../target/THIRD-PARTY-LICENCES.txt": "THIRD-PARTY-LICENCES.txt"
+    }
+  }
+}

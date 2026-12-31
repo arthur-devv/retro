@@ -1,3 +1,4 @@
+import { system } from "./platform";
 import { bestNative } from "./choices";
 import { useState, type ReactNode } from "react";
 import type { GameDetails, PortView, ProjectRow } from "./bindings";
@@ -25,13 +26,13 @@ export function Ways(props: {
   const { details, projects } = props;
   const preview = usePreview();
   const [order, setOrder] = useState<Order>("");
-  const [linux, setLinux] = useState(false);
+  const [nativeOnly, setNativeOnly] = useState(false);
   const project = (port?: string) => (port ? projects.find((p) => port === `project:${p.id}` || port === p.port) : undefined);
   const guides = props.ports.filter((p) => p.guided);
   const linked = new Set(details.options.map((o) => o.version?.port));
   // Best first, as Rust has them. The ones you have are above.
   const others = projects.filter((p) => !linked.has(p.port || `project:${p.id}`));
-  const shown = ordered(others.filter((p) => !linux || p.linux), order, preview, props.game);
+  const shown = ordered(others.filter((p) => !nativeOnly || p[system]), order, preview, props.game);
   // Those Rift has a guide for, but no list speaks of yet.
   const alone = guides.filter((g) => !linked.has(g.id) && !projects.some((p) => p.port === g.id));
   const natives = others.length + alone.length + details.options.length - 1;
@@ -58,7 +59,7 @@ export function Ways(props: {
       </div>
       {others.length > 1 && (
         <div className="mt-10 flex flex-wrap gap-8">
-          <SignalBar order={order} onOrder={setOrder} recommended={!order} onRecommended={() => setOrder("")} linux={linux} onLinux={() => setLinux(!linux)} />
+          <SignalBar order={order} onOrder={setOrder} recommended={!order} onRecommended={() => setOrder("")} nativeOnly={nativeOnly} onNative={() => setNativeOnly(!nativeOnly)} />
         </div>
       )}
       <div className="mt-10 grid max-w-960 grid-cols-[minmax(0,1fr)] gap-4 rounded-panel border border-stroke-soft bg-surface-soft p-8">

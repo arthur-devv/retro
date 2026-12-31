@@ -1,0 +1,247 @@
+#![cfg(windows)]
+//! Windows filesystem, process and runner contracts. Uses only a disposable
+//! library and the Rust test executable itself, never a user's saves or ROMs.
+use rift_core::emulators::{installation, registry};
+use rift_core::library::{Library, Source};
+use rift_core::native::{self, NativeVersion, Runner};
+use rift_core::projects::{
+    builds::System,
+    manifest::Manifest,
+    setup::{Installed, Setup},
+};
+use rift_core::saves::{Reason, Saves};
+use rift_core::{Host, launch, session, state_file};
+use serde_json::json;
+use std::fs;
+use std::path::Path;
+use std::time::Duration;
+
+#[test]
+fn known_folders_and_executable_search() {
+    let mut host = Host::current();
+    assert_eq!(host.config_home, dirs::config_dir().unwrap());
+    assert_eq!(host.data_home, dirs::data_local_dir().unwrap());
+    assert_eq!(host.store, host.data_home.join("rift/emulators"));
+    let tmp = tempfile::tempdir().unwrap();
+    host.path = vec![tmp.path().into()];
+    fs::write(tmp.path().join("Player.EXE"), []).unwrap();
+    assert!(host.find("Player").is_some());
+    assert!(host.find("Player.exe").is_some());
+    assert!(host.find(r"..\Player").is_none());
+    assert!(host.find("C:Player").is_none());
+    assert!(host.find("Player.cmd").is_none());
+    assert_eq!(
+        launch::tokenize(r#""D:\Game Files\App.exe" C:\games\file"#).unwrap(),
+        [r"D:\Game Files\App.exe", r"C:\games\file"]
+    );
+}
+
+#[test]
+fn scans_rom_and_launches_native_emulator_with_one_file_argument() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut host = Host::current();
+    host.store = tmp.path().join("emulators");
+    let bin = host.store.join("dolphin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::write(bin.join("Dolphin.exe"), []).unwrap();
+    fs::write(bin.join("portable.txt"), []).unwrap();
+    let roms = tmp.path().join("Game Files");
+    fs::create_dir(&roms).unwrap();
+    let game = roms.join("Étoile & Moon.iso");
+    fs::write(&game, b"fixture").unwrap();
+    let config = tmp.path().join("library.json");
+    fs::write(
+        &config,
+        json!({"systems":[{"id":"gc","name":"GameCube",
+        "directory":roms,"extensions":["iso"],"emulator":{"id":"dolphin"}}]})
+        .to_string(),
+    )
+    .unwrap();
+    let library = Library::load(&Source::Config(config)).unwrap();
+    let command = launch::emulation(&library.games[0], &Default::default(), &host).unwrap();
+    assert_eq!(command.program, bin.join("Dolphin.exe"));
+    assert_eq!(command.arguments.last().unwrap(), game.to_str().unwrap());
+    let player = registry::emulator("dolphin").unwrap();
+    let installed = installation::locate(player, &host).unwrap();
+    assert_eq!(
+        installation::resolve(&player.saves[0], &installed, &host).unwrap(),
+        bin.join("User/GC")
+    );
+    for player in registry::emulators() {
+        assert!(player.executables.iter().all(|name| name.ends_with(".exe")));
+        for method in &player.methods {
+            let release = method.release.as_ref().unwrap();
+            assert!(release.member.ends_with(".exe"));
+            assert!(!release.asset.contains("AppImage"));
+            regex::Regex::new(&release.asset).unwrap();
+        }
+    }
+}
+
+#[test]
+fn recompilation_saves_and_configuration_round_trip() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut host = Host::current();
+    host.config_home = tmp.path().join("Roaming");
+    host.data_home = tmp.path().join("Local");
+    let project = Installed {
+        slug: "fixture".into(),
+        version: "1".into(),
+        setup: Setup {
+            system: System::Windows,
+            repository: 42,
+            ..Default::default()
+        },
+        manifest: Some(
+            Manifest::parse(br#"{"format":1,"saves":["{appdata}/Game/Saves"]}"#).unwrap(),
+        ),
+        program: std::env::current_exe().unwrap(),
+    };
+    let paths = project.paths(&host);
+    assert_eq!(
+        paths.resolve(r"%LOCALAPPDATA%\Game").unwrap(),
+        host.data_home.join("Game")
+    );
+    assert_eq!(
+        paths.resolve(r"%APPDATA%\Game").unwrap(),
+        host.config_home.join("Game")
+    );
+    assert_eq!(
+        paths.fill("{appdata}").unwrap(),
+        host.config_home.to_str().unwrap()
+    );
+    assert_eq!(project.command("", &host).unwrap().program, project.program);
+    assert!(!project.prefix(&host).exists());
+    let file = host.config_home.join("Game/Saves/Player One/slot.sav");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, b"original").unwrap();
+    let saves = Saves::new(tmp.path().join("backups"));
+    let place = project.saves(&host);
+    let backup = saves.back_up(&place, Reason::Asked).unwrap().unwrap();
+    fs::write(&file, b"changed").unwrap();
+    saves.restore(&place, &backup.id).unwrap();
+    assert_eq!(fs::read(file).unwrap(), b"original");
+    let config = host.config_home.join("state.json");
+    for n in 1..=2 {
+        state_file::update(&config, |v| {
+            v.insert("version".into(), n.into());
+        })
+        .unwrap();
+    }
+    assert_eq!(state_file::read(&config).unwrap()["version"], 2);
+}
+
+#[test]
+fn child_fixture() {
+    if std::env::var_os("RIFT_TEST_CHILD").is_some() {
+        std::thread::sleep(Duration::from_secs(15));
+    }
+}
+
+#[tokio::test]
+async fn runs_and_stops_a_direct_executable() {
+    let host = Host::current();
+    let exe = std::env::current_exe().unwrap();
+    let version = NativeVersion {
+        id: 1,
+        game: "fixture".into(),
+        name: "Test".into(),
+        program: exe.display().to_string(),
+        arguments: vec!["--exact".into(), "child_fixture".into()],
+        runner: Runner::Windows,
+        proton: String::new(),
+        port: String::new(),
+    };
+    let mut command = native::command(&version, Path::new("game.iso"), &host).unwrap();
+    assert_eq!(command.program, exe);
+    let (_, done) = session::start(&command, true).unwrap();
+    assert_eq!(done.await.code, Some(0));
+    command
+        .environment
+        .push(("RIFT_TEST_CHILD".into(), "1".into()));
+    let (handle, done) = session::start(&command, true).unwrap();
+    assert!(!handle.processes().is_empty());
+    assert!(installation::program_runs(&exe, &host));
+    handle.stop(true);
+    let result = tokio::time::timeout(Duration::from_secs(5), done)
+        .await
+        .unwrap();
+    assert_ne!(result.code, Some(0));
+}
+
+#[tokio::test]
+async fn verifies_installs_and_removes_a_windows_release_without_losing_saves() {
+    use rift_core::network::{Answer, Network, Reply, Request};
+    use rift_core::projects::{
+        Project,
+        github::{File, Release, Repository},
+        install, setup,
+    };
+    use sha2::{Digest, Sha256};
+
+    // A real PE binary served from memory instead of contacting GitHub.
+    struct Download(Vec<u8>);
+    impl Network for Download {
+        fn get(&self, request: Request) -> Answer<'_> {
+            assert_eq!(request.url.host_str(), Some("github.com"));
+            Box::pin(async {
+                let (tx, body) = tokio::sync::mpsc::channel(1);
+                tx.send(Ok(self.0.clone())).await.unwrap();
+                Ok(Reply {
+                    status: 200,
+                    wait: None,
+                    body,
+                })
+            })
+        }
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let mut host = Host::current();
+    host.data_home = tmp.path().join("My Games");
+    let download = Download(fs::read(std::env::current_exe().unwrap()).unwrap());
+    let project = Project::new(Repository {
+        name: "fixture/Game".into(),
+        id: 7,
+        releases: vec![Release {
+            tag: "v1".into(),
+            files: vec![File {
+                name: "Game.exe".into(),
+                url: "https://github.com/fixture/Game/releases/download/v1/Game.exe".into(),
+                size: download.0.len() as u64,
+                sha256: format!("{:x}", Sha256::digest(&download.0)),
+            }],
+            ..Default::default()
+        }],
+        ..Default::default()
+    });
+    assert!(project.refusal(System::Linux).is_some());
+    let (_tx, cancel) = tokio::sync::watch::channel(false);
+    install::install(
+        &project,
+        System::Windows,
+        &host,
+        &download,
+        cancel.clone(),
+        &|_| {},
+    )
+    .await
+    .unwrap();
+    let game = setup::installed(&host).remove(&7).unwrap();
+    let mut command = game.command("", &host).unwrap();
+    command.arguments = vec!["--exact".into(), "child_fixture".into()];
+    let (_, done) = session::start(&command, true).unwrap();
+    assert_eq!(done.await.code, Some(0));
+    let save = game.data(&host).join("save.dat");
+    fs::write(&save, "progress").unwrap();
+    let mut bad = download;
+    bad.0[0] = 0;
+    assert!(
+        install::install(&project, System::Windows, &host, &bad, cancel, &|_| {})
+            .await
+            .is_err()
+    );
+    assert!(game.program.exists());
+    assert!(install::remove(&game, &host).unwrap());
+    assert!(!game.program.exists());
+    assert_eq!(fs::read_to_string(save).unwrap(), "progress");
+}

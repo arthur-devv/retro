@@ -8,7 +8,10 @@ use std::time::Duration;
 
 use super::host::Host;
 use super::payload;
-use super::registry::{Base, Emulator, Firmware, FirmwareCheck, Location, Source};
+#[cfg(unix)]
+use super::registry::Base;
+use super::registry::{Emulator, Firmware, FirmwareCheck, Location, Source};
+use crate::Quiet;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Installation {
@@ -40,20 +43,25 @@ pub fn locate(emulator: &Emulator, host: &Host) -> Option<Installation> {
             ..found(Source::Upstream, receipt.program)
         });
     }
-    if let Some(program) = emulator.executables.iter().find_map(|name| host.find(name)) {
-        return Some(found(Source::External, program));
+    #[cfg(windows)]
+    return super::windows::locate(emulator, host).map(|program| found(Source::External, program));
+    #[cfg(unix)]
+    {
+        if let Some(program) = emulator.executables.iter().find_map(|name| host.find(name)) {
+            return Some(found(Source::External, program));
+        }
+        let app = emulator.package(Source::Flatpak)?;
+        let flatpak = host.find("flatpak")?;
+        let root = host
+            .flatpak_roots
+            .iter()
+            .position(|root| root.join("app").join(app).join("current").exists())?;
+        Some(Installation {
+            package: app.into(),
+            per_user: root == 0,
+            ..found(Source::Flatpak, flatpak)
+        })
     }
-    let app = emulator.package(Source::Flatpak)?;
-    let flatpak = host.find("flatpak")?;
-    let root = host
-        .flatpak_roots
-        .iter()
-        .position(|root| root.join("app").join(app).join("current").exists())?;
-    Some(Installation {
-        package: app.into(),
-        per_user: root == 0,
-        ..found(Source::Flatpak, flatpak)
-    })
 }
 
 /// What a program prints, or nothing if it fails to finish.
@@ -64,6 +72,7 @@ async fn output_of(program: &Path, arguments: &[&str]) -> String {
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .kill_on_drop(true)
+        .quiet()
         .output();
     match tokio::time::timeout(Duration::from_secs(15), run).await {
         Ok(Ok(output)) => String::from_utf8_lossy(&output.stdout).into_owned(),
@@ -153,6 +162,52 @@ pub async fn is_running(installation: &Installation, host: &Host) -> bool {
     program_runs(&installation.program, host)
 }
 
+#[cfg(windows)]
+pub fn program_runs(named: &Path, _: &Host) -> bool {
+    use std::os::windows::ffi::OsStringExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::System::{
+        ProcessStatus::K32EnumProcesses, Threading::QueryFullProcessImageNameW,
+    };
+
+    let Ok(program) = named.canonicalize() else {
+        return false;
+    };
+    let mut ids = vec![0; 1024];
+    loop {
+        let capacity = std::mem::size_of_val(&ids[..]) as u32;
+        let mut bytes = 0;
+        // K32EnumProcesses reports how many bytes of the buffer it filled.
+        if unsafe { K32EnumProcesses(ids.as_mut_ptr(), capacity, &mut bytes) } == 0 {
+            return false;
+        }
+        if bytes < capacity {
+            ids.truncate(bytes as usize / size_of::<u32>());
+            break;
+        }
+        ids.resize(ids.len() * 2, 0);
+    }
+    let mut name = vec![0u16; 32768];
+    ids.into_iter()
+        .filter(|id| *id != std::process::id())
+        .any(|id| {
+            let Some(process) = crate::session::process(id) else {
+                return false;
+            };
+            let mut len = name.len() as u32;
+            let ok = unsafe {
+                QueryFullProcessImageNameW(process.as_raw_handle(), 0, name.as_mut_ptr(), &mut len)
+            };
+            if ok == 0 {
+                return false;
+            }
+            let path = PathBuf::from(std::ffi::OsString::from_wide(&name[..len as usize]));
+            path.file_name() == program.file_name()
+                && path.canonicalize().is_ok_and(|p| p == program)
+        })
+}
+
+#[cfg(unix)]
 pub fn program_runs(named: &Path, host: &Host) -> bool {
     let Ok(program) = named.canonicalize() else {
         return false;
@@ -182,6 +237,20 @@ pub fn program_runs(named: &Path, host: &Host) -> bool {
         })
 }
 
+#[cfg(windows)]
+pub fn resolve(location: &Location, installation: &Installation, host: &Host) -> Option<PathBuf> {
+    let mut choices = location
+        .paths
+        .iter()
+        .map(|path| super::windows::location(path, &installation.program, host));
+    let first = choices.next()?;
+    if first.exists() {
+        return Some(first);
+    }
+    Some(choices.find(|p| p.exists()).unwrap_or(first))
+}
+
+#[cfg(unix)]
 pub fn resolve(location: &Location, installation: &Installation, host: &Host) -> Option<PathBuf> {
     let first = location.paths.first()?;
     let share = host.home.join(".local/share");

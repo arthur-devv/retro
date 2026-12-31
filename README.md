@@ -4,7 +4,7 @@
 
 <h1 align="center">Rift</h1>
 
-<p align="center">A controller-friendly game launcher for Linux.<br>One library for your emulated games and their native PC versions.</p>
+<p align="center">A controller-friendly game launcher for Linux, with Windows coming soon.<br>One library for your emulated games and their native PC versions.</p>
 
 <p align="center">
   <a href="https://github.com/arthur-devv/rift/releases?q=Rift&amp;expanded=true"><img src="docs/images/download-linux.svg" width="392" alt="Download for Linux. Beta, x86-64"></a>
@@ -27,13 +27,13 @@
 Rift puts the games from all your ROM folders on one shelf. It installs the emulators they need, finds recompilations, decompilations and ports of the games you have, and lets you choose how to play each one.
 
 > [!WARNING]
-> **Rift is in beta.** Expect bugs and changes. Back up `~/.config/retro` and your saves before you try it.
+> **Rift is in beta.** Expect bugs and changes. Back up your configuration and saves before you try it.
 
 ## Features
 
 - **Every way to play, on one page.** A game's page shows emulation next to its native versions, with downloads, supported systems and maturity. Rift recommends one and says why.
 - **Discover native versions.** Search GitHub for recompilations, decompilations and ports, matched to the games you have.
-- **Emulators taken care of.** Install, update and start standalone emulators for 22 consoles without leaving Rift. [What has been tested](docs/EMULATORS.md#what-has-been-tested)
+- **Emulators taken care of.** On Linux, install, update and start standalone emulators for 22 consoles without leaving Rift. [What has been tested](docs/EMULATORS.md#what-has-been-tested)
 - **Made for a controller.** Browse and launch with a gamepad, keyboard or mouse.
 - **Tidy by itself.** Rift cleans up dump-set file names and uses the artwork already in your ROM folders.
 - **Track your progress.** Play time, and a status for each game from not started to mastered.
@@ -72,14 +72,18 @@ Rift runs on **Linux x86-64** with glibc 2.39 or newer, such as Arch Linux or De
    ./rift-*-linux-x86_64/bin/rift
    ```
 
-[Build from source, update or remove](docs/INSTALL.md)
+[Build from source, update or remove Rift on Linux](docs/INSTALL.md)
 
 ### Windows
 
-**Coming soon, as a beta.** There is no Windows download yet, because Rift still has to be tested on real Windows PCs. It will appear on [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true) for 64-bit Windows 10 and 11, in two forms:
+**Coming soon, as a beta.** There is no public Windows download yet. The Windows version passes automated tests, but still has to be tested on real Windows PCs. After that it will appear on [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true), in two forms. Until then, you can [build it yourself](docs/WINDOWS.md#build-and-test-on-windows).
 
-- **Installer.** Run the file ending in `x64-setup.exe`, then open Rift from the Start menu.
-- **Portable.** Right-click the file ending in `x64-portable.zip`, choose **Extract All**, then open `rift.exe` in the new folder. It needs Microsoft's [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which most Windows PCs already have.
+You need 64-bit Windows 10 or 11, and Microsoft's [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which most Windows PCs already have.
+
+- **Installer.** Run the file ending in `x64-setup.exe`, then open Rift from the Start menu. If WebView2 is missing, the installer downloads it.
+- **Portable.** Install WebView2 first if it is missing. Right-click the file ending in `x64-portable.zip`, choose **Extract All**, then open `portable\rift.exe`. Keep its files together. Settings and data are still stored in AppData.
+
+**Current limits.** Automatic emulator downloads are limited to DuckStation, melonDS and xemu. For other emulators, use an existing Windows installation. Linux guided ports, sandboxed setup programs, GPU telemetry and `--shot` are unavailable. You can link a separately prepared Windows recompilation by selecting its `.exe`. Use copies of your saves for the [hardware testing checklist](docs/WINDOWS.md#testing-on-a-real-pc).
 
 There are no builds for macOS or other processors.
 
@@ -87,7 +91,7 @@ There are no builds for macOS or other processors.
 
 Rift includes no games. Bring your own, and any firmware an emulator asks for.
 
-To look around first, open the bundled sample. It needs no emulator.
+On Linux, open the bundled sample to look around first. It needs no emulator.
 
 ```sh
 cd rift-*-linux-x86_64
@@ -96,17 +100,17 @@ cd rift-*-linux-x86_64
 
 For your own games:
 
-1. Save [the example configuration](examples/library.json) as `~/.config/retro/retro/library.json`.
+1. On Linux, save [the example configuration](examples/library.json) as `~/.config/retro/retro/library.json`. On Windows, save the [Windows example](docs/WINDOWS.md#library-and-saves) as `%APPDATA%\rift\library.json`.
 2. Set each console's ID, ROM folder and [file extensions](docs/GUIDE.md#library-setup).
-3. Run `./bin/rift --check` to confirm each folder, then open Rift. Press **F5** after adding games.
-4. Open **Settings → Emulation → Manage emulators** and install the ones your library needs.
+3. Run `./bin/rift --check` on Linux or `.\rift.exe --check | Out-Host` in PowerShell from the Windows program folder to confirm each folder, then open Rift. Press **F5** after adding games.
+4. Open **Settings → Emulation → Manage emulators** and check which emulators are available.
 5. Open **Discover** and choose **Refresh catalogue** to look for native versions. A GitHub account is optional, but makes this much faster.
 
 **Projects in Discover are made by other people, and nobody here has reviewed them.** Once installed, they run like any other program on your computer.
 
 ## Coming from Retro?
 
-Rift is the new name and the new version of Retro, rewritten in Rust and Tauri. It uses the same library, progress and covers, so there is nothing to import. That is also why your settings are still in folders called `retro`.
+Rift is the new name and the new version of Retro, rewritten in Rust and Tauri. On Linux, it uses the same library, progress and covers, so there is nothing to import. That is also why your settings are still in folders called `retro`.
 
 [Retro v1.0.0](https://github.com/arthur-devv/rift/releases/tag/v1.0.0) stays available, and both can be installed side by side.
 

@@ -8,6 +8,7 @@ import { Icon, type IconName } from "./icons";
 import * as ipc from "./ipc";
 import { isAccept, isCancel, meaning, moveFocus, useKeys } from "./keys";
 import { ProgressLine } from "./marks";
+import { windows } from "./platform";
 import { useGlide } from "./scroll";
 import { toast, useRift } from "./store";
 import type { View } from "./view";
@@ -283,22 +284,24 @@ function General() {
   const mangohud = hardware?.helpers.some((h) => h.name === "MangoHud" && h.present);
   return (
     <>
-      <Group title="While you play">
-        <SwitchRow
-          title="Show frame rate over games"
-          note={
-            hardware && !mangohud
-              ? "Needs MangoHud, which is not installed on this computer."
-              : "MangoHud shows the frame rate and load. It does not reach emulators installed as a Flatpak."
-          }
-          on={overlay === true}
-          disabled={!mangohud || overlay === null}
-          onChange={(on) => {
-            setOverlay(on);
-            ipc.setPreference("overlay", on);
-          }}
-        />
-      </Group>
+      {!windows && (
+        <Group title="While you play">
+          <SwitchRow
+            title="Show frame rate over games"
+            note={
+              hardware && !mangohud
+                ? "Needs MangoHud, which is not installed on this computer."
+                : "MangoHud shows the frame rate and load. It does not reach emulators installed as a Flatpak."
+            }
+            on={overlay === true}
+            disabled={!mangohud || overlay === null}
+            onChange={(on) => {
+              setOverlay(on);
+              ipc.setPreference("overlay", on);
+            }}
+          />
+        </Group>
+      )}
       <Group title="This computer">
         <div className="min-h-120 px-18 py-16">{hardware && <ComputerFacts hardware={hardware} />}</div>
       </Group>
@@ -456,15 +459,17 @@ function Native({ onOpen }: Pane) {
           <PillButton onClick={() => setAsking(true)}>{account === "none" ? "Add an account…" : "Change…"}</PillButton>
         </Row>
       </Group>
-      <Group title="For Windows versions">
-        {hardware?.helpers
-          .filter((h) => h.name !== "MangoHud")
-          .map((h) => (
-            <Row key={h.name} title={h.name} note={h.about}>
-              <span className={`text-small font-semibold ${h.present ? "text-good" : "text-dim"}`}>{h.present ? "Found" : "Not found"}</span>
-            </Row>
-          ))}
-      </Group>
+      {!windows && (
+        <Group title="For Windows versions">
+          {hardware?.helpers
+            .filter((h) => h.name !== "MangoHud")
+            .map((h) => (
+              <Row key={h.name} title={h.name} note={h.about}>
+                <span className={`text-small font-semibold ${h.present ? "text-good" : "text-dim"}`}>{h.present ? "Found" : "Not found"}</span>
+              </Row>
+            ))}
+        </Group>
+      )}
       {asking && <AccountSheet onClose={() => setAsking(false)} />}
     </>
   );

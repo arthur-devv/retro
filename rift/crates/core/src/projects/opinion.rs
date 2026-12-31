@@ -90,6 +90,12 @@ pub fn key(name: &str) -> String {
     name.to_lowercase()
 }
 
+const NATIVE: System = if cfg!(windows) {
+    System::Windows
+} else {
+    System::Linux
+};
+
 /// How well a project suits a game, only to compare it with the others.
 pub fn suits(project: &Project, evidence: Evidence, review: Option<&Review>) -> i32 {
     let guide = !project.port.is_empty();
@@ -107,7 +113,7 @@ pub fn suits(project: &Project, evidence: Evidence, review: Option<&Review>) -> 
         Maturity::Early => -15,
         Maturity::Archived => -30,
     };
-    if project.on(System::Linux) {
+    if project.on(NATIVE) {
         score += 15;
     }
     if guide || project.manifest.is_some() {
@@ -131,7 +137,7 @@ pub(super) fn eligible(project: &Project, evidence: Evidence, review: Option<&Re
     !(evidence == Evidence::OtherCopy
         || matches!(project.maturity, Maturity::Archived | Maturity::Early)
         || project.test
-        || (!guide && project.refusal(System::Linux).is_some())
+        || (!guide && project.refusal(NATIVE).is_some())
         || !known
         || review.is_some_and(|r| r.score < 50))
 }
@@ -148,7 +154,14 @@ pub fn reason(project: &Project, evidence: Evidence, review: Option<&Review>) ->
         (guide, "Rift has a guide for it"),
         (evidence == Evidence::Id, "its game ID matches"),
         (project.repository.stars >= 100, "many people follow it"),
-        (project.on(System::Linux), "it offers a Linux build"),
+        (
+            project.on(NATIVE),
+            if cfg!(windows) {
+                "it offers a Windows build"
+            } else {
+                "it offers a Linux build"
+            },
+        ),
         (
             project.maturity == Maturity::Released,
             "it has a full release",
@@ -184,7 +197,12 @@ mod tests {
             releases: vec![Release {
                 tag: tag.into(),
                 files: vec![File {
-                    name: "star-linux-x64.zip".into(),
+                    name: if cfg!(windows) {
+                        "star-windows-x64.zip"
+                    } else {
+                        "star-linux-x64.zip"
+                    }
+                    .into(),
                     size: 1,
                     sha256: sha.into(),
                     ..Default::default()
@@ -215,6 +233,20 @@ mod tests {
         );
         assert_eq!(reason(&project(3, "v1", "a"), title, None), None);
         assert_eq!(reason(&project(9000, "v1", ""), title, None), None);
+    }
+
+    #[test]
+    fn recommends_only_builds_for_this_system() {
+        let mut one = project(9000, "v1", "a");
+        let build = if cfg!(windows) {
+            "a Windows build"
+        } else {
+            "a Linux build"
+        };
+        let why = reason(&one, Evidence::Title, None).unwrap();
+        assert!(why.contains(build), "{why}");
+        std::mem::swap(&mut one.linux, &mut one.windows);
+        assert_eq!(reason(&one, Evidence::Title, None), None);
     }
 
     #[test]
