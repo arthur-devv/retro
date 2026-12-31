@@ -1,4 +1,5 @@
 import { system } from "./platform";
+import { bestNative } from "./choices";
 import { useState, type ReactNode } from "react";
 import type { GameDetails, PortView, ProjectRow } from "./bindings";
 import { PillButton } from "./controls";
@@ -37,8 +38,10 @@ export function Ways(props: {
   const natives = others.length + alone.length + details.options.length - 1;
   if (!natives) return null;
 
+  const best = bestNative(props.game, projects, details.options);
   const about = (p: ProjectRow) => ({
-    recommended: signalsOf(p, preview, props.game).recommended,
+    recommended: p === best ? signalsOf(p, preview, props.game).recommended : "",
+    kind: `${MAKINGS[p.making]}  ·  ${MATURITIES[p.maturity]}`,
     by: [p.owner, p.published && `Updated ${ago(p.published)}`, p.version].filter(Boolean).join("  ·  "),
     text: p.about,
     side: (
@@ -69,6 +72,7 @@ export function Ways(props: {
               key={o.key}
               name={o.name || "No emulator"}
               {...(p && about(p))}
+              {...(!o.version && !o.problem && !best && { recommended: "Your emulator is ready. No native version has enough evidence to recommend." })}
               tag={o.version ? <Tag tint="text-good">{o.problem ? "Needs setup" : "Installed"}</Tag> : <Tag>Emulation</Tag>}
               text={o.problem || p?.about || o.detail}
               played={o.playTime}
@@ -90,9 +94,8 @@ export function Ways(props: {
               name={p.title}
               {...about(p)}
               tag={<Tag tint={standingOf(p).tint}>{standingOf(p).label}</Tag>}
-              kind={`${MAKINGS[p.making]}  ·  ${MATURITIES[p.maturity]}`}
               onClick={() => props.onProject(p)}
-              action={p.installed ? "Set up" : p.refusal ? "Details" : "Install"}
+              action={p.installed ? "Set up" : p.refusal || p.standing === "otherCopy" ? "Details" : "Install"}
               onAction={open}
             />
           );

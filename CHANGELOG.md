@@ -1,5 +1,14 @@
 # Release notes
 
+## Rift, unreleased
+
+- **Better matches.** Nintendo 64 games are compared by region and revision, and an add-on's ID is no longer mistaken for the game's. A copy a project cannot use is marked **Incompatible copy** and is never recommended.
+- **One recommendation per game**, with its reason. If no native version has enough evidence behind it, Rift suggests your emulator. Your own choice is never changed.
+- **Clearer projects.** Each page says how the version was made, when it was last released, whether its author archived it, and everything setup still needs. Archived projects are hidden unless you filter for them.
+- **Your own project lists.** Put GitHub names in `projects.json` to have them checked as well. [How](docs/GUIDE.md#optional-public-project-lists)
+- **Safer installs.** Cancelling or failing an install keeps your current way to play, and you can retry.
+- **Fresher and faster.** Without an account, known projects are checked for new releases too. Refreshing the library reads only the games that changed.
+
 ## Rift v0.1.1 (public beta)
 
 - **Starts on Debian 13.** The v0.1.0 download needed OpenSSL 4, which Debian 13 does not have. OpenSSL is now part of Rift, so one download works on Arch Linux and Debian 13.

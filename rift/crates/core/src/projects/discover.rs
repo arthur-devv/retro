@@ -507,6 +507,67 @@ fn about(title: &str) -> [String; 3] {
         .map(|w| format!("\"{title}\" {w} in:name,description,topics"))
 }
 
+/// A local list of public GitHub names, or a saved public repository
+/// search. Accept names only, even when a catalogue supplies other fields.
+pub(super) fn catalogue(bytes: &[u8]) -> Result<Vec<String>, String> {
+    let data: serde_json::Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+    let rows = data
+        .as_array()
+        .or_else(|| data["items"].as_array())
+        .ok_or("Expected a list of GitHub repositories.")?;
+    let mut unique = HashSet::new();
+    let mut names = Vec::new();
+    for row in rows {
+        let name = row
+            .as_str()
+            .or_else(|| row["full_name"].as_str())
+            .unwrap_or_default();
+        let valid = |s: &str| {
+            !matches!(s, "" | "." | "..")
+                && s.len() <= 100
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+        };
+        if !name
+            .split_once('/')
+            .is_some_and(|(owner, repo)| valid(owner) && valid(repo))
+        {
+            return Err("Use public GitHub names in owner/repository form.".into());
+        }
+        if unique.insert(name.to_ascii_lowercase()) {
+            names.push(name.to_owned());
+        }
+    }
+    Ok(names)
+}
+
+/// Bounded per refresh, including unknown entries. Look up each public
+/// repository before applying the normal release and manifest checks.
+pub(super) async fn listed(
+    github: &GitHub,
+    index: &mut Index,
+    names: &[String],
+) -> Result<(), Trouble> {
+    let now = Utc::now().timestamp();
+    let mut ordered = Vec::new();
+    for name in names {
+        let key = format!("catalogue:{}", name.to_ascii_lowercase());
+        let last = index.searched(&key).map_err(stored)?;
+        if last.is_none_or(|t| now - t >= 86400) {
+            ordered.push((last, name, key));
+        }
+    }
+    ordered.sort_by_key(|(last, _, _)| *last);
+    for (_, name, key) in ordered.into_iter().take(10) {
+        if let Some(mut repo) = github.public(name).await? {
+            github.complete(&mut repo).await?;
+            keep(index, &repo)?;
+        }
+        index.set_searched(&key, now).map_err(stored)?;
+    }
+    Ok(())
+}
+
 /// What can be asked without signing in: a few searches, and a closer look at
 /// no more than `most` of what `wanted` picks.
 pub async fn plainly(
@@ -528,16 +589,21 @@ pub async fn plainly(
             .await?
             .found
             .into_iter()
+            .filter(|h| !h.untouched)
             .map(|h| h.repository)
         {
             if unique.insert(repository.id)
-                && !seen.contains_key(&repository.id)
+                && seen
+                    .get(&repository.id)
+                    .is_none_or(|s| Utc::now().timestamp() - s.checked >= STALE)
                 && wanted(&repository)
             {
                 found.push(repository);
             }
         }
     }
+    // New projects first, then the oldest stale ones within the budget.
+    found.sort_by_key(|r| seen.get(&r.id).map(|s| s.checked));
     let mut accepted = 0;
     for mut repository in found.into_iter().take(most) {
         github.complete(&mut repository).await?;
@@ -652,6 +718,22 @@ mod tests {
                     body,
                 })
             })
+        }
+    }
+
+    #[test]
+    fn lists_only_supply_public_repository_names() {
+        let saved = br#"{"items":[{"full_name":"me/Game","url":"https://invalid/"},{"full_name":"ME/game"}]}"#;
+        assert_eq!(catalogue(saved).unwrap(), ["me/Game"]);
+        for invalid in [
+            "x/..",
+            "a/b?token",
+            "https://example.com",
+            "a/b/c",
+            "/repo",
+            "owner/",
+        ] {
+            assert!(catalogue(json!([invalid]).to_string().as_bytes()).is_err());
         }
     }
 

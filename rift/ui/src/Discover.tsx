@@ -1,6 +1,7 @@
 import { system, systemName, windows } from "./platform";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Evidence, InputView, Making, Maturity, ProjectDetails, ProjectJob, ProjectRow, SettingView, Standing, System } from "./bindings";
+import type { Evidence, InputView, Making, Maturity, ProjectDetails, ProjectJob, ProjectRow, SettingView, System } from "./bindings";
+import { status as standingOf } from "./choices";
 import { PillButton, Sheet } from "./controls";
 import { ago, bytes, day, plural, short, when } from "./format";
 import { Icon } from "./icons";
@@ -144,17 +145,13 @@ export const MAKINGS: Record<Making, string> = { recompilation: "Recompilation",
 export const MATURITIES: Record<Maturity, string> = { released: "Released", beta: "Beta", early: "Early test", archived: "Archived" };
 /** Where there is little room. */
 export const SHORT_MAKINGS: Record<Making, string> = { recompilation: "Recomp", decompilation: "Decomp", port: "Port" };
-const STANDINGS: Record<Standing, { label: string; tint: string }> = {
-  discovered: { label: "Discovered", tint: "text-dim" },
-  otherCopy: { label: "Other version", tint: "text-mid" },
-  compatible: { label: "Compatible", tint: "text-accent" },
-  installed: { label: "Needs setup", tint: "text-gold" },
-  playable: { label: "Ready to play", tint: "text-good" },
-};
-/** A title alone proves nothing about your copy. */
+export { standingOf };
 const onlyTitled = (p: ProjectRow) => p.games[0]?.evidence === "title";
-export const standingOf = (p: ProjectRow) =>
-  p.standing === "compatible" && onlyTitled(p) ? { label: "Likely match", tint: "text-accent" } : STANDINGS[p.standing];
+const method: Record<Making, string> = {
+  recompilation: "Translates the original game code to run directly on your PC.",
+  decompilation: "Builds a PC version from reconstructed game source code.",
+  port: "Adapts the game or its engine to run directly on your PC.",
+};
 export const systems = (p: ProjectRow) => [p.linux && "Linux", p.windows && "Windows"].filter(Boolean).join(", ");
 /** Learn how often these were downloaded, once they are shown. */
 export function useDownloads(ids: string[]) {
@@ -311,9 +308,7 @@ function State({ project: p, job }: { project: ProjectRow; job?: ProjectJob }) {
           ? p.standing === "installed"
             ? ["Needs setup", "text-gold", true]
             : ["Ready to play", "text-good", true]
-          : p.refusal
-            ? ["Cannot install", "text-dim", false]
-            : [windows ? (p.windows ? "Windows" : "Linux only") : p.linux ? "Linux" : "Through Proton", "text-dim", false];
+          : [standingOf(p).label, standingOf(p).tint, false];
   return (
     <span className="flex items-center gap-7 text-small">
       <span className={`size-8 shrink-0 rounded-full border border-current ${filled ? "bg-current" : ""} ${tint}`} />
@@ -333,7 +328,7 @@ function useProjectDetails(id: string, game: string, busy: boolean): [ProjectDet
       current = false;
     };
   }, [id, game, revision, asked, busy]);
-  return [details, () => setAsked((n) => n + 1)];
+  return [details?.row.id === id && (!game || details.game === game) ? details : null, () => setAsked((n) => n + 1)];
 }
 
 function Details(props: {
@@ -383,7 +378,7 @@ function Details(props: {
   const install = (system: System) =>
     question(
       `Install ${p.title}?`,
-      `This is a program by ${p.owner} on GitHub. Nobody at Rift has looked at it. Rift checks that the download is the file GitHub has, and runs its setup away from your own files. The game itself runs like any other program you install.${
+      `${details?.inputs.some((i) => i.check?.verdict === "refused") ? "Your selected copy does not meet the listed requirements. You will need another copy to finish setup.\n\n" : ""}This is a program by ${p.owner} on GitHub. Nobody at Rift has looked at it. Rift checks that the download is the file GitHub has, and runs its setup away from your own files. The game itself runs like any other program you install.${
         p.test ? "\n\nThis is a test version." : ""
       }${
         (details?.stars ?? 0) < 5 && !p.described
@@ -428,7 +423,12 @@ function Details(props: {
       </div>
       {p.about && <p className="leading-[1.45] text-mid">{p.about}</p>}
       {job?.error && <p className="whitespace-pre-line text-bad">{job.error}</p>}
-      {busy && <ProgressLine value={job.progress} />}
+      {busy && (
+        <div role="status" className="tabular text-small text-mid">
+          {job.text}{job.progress !== null && ` · ${Math.floor(job.progress * 100)}%`}
+          <ProgressLine value={job.progress} className="mt-5" />
+        </div>
+      )}
 
       <div data-row className="flex flex-wrap gap-8">
         {busy && job.canCancel && <PillButton onClick={() => ipc.cancelProject(p.id).catch(complain)}>Cancel</PillButton>}
@@ -450,12 +450,12 @@ function Details(props: {
             .filter((b) => !b.refusal)
             .map((b, i) => (
               <PillButton key={b.system} primary={i === 0} onClick={() => install(b.system)}>
-                {windows || b.system === "linux" ? "Install" : i === 0 ? "Install with Proton" : "Windows version"}
+                {job?.error ? `Retry · ${SYSTEMS[b.system]}` : windows || b.system === "linux" ? "Install" : i === 0 ? "Install with Proton" : "Windows version"}
               </PillButton>
             ))}
         {can && details.needsSetup && (
           <PillButton primary disabled={!!details.missing} onClick={() => ipc.setUpProject(p.id, chosen, edition).catch(complain)}>
-            Set up
+            {job?.error ? "Retry setup" : "Set up"}
           </PillButton>
         )}
         {can && !details.needsSetup && !running && (
@@ -497,6 +497,8 @@ function Details(props: {
           <Facts
             facts={[
               ["By", p.owner],
+              [MAKINGS[p.making], method[p.making]],
+              ["Maintenance", details.archived ? "Archived by the author" : p.published ? `Last release ${ago(p.published)}` : "Unknown"],
               ["Maturity", `${MATURITIES[p.maturity]}, going by its version and description`],
               ["Version", [p.version, p.published && `${day(p.published)}, ${ago(p.published)}`, p.test && "Test version"].filter(Boolean).join("  ·  ")],
               ["Runs on", systems(p)],
@@ -666,7 +668,7 @@ function Input(props: { input: InputView; id: string; installed: boolean; then: 
       <div className="mt-6">
         <div className="flex justify-between gap-10">
           <span>{input.label}</span>
-          <span className="text-small text-dim">{input.required ? "Needed" : "Optional"}</span>
+          <span className="text-small text-dim">{input.check?.verdict === "accepted" ? "Found in library" : bad ? "Incompatible copy" : input.required ? "Needed" : "Optional"}</span>
         </div>
         <div className="mt-2 text-small leading-[1.4] text-dim">{note.filter(Boolean).join("  ·  ")}</div>
       </div>

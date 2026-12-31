@@ -438,11 +438,31 @@ struct Known {
     token: String,
 }
 
+/// Only single-file copies can be reused by metadata. A sheet, playlist or
+/// folder can change without its own timestamp changing.
+type Stamp = (u64, std::time::SystemTime);
+
+fn stamp(game: &Owned) -> Option<Stamp> {
+    if matches!(
+        crate::artwork::suffix(&game.file).as_str(),
+        "cue" | "gdi" | "m3u"
+    ) {
+        return None;
+    }
+    let file = game.file.metadata().ok()?;
+    if !file.is_file() {
+        return None;
+    }
+    Some((file.len(), file.modified().ok()?))
+}
+
 struct State {
     projects: Arc<Vec<Project>>,
     places: HashMap<u64, usize>,
     games: Arc<Vec<Owned>>,
-    matched: HashMap<String, Vec<(usize, Evidence)>>,
+    stamps: Arc<Vec<Option<Stamp>>>,
+    scan: u64,
+    matched: Arc<HashMap<String, Vec<(usize, Evidence)>>>,
     installed: BTreeMap<u64, Installed>,
     jobs: HashMap<u64, Job>,
     queue: VecDeque<Change>,
@@ -453,7 +473,7 @@ struct State {
     resting: Option<std::time::Instant>,
     reviews: Kept<Review>,
     searching: Option<Tally>,
-    stop_search: bool,
+    stop_search: Option<watch::Sender<bool>>,
     error: String,
     revision: u32,
     closing: bool,
@@ -511,11 +531,22 @@ impl State {
     }
 
     /// The projects for each game, with the ones a guide knows better.
-    fn plays(&self, guides: &Guides) -> HashMap<String, Vec<(usize, Evidence)>> {
-        let mut all = self.matched.clone();
+    fn plays(&self, guides: &Guides, selected: &str) -> HashMap<String, Vec<(usize, Evidence)>> {
+        let mut all = if selected.is_empty() {
+            (*self.matched).clone()
+        } else {
+            self.matched
+                .get_key_value(selected)
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .into_iter()
+                .collect()
+        };
         for (index, project) in self.projects.iter().enumerate() {
             let guided = guides.get(project.port).into_iter();
             for game in guided.flat_map(|g| &g.games) {
+                if !selected.is_empty() && game != selected {
+                    continue;
+                }
                 let own = all.entry(game.clone()).or_default();
                 if !own.iter().any(|(i, _)| *i == index) {
                     own.insert(0, (index, Evidence::Title));
@@ -526,7 +557,12 @@ impl State {
             own.sort_by_cached_key(|(index, evidence)| {
                 let project = &self.projects[*index];
                 let review = self.reviews.of(project);
-                std::cmp::Reverse(suits(project, *evidence, review))
+                std::cmp::Reverse((
+                    super::opinion::eligible(project, *evidence, review),
+                    *evidence != Evidence::OtherCopy,
+                    project.maturity == Maturity::Released,
+                    suits(project, *evidence, review),
+                ))
             });
         }
         all
@@ -539,10 +575,12 @@ impl State {
     ) -> HashMap<usize, Vec<ProjectGame>> {
         let mut all = HashMap::<usize, Vec<ProjectGame>>::new();
         for game in self.games.iter() {
-            let own = plays.get(&game.id).map_or(&[][..], |o| o);
+            let Some(own) = plays.get(&game.id) else {
+                continue;
+            };
             for (place, (index, evidence)) in own.iter().enumerate() {
-                // Among one there is nothing to recommend.
-                let first = place == 0 && own.len() > 1;
+                // Emulation is also a choice when only one native project exists.
+                let first = place == 0;
                 let recommended = first.then(|| {
                     let project = &self.projects[*index];
                     let review = self.reviews.of(project);
@@ -576,7 +614,9 @@ impl State {
         if let Some(one) = self.installed.get(&project.repository.id) {
             let game = games.first();
             let owned = game.and_then(|g| self.games.iter().find(|o| o.id == g.id));
-            return if one.needs(&edition_of(one, owned), host).is_empty() {
+            return if (!one.windows() || one.runner(host).is_some())
+                && one.needs(&edition_of(one, owned), host).is_empty()
+            {
                 Standing::Playable
             } else {
                 Standing::Installed
@@ -680,7 +720,9 @@ impl Manager {
                 projects: Arc::default(),
                 places: HashMap::new(),
                 games: Arc::default(),
-                matched: HashMap::new(),
+                stamps: Arc::default(),
+                scan: 0,
+                matched: Arc::default(),
                 installed: setup::installed(host),
                 jobs: HashMap::new(),
                 queue: VecDeque::new(),
@@ -691,7 +733,7 @@ impl Manager {
                 resting: None,
                 reviews: Kept::open(store(host).join("reviews.json")),
                 searching: None,
-                stop_search: false,
+                stop_search: None,
                 error: String::new(),
                 revision: 0,
                 closing: false,
@@ -779,6 +821,14 @@ impl Manager {
     /// Clean up after an interrupted change, read what was found before, and
     /// look again when that is due. Call it once, inside a runtime.
     pub fn begin(self: &Arc<Self>) {
+        self.start_discovery(None);
+    }
+
+    pub(crate) fn begin_with(self: &Arc<Self>, games: Vec<Owned>) {
+        self.start_discovery(Some(games));
+    }
+
+    fn start_discovery(self: &Arc<Self>, games: Option<Vec<Owned>>) {
         let folder = store(&self.host);
         if folder.is_dir()
             && let Ok(_lock) = payload::lock(&folder)
@@ -790,16 +840,38 @@ impl Manager {
             }
         }
         let this = self.clone();
+        let read = tokio::task::spawn_blocking(move || this.read_index());
+        let scan = games.map(|games| {
+            let this = self.clone();
+            // Reserve the generation before dispatch so a slow startup task
+            // cannot overwrite a manual refresh that started later.
+            let scan = self.next_scan();
+            tokio::task::spawn_blocking(move || this.scan_games(scan, games))
+        });
+        let weak = Arc::downgrade(self);
         tokio::spawn(async move {
-            let again = this.clone();
-            let read = tokio::task::spawn_blocking(move || again.read_index());
+            // A signed-out search consults the library before requesting
+            // releases. Do not race the initial header scan.
             let _ = read.await;
-            let due = {
-                let known = &this.state().known;
-                known.searched > 0 && (Utc::now().timestamp() - known.searched).abs() >= DAY
-            };
-            if due {
-                this.search();
+            if let Some(scan) = scan {
+                let _ = scan.await;
+            }
+            loop {
+                {
+                    let Some(this) = weak.upgrade() else {
+                        return;
+                    };
+                    let state = this.state();
+                    if state.closing {
+                        return;
+                    }
+                    let last = state.known.searched;
+                    drop(state);
+                    if last > 0 && (Utc::now().timestamp() - last).abs() >= DAY {
+                        this.search();
+                    }
+                }
+                tokio::time::sleep(Duration::from_secs(3600)).await;
             }
         });
     }
@@ -807,7 +879,7 @@ impl Manager {
     /// Blocks while it reads and compares everything.
     fn read_index(&self) {
         if !store(&self.host).join("index.db").exists() {
-            self.locate();
+            self.adopt(vec![]);
             return self.changed_much();
         }
         match self
@@ -831,20 +903,23 @@ impl Manager {
             }
         }
         let projects = Arc::new(projects);
-        let games = self.state().games.clone();
-        let matched = matches(&projects, &games);
-        let mut state = self.state();
-        let places = projects.iter().enumerate();
-        state.places = places.map(|(i, p)| (p.repository.id, i)).collect();
-        state.projects = projects;
-        // The library may have changed while this was compared.
-        let current = Arc::ptr_eq(&state.games, &games);
-        state.matched = if current {
-            matched
-        } else {
-            matches(&state.projects, &state.games)
-        };
-        drop(state);
+        let places = projects
+            .iter()
+            .enumerate()
+            .map(|(i, p)| (p.repository.id, i))
+            .collect();
+        loop {
+            let games = self.state().games.clone();
+            let matched = matches(&projects, &games);
+            let mut state = self.state();
+            if !Arc::ptr_eq(&state.games, &games) {
+                continue;
+            }
+            state.places = places;
+            state.projects = projects;
+            state.matched = Arc::new(matched);
+            break;
+        }
         self.locate();
     }
 
@@ -854,21 +929,81 @@ impl Manager {
     }
 
     /// Say what is in the library. Blocks while it reads the IDs in there.
-    pub fn set_games(&self, mut games: Vec<Owned>) {
-        for game in &mut games {
-            game.ids = identify::ids(&game.file);
-        }
-        let games = Arc::new(games);
-        let projects = self.state().projects.clone();
-        let matched = matches(&projects, &games);
-        {
-            let mut state = self.state();
-            if Arc::ptr_eq(&state.projects, &projects) {
-                state.matched = matched;
-            } else {
-                state.matched = matches(&state.projects, &games);
+    pub fn set_games(&self, games: Vec<Owned>) {
+        self.scan_games(self.next_scan(), games);
+    }
+
+    fn next_scan(&self) -> u64 {
+        let mut state = self.state();
+        state.scan += 1;
+        state.scan
+    }
+
+    fn scan_games(&self, scan: u64, mut games: Vec<Owned>) {
+        let (old, stamps, mut projects, previous) = {
+            let state = self.state();
+            if state.scan != scan {
+                return;
             }
-            state.games = games;
+            (
+                state.games.clone(),
+                state.stamps.clone(),
+                state.projects.clone(),
+                state.matched.clone(),
+            )
+        };
+        let before: HashMap<_, _> = old
+            .iter()
+            .zip(stamps.iter())
+            .map(|(g, s)| (&g.id, (g, s)))
+            .collect();
+        let mut next = Vec::with_capacity(games.len());
+        let mut changed = Vec::new();
+        let mut matched = HashMap::new();
+        for game in &mut games {
+            let current = stamp(game);
+            next.push(current);
+            if let Some(&(prior, saved)) = before.get(&game.id)
+                && current.is_some()
+                && current == *saved
+                && game.file == prior.file
+            {
+                game.ids.clone_from(&prior.ids);
+                if game.title == prior.title && game.console == prior.console {
+                    if let Some(hits) = previous.get(&game.id) {
+                        matched.insert(game.id.clone(), hits.clone());
+                    }
+                    continue;
+                }
+            } else {
+                game.ids = if current.is_some() {
+                    identify::of_file(&game.file).unwrap_or_default()
+                } else {
+                    identify::ids(&game.file)
+                };
+            }
+            changed.push(&*game);
+        }
+        matched.extend(super::matching::compare_games(
+            &projects,
+            changed.into_iter(),
+        ));
+        loop {
+            let mut state = self.state();
+            if state.scan != scan {
+                return;
+            }
+            if Arc::ptr_eq(&state.projects, &projects) {
+                state.matched = Arc::new(matched);
+                state.stamps = Arc::new(next);
+                state.games = Arc::new(games);
+                break;
+            }
+            // A new catalogue invalidates every project index. Never compare
+            // under the mutex used by the interface.
+            projects = state.projects.clone();
+            drop(state);
+            matched = matches(&projects, &games);
         }
         self.changed_much();
     }
@@ -942,19 +1077,23 @@ impl Manager {
     }
 
     fn spawn_search(self: &Arc<Self>, title: Option<String>) {
+        let (stop, mut stopped) = watch::channel(false);
         {
             let mut state = self.state();
             if state.searching.is_some() || state.closing {
                 return;
             }
             state.searching = Some(Tally::default());
-            state.stop_search = false;
+            state.stop_search = Some(stop);
             state.error.clear();
         }
         self.changed();
         let this = self.clone();
         tokio::spawn(async move {
-            let outcome = this.look(title.as_deref()).await;
+            let outcome = tokio::select! {
+                _ = stopped.changed() => Ok(false),
+                outcome = this.look(title.as_deref()) => outcome,
+            };
             let again = this.clone();
             // Also what was found before it stopped.
             let read = tokio::task::spawn_blocking(move || again.read_index());
@@ -962,6 +1101,7 @@ impl Manager {
             {
                 let mut state = this.state();
                 state.searching = None;
+                state.stop_search = None;
                 state.error = outcome.as_ref().err().cloned().unwrap_or_default();
                 if outcome == Ok(true) && title.is_none() {
                     state.known.searched = Utc::now().timestamp();
@@ -972,7 +1112,8 @@ impl Manager {
             }
             if title.is_some() {
                 this.notice(match outcome {
-                    Ok(_) => "Finished looking on GitHub".into(),
+                    Ok(true) => "Finished looking on GitHub".into(),
+                    Ok(false) => "Search cancelled".into(),
                     Err(why) => why,
                 });
             }
@@ -985,6 +1126,31 @@ impl Manager {
         let github = GitHub::new(self.network.clone(), self.token().await?);
         let mut index = self.index()?;
         let said = |t: Trouble| t.text();
+        if title.is_none() {
+            let path = self.host.config_home.join("rift/projects.json");
+            if path.is_file() {
+                let listed = read_limited(&path, 1024 * 1024)
+                    .map_err(|e| e.to_string())
+                    .and_then(|bytes| discover::catalogue(&bytes));
+                match listed {
+                    Ok(names) => discover::listed(&github, &mut index, &names)
+                        .await
+                        .map_err(said)?,
+                    Err(why) => self.notice(format!("Skipping projects.json. {why}")),
+                }
+            }
+        }
+        let cache =
+            title.map(|t| format!("title:{}:{}", github.signed_in(), t.trim().to_lowercase()));
+        let now = Utc::now().timestamp();
+        if let Some(key) = &cache
+            && index
+                .searched(key)
+                .map_err(|e| e.to_string())?
+                .is_some_and(|t| (0..900).contains(&(now - t)))
+        {
+            return Ok(true);
+        }
         if !github.signed_in() {
             let (games, installed) = {
                 let state = self.state();
@@ -1003,14 +1169,18 @@ impl Manager {
                     .map_err(said)?;
             }
             let found = discover::plainly(&github, &mut index, title, PLAIN, &plays);
-            return found.await.map(|_| true).map_err(said);
+            found.await.map_err(said)?;
+            if let Some(key) = cache {
+                index.set_searched(&key, now).map_err(|e| e.to_string())?;
+            }
+            return Ok(true);
         }
         let this = self.clone();
         let mut last = std::time::Instant::now();
         let mut report = move |tally: &Tally| {
             let mut state = this.state();
             state.searching = Some(tally.clone());
-            let go_on = !state.stop_search && !state.closing;
+            let go_on = !state.closing;
             drop(state);
             if last.elapsed() > Duration::from_millis(500) {
                 last = std::time::Instant::now();
@@ -1020,7 +1190,13 @@ impl Manager {
         };
         let mut run = Run::new(&github, &mut index, &mut report).map_err(said)?;
         match title {
-            Some(title) => run.title(title).await.map(|()| true),
+            Some(title) => {
+                run.title(title).await.map_err(said)?;
+                if let Some(key) = cache {
+                    index.set_searched(&key, now).map_err(|e| e.to_string())?;
+                }
+                Ok(true)
+            }
             None => run.everywhere().await,
         }
         .map_err(said)
@@ -1117,15 +1293,23 @@ impl Manager {
     }
 
     pub fn stop_search(&self) {
-        self.state().stop_search = true;
+        if let Some(stop) = &self.state().stop_search {
+            let _ = stop.send(true);
+        }
     }
 
     // ── lists ────────────────────────────────────────────────────────
 
     pub fn query(&self, query: &ProjectQuery, guides: &Guides) -> ProjectList {
         let state = self.state();
-        let plays = state.plays(guides);
+        let plays = state.plays(guides, &query.game);
         let mut games = state.games_of(&plays);
+        let visible = |project: &Project| {
+            project.maturity != Maturity::Archived
+                || query.maturity == Some(Maturity::Archived)
+                || state.installed.contains_key(&project.repository.id)
+                || guides.get(project.port).is_some_and(|g| g.installed)
+        };
         let mut list = ProjectList {
             total: 0,
             items: vec![],
@@ -1150,7 +1334,7 @@ impl Manager {
             let mut consoles = BTreeMap::<&str, u32>::new();
             found = vec![];
             for (i, project) in state.projects.iter().enumerate() {
-                if !query.fits(project, &words) {
+                if !visible(project) || !query.fits(project, &words) {
                     continue;
                 }
                 let standing = standing(i);
@@ -1203,7 +1387,10 @@ impl Manager {
             }
         } else {
             let own = plays.get(&query.game).into_iter().flatten();
-            found = own.map(|(i, _)| (*i, standing(*i))).collect();
+            found = own
+                .filter(|(i, _)| visible(&state.projects[*i]))
+                .map(|(i, _)| (*i, standing(*i)))
+                .collect();
         }
         list.total = found.len() as u32;
         let limit = match query.limit {
@@ -1249,11 +1436,14 @@ impl Manager {
             Some(project) => project,
             None => gone.as_ref()?,
         };
-        let games = state
+        let mut games = state
             .places
             .get(&id)
-            .and_then(|i| state.games_of(&state.plays(guides)).remove(i))
+            .and_then(|i| state.games_of(&state.plays(guides, "")).remove(i))
             .unwrap_or_default();
+        if let Some(i) = games.iter().position(|g| g.id == game) {
+            games.swap(0, i);
+        }
         let standing = state.standing(project, &games, guides, &self.host);
         let art = self.art.version(&project.names);
         let row = state.row(project, games, standing, guides, art);
@@ -1338,6 +1528,14 @@ impl Manager {
         details.inputs = inputs(one, &edition, &refused);
         details.edition = edition.clone();
         if installed.is_none() {
+            // Preview the exact input we will offer. The downloaded manifest
+            // is authoritative and is checked again during installation.
+            if let Some(copy) = one.manifest.as_ref().and_then(|m| m.copy(&edition))
+                && let Some(owned) = &title
+                && let Some(view) = details.inputs.iter_mut().find(|i| i.id == copy.id)
+            {
+                view.check = Some(Installed::check(copy, &owned.file));
+            }
             return Some(details);
         }
         details.system = Some(one.setup.system);
@@ -1345,8 +1543,13 @@ impl Manager {
         details.folder = one.folder(&self.host).to_string_lossy().into_owned();
         details.prepares = one.manifest.as_ref().is_some_and(|m| m.prepare.is_some());
         let needs = one.needs(&edition, &self.host);
-        details.needs_setup = !needs.is_empty();
-        details.missing = missing(one, &needs);
+        let no_runner = one.windows() && one.runner(&self.host).is_none();
+        details.needs_setup = !needs.is_empty() || no_runner;
+        details.missing = if no_runner {
+            setup::NO_RUNNER.into()
+        } else {
+            missing(one, &needs)
+        };
         details.options = one
             .options(&self.host)
             .into_iter()
@@ -1633,7 +1836,7 @@ impl Manager {
                 } => {
                     job.stage = Some(Stage::Downloading);
                     job.text = describe(received, total, speed);
-                    job.progress = (total > 0).then(|| received as f64 / total as f64);
+                    job.progress = (total > 0).then(|| received.min(total) as f64 / total as f64);
                 }
                 Progress::Installing => {
                     job.stage = Some(Stage::Installing);
@@ -1684,9 +1887,8 @@ impl Manager {
                     return Ok(format!("{title} was installed"));
                 }
                 self.offer(&new, game);
-                self.around.link(&new, game)?;
                 let ready = self.ready_after(id, game, cancel).await?;
-                Ok(format!("{title} was installed{ready}"))
+                Ok(format!("{title} was installed. {ready}"))
             }
             Work::Update => {
                 let old = old.ok_or("It is not installed.")?;
@@ -1720,8 +1922,10 @@ impl Manager {
         if let Some(old) = old {
             self.around.before(old, false)?;
         }
-        let projects = self.state().projects.clone();
-        let place = self.state().places.get(&id).copied();
+        let (projects, place) = {
+            let state = self.state();
+            (state.projects.clone(), state.places.get(&id).copied())
+        };
         let project = place
             .and_then(|i| projects.get(i))
             .ok_or("It is no longer known.")?;
@@ -1744,8 +1948,18 @@ impl Manager {
         if let Some(file) = file.filter(|f| f.exists()) {
             let change = [(copy.id.clone(), Some(file))].into();
             // Refused, it is simply asked for.
-            if let Ok(new) = install::give(one, &self.host, change) {
-                self.state().installed.insert(new.setup.repository, new);
+            match install::give(one, &self.host, change) {
+                Ok(new) => {
+                    self.state().installed.insert(new.setup.repository, new);
+                }
+                Err(why) => {
+                    self.state()
+                        .jobs
+                        .entry(one.setup.repository)
+                        .or_default()
+                        .refused
+                        .insert(copy.id.clone(), why);
+                }
             }
         }
     }
@@ -1765,15 +1979,18 @@ impl Manager {
             .ok_or("It is gone.")?;
         let edition = edition_of(&one, self.owned(game).as_ref());
         let needs = one.needs(&edition, &self.host);
-        if needs.is_empty() {
-            return Ok(" and is ready to play");
+        if one.windows() && one.runner(&self.host).is_none() {
+            return Ok(setup::NO_RUNNER);
         }
-        if needs != [Need::Preparation] {
-            return Ok(". Choose the files it needs to finish");
+        if needs == [Need::Preparation] {
+            self.state().jobs.entry(id).or_default().stage = Some(Stage::SettingUp);
+            self.set_up(&one, &edition, cancel).await?;
+        } else if !needs.is_empty() {
+            return Ok("Choose the files or options it needs to finish.");
         }
-        self.state().jobs.entry(id).or_default().stage = Some(Stage::SettingUp);
-        self.set_up(&one, &edition, cancel).await?;
-        Ok(" and is ready to play")
+        // Leave the existing launch preference alone on failure or cancellation.
+        self.around.link(&one, game)?;
+        Ok("It is ready to play")
     }
 
     async fn set_up(
@@ -1868,6 +2085,9 @@ impl Manager {
     pub fn shut_down(&self) {
         let mut state = self.state();
         state.closing = true;
+        if let Some(stop) = &state.stop_search {
+            let _ = stop.send(true);
+        }
         state.queue.clear();
         let Some(active) = &state.active else { return };
         let _ = active.cancel.send(true);
@@ -1951,7 +2171,13 @@ fn edition_of(one: &Installed, owned: Option<&Owned>) -> String {
     let first = || manifest.games[0].id.clone();
     let Some(owned) = owned else { return first() };
     let by_id = manifest.games.iter().find(|t| {
-        let inputs = manifest.inputs.iter().filter(|i| t.inputs.contains(&i.id));
+        if !t.title_id.is_empty() && owned.ids.iter().any(|id| identify::same(&t.title_id, id)) {
+            return true;
+        }
+        let inputs = manifest
+            .inputs
+            .iter()
+            .filter(|i| matches!(i.role, Role::Game | Role::Disc) && t.inputs.contains(&i.id));
         let mut wanted = inputs.flat_map(|i| &i.check.ids);
         wanted.any(|w| owned.ids.iter().any(|id| identify::same(w, id)))
     });
@@ -1978,7 +2204,7 @@ fn edition_of(one: &Installed, owned: Option<&Owned>) -> String {
 
 fn missing(one: &Installed, needs: &[Need]) -> String {
     let manifest = one.manifest.as_ref();
-    let text = needs.iter().find_map(|need| match need {
+    let text = needs.iter().filter_map(|need| match need {
         Need::Input(id) => {
             let label = manifest?.input(id).map(|i| i.label.as_str())?;
             Some(format!("Choose: {label}"))
@@ -1990,7 +2216,7 @@ fn missing(one: &Installed, needs: &[Need]) -> String {
         }
         Need::Preparation => None,
     });
-    text.unwrap_or_default()
+    text.collect::<Vec<_>>().join(" · ")
 }
 
 fn inputs(one: &Installed, edition: &str, refused: &BTreeMap<String, String>) -> Vec<InputView> {
@@ -1999,13 +2225,13 @@ fn inputs(one: &Installed, edition: &str, refused: &BTreeMap<String, String>) ->
         .map(|(input, required)| {
             let path = one.setup.inputs.get(&input.id);
             let kind = |k| input.formats.is_empty() || input.formats.iter().any(|f| f.kind == k);
-            let check = path.map(|p| match refused.get(&input.id) {
-                Some(why) => CopyCheck {
+            let check = match refused.get(&input.id) {
+                Some(why) => Some(CopyCheck {
                     verdict: Verdict::Refused,
                     text: why.clone(),
-                },
-                None => Installed::check(input, p),
-            });
+                }),
+                None => path.map(|p| Installed::check(input, p)),
+            };
             InputView {
                 id: input.id.clone(),
                 label: input.label.clone(),

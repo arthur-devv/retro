@@ -71,7 +71,7 @@ pub struct Sighting {
     pub node: String,
     pub id: u64,
     pub name: String,
-    /// When its newest release came out, or empty without one.
+    /// Release and repository change marker, or empty without a release.
     pub released: String,
 }
 
@@ -161,7 +161,7 @@ pub struct GitHub {
     pace: Mutex<Pace>,
 }
 
-const SIGHTING: &str = "fragment S on Repository{id databaseId nameWithOwner \
+const SIGHTING: &str = "fragment S on Repository{id databaseId nameWithOwner isArchived pushedAt \
     releases(first:1,orderBy:{field:CREATED_AT,direction:DESC}){nodes{publishedAt createdAt}}}";
 
 const DETAILS: &str = "query($ids:[ID!]!){nodes(ids:$ids){...on Repository{databaseId \
@@ -272,7 +272,8 @@ impl GitHub {
             200 => {}
             401 => return Err(Trouble::SignIn),
             403 | 429 => return Ok((Err(Later::Wait(reply.wait.unwrap_or(60))), None)),
-            404 => return Ok((Ok(Value::Null), None)),
+            // Moved, gone or blocked. One such project must not end a search.
+            301 | 302 | 307 | 308 | 404 | 410 | 451 => return Ok((Ok(Value::Null), None)),
             // The search gives up on a hard question. It may manage later.
             500..=599 => return Ok((Err(Later::Wait(5)), None)),
             status => return Err(other(format!("GitHub answered with an error ({status})."))),
@@ -404,11 +405,33 @@ impl GitHub {
 
     // ── without signing in ───────────────────────────────────────────
 
+    /// Resolve catalogue hints through GitHub. Never trust metadata or
+    /// download URLs supplied by a list.
+    pub(super) async fn public(&self, name: &str) -> Result<Option<Repository>, Trouble> {
+        let item = self.ask(&format!("repos/{name}"), None).await?;
+        Ok(from_rest(&item)
+            .filter(|r| item["private"] == false && r.name.eq_ignore_ascii_case(name)))
+    }
+
     /// Fill in the releases and the setup file of one repository.
     pub async fn complete(&self, repository: &mut Repository) -> Result<(), Trouble> {
         let name = repository.name.clone();
         let path = format!("repos/{name}/releases?per_page=4");
-        let releases = self.ask(&path, None).await?;
+        let manifest = async {
+            let source =
+                format!("https://raw.githubusercontent.com/{name}/HEAD/recomplauncher.json");
+            let url = Url::parse(&source).ok()?;
+            let limit = super::manifest::LIMIT as usize;
+            let wait = Duration::from_secs(30);
+            match crate::network::ask(&*self.network, url, vec![], limit, wait).await {
+                Ok((200, bytes)) => String::from_utf8(bytes).ok(),
+                Ok((404, _)) => None,
+                _ => repository.manifest.clone(),
+            }
+        };
+        let (releases, setup) = tokio::join!(self.ask(&path, None), manifest);
+        let releases = releases?;
+        repository.manifest = setup;
         repository.releases = list(&releases)
             .filter(|r| r["draft"] != true)
             .map(|r| Release {
@@ -425,16 +448,6 @@ impl GitHub {
                     .collect(),
             })
             .collect();
-        let url = format!("https://raw.githubusercontent.com/{name}/HEAD/recomplauncher.json");
-        if let Ok(url) = Url::parse(&url) {
-            let limit = super::manifest::LIMIT as usize;
-            let wait = Duration::from_secs(30);
-            let found = crate::network::ask(&*self.network, url, vec![], limit, wait).await;
-            repository.manifest = match found {
-                Ok((200, bytes)) => String::from_utf8(bytes).ok(),
-                _ => None,
-            };
-        }
         Ok(())
     }
 }
@@ -449,7 +462,19 @@ fn sighting(node: &Value) -> Option<Sighting> {
         node: text(&node["id"]),
         id: node["databaseId"].as_u64()?,
         name: text(&node["nameWithOwner"]),
-        released: text(released),
+        // A manifest edit or archival can change compatibility even if
+        // the latest release is the same. Empty still means no release.
+        released: if released.is_null() {
+            String::new()
+        } else {
+            format!(
+                "{}|{}|{}|{}",
+                text(released),
+                node["isArchived"] == true,
+                text(&node["pushedAt"]),
+                text(&node["nameWithOwner"])
+            )
+        },
     })
 }
 

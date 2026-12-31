@@ -75,7 +75,7 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 | Module | Does |
 | --- | --- |
 | `discover` | Searches GitHub by words and topics, splits a search GitHub cuts off by date, and follows topics that turn out useful |
-| `github` | One request after another, waiting when GitHub says so |
+| `github` | Paces API requests and reads a release and its public setup file concurrently |
 | `classify` | Whether a repository is a game that runs natively |
 | `describe` | How a project was made, how far it says it is, and what its game is called |
 | `art` | Covers for games you do not have, from SteamGridDB with your key, kept in the cache |
@@ -88,14 +88,15 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 | `setup`, `values` | Your inputs, options and settings, and what is still needed to play |
 | `manager` | The list, and one change at a time |
 
-- **Discover.** The tab reads only what is in the index. Looking on GitHub starts from its button, or once a day after a full search has finished.
+- **Discover.** The tab reads the local index and built-in guides. Optional [public project lists](GUIDE.md#optional-public-project-lists) supply GitHub names only. Looking on GitHub starts from its button, or once a day after a full search has finished.
 - **How far it is.** Discovered, compatible (your copy has the ID it asks for), likely match (only the title is the same), needs setup, ready to play. The core decides which.
 - **Trust.** Being found is not a recommendation. A project is installed only when you ask, from GitHub over HTTPS, and only with a SHA-256 published by GitHub that matches. That proves the file is the one on GitHub, not that it is harmless. Setup steps run sandboxed; the game itself runs with your rights, like any other program.
 - **Network.** The setup format has no word for "needs the network", so setup steps have it. You can forbid it for each project.
 - **Your copy.** An ID that differs from the one a project asks for stops the setup before anything runs.
 - **Doubles.** Several projects for one game are listed under that game. A project that `ports` can install is shown once and installed there.
 - **Downloads** (`opinion`) are GitHub's own counts for all files in a project's releases, kept for a day in `downloads.json`. Without an account GitHub allows 60 questions an hour, so only projects you open are counted; with one, those on screen are.
-- **Recommended** marks one project for a game that has several, and says why. Your score comes first, then what Rift can check: whether it fits your copy, can be installed, and how finished it is.
+- **Recommended** explains one native suggestion per game. Rift checks the match, release status, Linux build or guide, setup features and your review. An incompatible copy, an archived project, an early build, a prerelease or a score below 50 rules it out. Ways to play falls back to a configured emulator when no native option qualifies.
+- **Refresh** walks the tree to detect additions, deletions and artwork changes. It reuses parsed filenames and, for single files with the same path, size and modification time, their IDs. Matching also requires an unchanged title, console and project index. Folders, sheets and playlists are always checked. These in-memory caches never replace installation checks.
 - **Reviews** are your own score and note, in `reviews.json`. There is no public source of other people's reviews that Rift may use, so it shows none. A build with `VITE_SAMPLES=1` shows made-up ones to work on the design; published builds never do.
 - **RecompLauncher's catalogue** is not used. Its data has no licence that allows it.
 

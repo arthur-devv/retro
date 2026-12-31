@@ -676,9 +676,7 @@ impl Engine {
     pub fn begin(&self) {
         self.emulators.begin();
         self.ports.begin(self.emulators.auto_check());
-        self.projects.begin();
-        let (projects, games) = (self.projects.clone(), self.owned_games());
-        tokio::task::spawn_blocking(move || projects.set_games(games));
+        self.projects.begin_with(self.owned_games());
         self.begun.store(true, Relaxed);
         self.find_portraits();
     }
@@ -1100,9 +1098,10 @@ impl Engine {
         if std::mem::replace(&mut state.refreshing, true) {
             return;
         }
+        let names = state.library.names.clone();
         drop(state);
         self.emit(Event::RefreshingChanged { refreshing: true });
-        let loaded = Library::load(&self.source);
+        let loaded = Library::rescan(&self.source, &names);
 
         let mut state = self.state();
         state.refreshing = false;

@@ -232,7 +232,7 @@ export type System = "linux" | "windows";
 
 export type Role = "game" | "disc" | "dlc" | "update" | "key" | "other";
 
-export type Evidence = "title" | "otherCopy" | "id";
+export type Evidence = "otherCopy" | "title" | "id";
 
 export type Stage = "idle" | "queued" | "downloading" | "installing" | "settingUp";
 

@@ -1,6 +1,6 @@
 # Rift user guide
 
-[Installation](INSTALL.md) · [Emulators](EMULATORS.md) · [Controls](#controls) · [Pegasus imports](#existing-pegasus-libraries) · [Collections and covers](#collections-and-covers) · [Troubleshooting](#troubleshooting)
+[Installation](INSTALL.md) · [Emulators](EMULATORS.md) · [Ways to play](#ways-to-play) · [Controls](#controls) · [Pegasus imports](#existing-pegasus-libraries) · [Collections and covers](#collections-and-covers) · [Troubleshooting](#troubleshooting)
 
 ## Library setup
 
@@ -55,6 +55,22 @@ Screenshots come from `screenshots/`, `media/screenshots/`, `snaps/` or `Named_S
 To use folders elsewhere, set `"covers"` or `"screenshots"` on the console to a path or a list of paths. Relative paths start at the configuration file’s directory. A configured folder replaces the default locations. A cover you choose in Rift always takes precedence.
 
 ![Home, with recent games, new games and play time.](images/home.png)
+
+## Ways to play
+
+Open a game and choose **Play with** to select your emulator, link a program you installed yourself or find native versions. **Ways to play** compares the options under the same game. Choose a linked option to make it your default. Saves can differ between versions.
+
+A recompilation translates the original game code for a PC. A decompilation reconstructs source code that developers can build for a PC. A port adapts the game or its engine. Bring your own game files. Rift checks the selected copy against the project's setup file when available. A **Likely match** is based on a title. An **Incompatible copy** may need a different region or revision. Check the listed requirements before downloading.
+
+Start with **Discover → Refresh catalogue**. After the first successful full search, Rift checks again daily while open or at the next start. Searching for one game sends its title to GitHub and reuses a successful lookup for 15 minutes. Use the **Archived** maturity filter for retired projects. Installed projects remain visible.
+
+### Optional public project lists
+
+If you have permission to use a public list, save it as `$XDG_CONFIG_HOME/rift/projects.json` (normally `~/.config/rift/projects.json`). This file is separate from your library. It accepts a JSON array of GitHub names such as `["owner/repository"]`, or a saved GitHub repository search with an `items` array of objects containing `full_name`.
+
+Refresh the catalogue to check up to ten new or stale names, oldest first. Rift ignores download links in the list and asks GitHub for each public project's releases and setup file. Names that were renamed, removed or blocked are skipped, so use a project's current name. The list is limited to 1 MiB. Removing it stops future list lookups. Previously discovered projects can remain in the cache.
+
+A checksum confirms that the download matches the published file. Review the author and licence before installing. Setup runs in a sandbox. The game runs with your account's permissions. During setup, a percentage appears only when the project reports progress.
 
 ## Controls
 

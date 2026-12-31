@@ -101,7 +101,7 @@ pub fn suits(project: &Project, evidence: Evidence, review: Option<&Review>) -> 
     let guide = !project.port.is_empty();
     // The stars of a guide's project may not be known, but it is no stranger.
     let stars = project.repository.stars.max(if guide { 1000 } else { 0 });
-    let mut score = (f64::from(stars + 1).log10() * 20.0) as i32;
+    let mut score = ((f64::from(stars) + 1.0).log10() * 20.0) as i32;
     score += match evidence {
         Evidence::Id => 15,
         Evidence::Title => 0,
@@ -122,38 +122,56 @@ pub fn suits(project: &Project, evidence: Evidence, review: Option<&Review>) -> 
     if !project.installable() {
         score -= 60;
     }
+    if let Some(m) = &project.manifest {
+        score += 4 * i32::from(!m.saves.is_empty()) + 3 * i32::from(!m.settings.is_empty());
+    }
     // Yours counts more than what anyone else thinks.
     score + review.map_or(0, |r| r.score as i32 - 50)
 }
 
-/// Why it is the one to try, or `None` when Rift would not say so.
-pub fn reason(project: &Project, evidence: Evidence, review: Option<&Review>) -> Option<String> {
+/// Hard requirements for a recommendation, independent of popularity.
+pub(super) fn eligible(project: &Project, evidence: Evidence, review: Option<&Review>) -> bool {
     let guide = !project.port.is_empty();
     let liked = review.is_some_and(|r| r.score >= 70);
     let known = guide || evidence == Evidence::Id || project.repository.stars >= 20 || liked;
-    if evidence == Evidence::OtherCopy
+    !(evidence == Evidence::OtherCopy
+        || matches!(project.maturity, Maturity::Archived | Maturity::Early)
+        || project.test
+        || (!guide && project.refusal(NATIVE).is_some())
         || !known
-        || !project.installable()
-        || review.is_some_and(|r| r.score < 50)
-    {
+        || review.is_some_and(|r| r.score < 50))
+}
+
+/// Explain a recommendation without presenting project claims as play tests.
+pub fn reason(project: &Project, evidence: Evidence, review: Option<&Review>) -> Option<String> {
+    if !eligible(project, evidence, review) {
         return None;
     }
+    let guide = !project.port.is_empty();
+    let liked = review.is_some_and(|r| r.score >= 70);
     let reasons = [
         (liked, "you liked it"),
         (guide, "Rift has a guide for it"),
-        (evidence == Evidence::Id, "it takes your copy"),
+        (evidence == Evidence::Id, "its game ID matches"),
         (project.repository.stars >= 100, "many people follow it"),
         (
             project.on(NATIVE),
             if cfg!(windows) {
-                "it runs on Windows"
+                "it offers a Windows build"
             } else {
-                "it runs on Linux"
+                "it offers a Linux build"
             },
         ),
         (
             project.maturity == Maturity::Released,
             "it has a full release",
+        ),
+        (
+            project
+                .manifest
+                .as_ref()
+                .is_some_and(|m| !m.saves.is_empty()),
+            "it lists save locations",
         ),
         (project.manifest.is_some(), "Rift can set it up"),
     ];
@@ -215,6 +233,20 @@ mod tests {
         );
         assert_eq!(reason(&project(3, "v1", "a"), title, None), None);
         assert_eq!(reason(&project(9000, "v1", ""), title, None), None);
+    }
+
+    #[test]
+    fn recommends_only_builds_for_this_system() {
+        let mut one = project(9000, "v1", "a");
+        let build = if cfg!(windows) {
+            "a Windows build"
+        } else {
+            "a Linux build"
+        };
+        let why = reason(&one, Evidence::Title, None).unwrap();
+        assert!(why.contains(build), "{why}");
+        std::mem::swap(&mut one.linux, &mut one.windows);
+        assert_eq!(reason(&one, Evidence::Title, None), None);
     }
 
     #[test]

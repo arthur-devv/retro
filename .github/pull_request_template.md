@@ -8,8 +8,7 @@ Closes #
 
 <!-- List the commands you ran and what you checked by hand. -->
 
-- [ ] `cargo fmt --check` and `cargo test --workspace` pass in `rift/`
-- [ ] `npm --prefix rift/ui test` passes
+- [ ] `rift/check.sh` passes
 - [ ] For the earlier Qt app: `ctest --test-dir build --output-on-failure` passes
 - [ ] `git diff --check` is clean
 

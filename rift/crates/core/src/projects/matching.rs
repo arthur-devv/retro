@@ -2,6 +2,7 @@
 //! project names one; otherwise the whole title has to be there, and nothing
 //! may speak for another console.
 
+use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::LazyLock;
@@ -20,10 +21,10 @@ use crate::emulators::registry;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum Evidence {
-    /// The same title.
-    Title,
     /// The same title, but it asks for another version of it.
     OtherCopy,
+    /// The same title.
+    Title,
     /// Your copy has an ID the project names.
     Id,
 }
@@ -152,8 +153,17 @@ pub fn consoles(project: &Project) -> BTreeSet<&'static str> {
     if let Some(manifest) = &project.manifest {
         for title in &manifest.games {
             hear(&title.console, &mut found);
+            if title.console.is_empty() {
+                found.extend(of_id(&title.title_id));
+            }
         }
         for input in &manifest.inputs {
+            if !matches!(
+                input.role,
+                super::manifest::Role::Game | super::manifest::Role::Disc
+            ) {
+                continue;
+            }
             let suffixes = || input.formats.iter().flat_map(|f| &f.extensions);
             for (console, known) in SUFFIXES {
                 if suffixes().any(|s| known.contains(&s.to_lowercase().trim_start_matches('.'))) {
@@ -287,8 +297,7 @@ fn spellings(title: &str) -> Vec<Spelling> {
 }
 
 /// Is this name the title and nothing else?
-fn is_named(name: &str, title: &[String]) -> bool {
-    let own: Vec<_> = without_breaks(tokens(name));
+fn is_named(own: &[String], title: &[String]) -> bool {
     // What looks like noise can be part of the title: "Mario Kart 64".
     let kept = |words: &[String]| -> Vec<String> {
         words.iter().filter(|w| !is_noise(w)).cloned().collect()
@@ -302,7 +311,7 @@ fn is_named(name: &str, title: &[String]) -> bool {
         return rest.all(|w| is_noise(w));
     }
     let squeezed: String = title.concat();
-    squeezed.len() >= 6 && kept(&own).concat() == squeezed
+    squeezed.len() >= 6 && kept(own).concat() == squeezed
 }
 
 /// Does this sentence speak of exactly this title?
@@ -324,7 +333,8 @@ fn is_mentioned(text: &[String], title: &[String]) -> bool {
 /// What a project says about itself, taken apart once.
 #[derive(Default)]
 pub struct Reader {
-    names: Vec<String>,
+    names: Vec<Vec<String>>,
+    cartridges: Vec<super::manifest::Check>,
     about: Vec<String>,
     consoles: BTreeSet<&'static str>,
     ids: Vec<String>,
@@ -338,15 +348,35 @@ impl Reader {
     pub fn new(project: &Project) -> Self {
         let mut names = vec![words(project.repository.short_name())];
         let mut ids = Vec::new();
+        let mut cartridges = Vec::new();
         if let Some(manifest) = &project.manifest {
+            ids.extend(
+                manifest
+                    .games
+                    .iter()
+                    .map(|g| g.title_id.clone())
+                    .filter(|id| !id.is_empty()),
+            );
             names.push(manifest.name.clone());
             names.extend(manifest.games.iter().map(|g| g.name.clone()));
-            let inputs = manifest.inputs.iter();
-            ids.extend(inputs.flat_map(|i| i.check.ids.iter().cloned()));
+            for input in &manifest.inputs {
+                use super::manifest::Role;
+                if !matches!(input.role, Role::Game | Role::Disc) {
+                    continue;
+                }
+                ids.extend(input.check.ids.iter().cloned());
+                if !input.check.n64_id.is_empty()
+                    || !input.check.n64_region.is_empty()
+                    || input.check.n64_rev.is_some()
+                {
+                    cartridges.push(input.check.clone());
+                }
+            }
         }
         names.retain(|n| !n.is_empty());
         Self {
-            names,
+            names: names.iter().map(|n| without_breaks(tokens(n))).collect(),
+            cartridges,
             about: tokens(&project.repository.about),
             consoles: consoles(project),
             ids,
@@ -358,15 +388,66 @@ impl Reader {
     }
 
     pub fn plays(&self, game: &Owned) -> Option<Evidence> {
+        self.compare(game, &OnceCell::new())
+    }
+
+    fn compare(&self, game: &Owned, titles: &OnceCell<Vec<Spelling>>) -> Option<Evidence> {
         let console = registry::console(&game.console).map_or(&*game.console, |c| c.id.as_str());
-        let has = |id: &String| self.ids.iter().any(|wanted| same(wanted, id));
-        if game.ids.iter().any(has) {
-            return Some(Evidence::Id);
-        }
         if !self.consoles.is_empty() && !self.consoles.contains(console) {
             return None;
         }
-        let titled = spellings(&game.title).iter().any(|spelling| {
+        let titled = || self.titled(titles.get_or_init(|| spellings(&game.title)));
+        let by_id = game
+            .ids
+            .iter()
+            .any(|id| self.ids.iter().any(|wanted| same(wanted, id)));
+        if console == "n64" && !self.cartridges.is_empty() {
+            let code = game.ids.iter().find_map(|id| id.get(1..3));
+            let mut related = false;
+            for check in &self.cartridges {
+                let named = !check.n64_id.is_empty();
+                if named && code.is_some_and(|id| !check.n64_id.eq_ignore_ascii_case(id)) {
+                    continue;
+                }
+                let exact = named && code.is_some();
+                related |= exact;
+                if !exact && !by_id && !titled() {
+                    continue;
+                }
+                let result = super::identify::n64(&game.file, check)?;
+                if result.verdict == crate::ports::copy::Verdict::Accepted {
+                    return Some(if exact || by_id {
+                        Evidence::Id
+                    } else {
+                        Evidence::Title
+                    });
+                }
+            }
+            return (related || by_id || titled()).then_some(Evidence::OtherCopy);
+        }
+        if by_id {
+            return Some(Evidence::Id);
+        }
+        if !titled() {
+            return None;
+        }
+        // An ID of the same console that is not the one it names.
+        let other = game.ids.iter().any(|i| {
+            let consoles = of_id(i);
+            self.ids.iter().any(|w| match consoles {
+                [] => i.len() == 4 && w.len() == 4,
+                _ => of_id(w) == consoles,
+            })
+        });
+        Some(if other {
+            Evidence::OtherCopy
+        } else {
+            Evidence::Title
+        })
+    }
+
+    fn titled(&self, titles: &[Spelling]) -> bool {
+        titles.iter().any(|spelling| {
             let title = &spelling.words;
             let certain = !self.consoles.is_empty();
             if spelling.part && !certain {
@@ -376,31 +457,24 @@ impl Reader {
             let distinct = title.len() >= 2 || (certain && title[0].len() >= 6);
             self.names.iter().any(|n| is_named(n, title))
                 || (distinct && is_mentioned(&self.about, title))
-        });
-        // An ID of the same console that is not the one it names.
-        let other = game.ids.iter().any(|i| {
-            let consoles = of_id(i);
-            // Cartridges have four letters, on whichever console.
-            let alike = |w: &String| match consoles {
-                [] => i.len() == 4 && w.len() == 4,
-                _ => of_id(w) == consoles,
-            };
-            self.ids.iter().any(alike)
-        });
-        titled.then_some(if other {
-            Evidence::OtherCopy
-        } else {
-            Evidence::Title
         })
     }
 }
 
 /// The projects for each game, best first.
 pub fn matches(projects: &[Project], games: &[Owned]) -> HashMap<String, Vec<(usize, Evidence)>> {
+    compare_games(projects, games.iter())
+}
+
+pub(super) fn compare_games<'a>(
+    projects: &[Project],
+    games: impl Iterator<Item = &'a Owned>,
+) -> HashMap<String, Vec<(usize, Evidence)>> {
     let mut found = HashMap::<String, Vec<(usize, Evidence)>>::new();
-    for (index, project) in projects.iter().enumerate() {
-        for game in games {
-            if let Some(evidence) = project.reader.plays(game) {
+    for game in games {
+        let titles = OnceCell::new();
+        for (index, project) in projects.iter().enumerate() {
+            if let Some(evidence) = project.reader.compare(game, &titles) {
                 found
                     .entry(game.id.clone())
                     .or_default()
@@ -427,11 +501,16 @@ pub fn matches(projects: &[Project], games: &[Owned]) -> HashMap<String, Vec<(us
 }
 
 /// Forks that publish the very same files, and copies of a project that was
-/// renamed, are one project. The one with most stars stays.
+/// renamed, are one project. Prefer an active original before comparing stars.
 pub fn without_doubles(mut projects: Vec<Project>) -> Vec<Project> {
     projects.sort_by_key(|p| {
         let r = &p.repository;
-        (!r.fork_of.is_empty(), std::cmp::Reverse(r.stars), r.id)
+        (
+            r.archived,
+            !r.fork_of.is_empty(),
+            std::cmp::Reverse(r.stars),
+            r.id,
+        )
     });
     let mut files = HashSet::new();
     let mut ids = HashSet::new();
@@ -443,8 +522,11 @@ pub fn without_doubles(mut projects: Vec<Project>) -> Vec<Project> {
             .filter(|d| !d.is_empty())
             .collect();
         let double = digests.iter().any(|d| files.contains(d));
+        if double || !ids.insert(p.repository.id) {
+            return false;
+        }
         files.extend(digests);
-        ids.insert(p.repository.id) && !double
+        true
     });
     projects.sort_by_cached_key(|p| (p.title.to_lowercase(), p.repository.id));
     projects
@@ -575,6 +657,39 @@ mod tests {
     }
 
     #[test]
+    fn cartridge_region_and_revision_are_part_of_the_match() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = r#"{"format":1,"inputs":[{"id":"game","check":{"n64_id":"SM","n64_region":"E","n64_rev":1}}]}"#;
+        let port = project("Star", "", Some(file));
+        let mut own = game("Translated", "n64", &[]);
+        own.file = dir.path().join("game.v64");
+        for (region, rev, expected) in [
+            (b'E', 1, Evidence::Id),
+            (b'P', 1, Evidence::OtherCopy),
+            (b'E', 2, Evidence::OtherCopy),
+        ] {
+            let mut bytes = vec![0; 512];
+            bytes[..4].copy_from_slice(&[0x80, 0x37, 0x12, 0x40]);
+            bytes[59..64].copy_from_slice(&[b'N', b'S', b'M', region, rev]);
+            bytes.chunks_exact_mut(2).for_each(<[u8]>::reverse);
+            std::fs::write(&own.file, bytes).unwrap();
+            own.ids = super::super::identify::ids(&own.file);
+            assert_eq!(port.reader.plays(&own), Some(expected));
+        }
+    }
+
+    #[test]
+    fn an_add_on_cannot_identify_the_game_or_override_its_console() {
+        let file = r#"{"format":1,"inputs":[{"id":"game","check":{"ids":["G8ME01"]}},{"id":"extra","role":"dlc","check":{"ids":["DLC1"]}}]}"#;
+        let port = project("Paper", "", Some(file));
+        assert_eq!(
+            port.reader.plays(&game("Other", "gamecube", &["DLC1"])),
+            None
+        );
+        assert_eq!(port.reader.plays(&game("Paper", "gba", &["G8ME01"])), None);
+    }
+
+    #[test]
     fn joins_doubles() {
         let build = |id: u64, stars: u32, fork_of: &str, sha: &str| {
             let mut p = project("p", "", None);
@@ -587,7 +702,10 @@ mod tests {
             });
             p
         };
+        let mut archived = build(7, 200, "", "b");
+        archived.repository.archived = true;
         let left = without_doubles(vec![
+            archived,
             build(1, 0, "", "a"),
             build(2, 9, "", "a"),
             build(3, 99, "x/y", "a"),

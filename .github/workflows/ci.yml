@@ -1,19 +1,211 @@
-name: Build and test
+name: CI
 
+# What runs depends on what changed: see .github/scripts/changes.py.
+# A pull request gets the tests of the parts it touches, and the packages only
+# when it changes how they are built. main packages every app that changed and
+# starts it on clean systems; releases are published from those archives.
 on:
   push:
     branches: [main]
   pull_request:
+  # Everything, for example before a release.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push replaces the run of a pull request. On main every push is
+# compared with the one before it, so each has to finish.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  RUST: 1.100.1
+  LANG: C.UTF-8
+  # Enough for a backtrace, and much less to write and cache.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
-  linux:
+  changes:
+    name: Documentation and scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      core: ${{ steps.scope.outputs.core }}
+      desktop: ${{ steps.scope.outputs.desktop }}
+      ui: ${{ steps.scope.outputs.ui }}
+      package: ${{ steps.scope.outputs.package }}
+      qt: ${{ steps.scope.outputs.qt }}
+      qt_package: ${{ steps.scope.outputs.qt_package }}
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check the documentation
+        run: python3 .github/scripts/check_docs.py
+      - name: Test the scope rules
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+      - name: Find out what changed
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request) set -- "HEAD^1" ;;
+            push) set -- "$BEFORE" --main ;;
+            *) set -- ;;
+          esac
+          python3 .github/scripts/changes.py "$@" | tee -a "$GITHUB_OUTPUT"
+
+  rift-ui:
+    name: Rift · interface
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: rift/ui
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: rift/ui/package-lock.json
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - run: npm test
+      - name: Check the types and build
+        run: npm run build
+
+  rift-core:
+    name: Rift · core
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    # Without a container: the core needs no desktop libraries.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install Rust and the sandbox
+        run: |
+          rustup toolchain install "$RUST" --profile minimal --component rustfmt --no-self-update
+          rustup default "$RUST"
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y bubblewrap
+          # Ubuntu forbids the sandbox that setup programs run in.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Check the format
+        working-directory: rift
+        run: cargo fmt --check
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rift
+          shared-key: core
+          # A failing test must not cost the next run its dependencies.
+          cache-on-failure: true
+      - name: Test
+        working-directory: rift
+        run: cargo test --locked -p rift-core
+
+  rift-desktop:
+    name: Rift · desktop
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: ubuntu-24.04
+    # The oldest supported system, so that the program also runs on newer ones.
+    container:
+      image: debian:trixie-slim
+      options: --init
+    timeout-minutes: 20
+    steps:
+      - name: Install build dependencies
+        run: |
+          # Nothing here has to survive a power cut.
+          echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/ci
+          apt-get update
+          apt-get install --no-install-recommends -y ca-certificates curl git \
+            build-essential perl pkg-config libwebkit2gtk-4.1-dev libsdl2-dev
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
+            sh -s -- -y --profile minimal --default-toolchain "$RUST"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rift
+          shared-key: desktop
+          # A failing test must not cost the next run its dependencies.
+          cache-on-failure: true
+      - name: Test
+        working-directory: rift
+        run: cargo test --locked -p rift
+
+  rift-package:
+    name: Rift · package
+    needs: changes
+    if: needs.changes.outputs.package == 'true'
+    runs-on: ubuntu-24.04
+    # The oldest supported system, so that the program also runs on newer ones.
+    container:
+      image: debian:trixie-slim
+      options: --init
+    timeout-minutes: 30
+    steps:
+      - name: Install build dependencies
+        run: |
+          # Nothing here has to survive a power cut.
+          echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/ci
+          apt-get update
+          apt-get install --no-install-recommends -y ca-certificates curl git python3 \
+            build-essential perl pkg-config libwebkit2gtk-4.1-dev libsdl2-dev desktop-file-utils
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: rift/ui/package-lock.json
+      - name: Install Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
+            sh -s -- -y --profile minimal --default-toolchain "$RUST"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rift
+          shared-key: package
+          # A failing test must not cost the next run its dependencies.
+          cache-on-failure: true
+      - name: Package
+        run: |
+          desktop-file-validate rift/desktop/rift.desktop
+          npm --prefix rift/ui ci --prefer-offline --no-audit --no-fund
+          rift/package.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: rift-linux-x86_64
+          path: |
+            rift/target/package/rift-*.tar.gz
+            rift/target/package/SHA256SUMS
+          if-no-files-found: error
+
+  rift-runtime:
+    name: Rift · clean install · ${{ matrix.distro }}
+    needs: rift-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -22,41 +214,96 @@ jobs:
             image: debian:trixie-slim
           - distro: arch-linux
             image: archlinux:base
-    name: ${{ matrix.distro }} · Linux x86_64
-    runs-on: ubuntu-24.04
     container:
       image: ${{ matrix.image }}
       # Closed programs stay as zombies without an init to reap them.
       options: --init
+    steps:
+      - name: Install Arch runtime
+        if: matrix.distro == 'arch-linux'
+        run: |
+          pacman -Syu --noconfirm --needed webkit2gtk-4.1 gtk3 sdl2-compat ttf-dejavu \
+            xorg-server-xvfb xorg-xauth dbus
+      - name: Install Debian runtime
+        if: matrix.distro == 'debian13'
+        run: |
+          apt-get update
+          apt-get install --no-install-recommends -y ca-certificates fonts-dejavu-core \
+            libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0 xvfb xauth dbus
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: rift-linux-x86_64
+      - name: Verify the archive and open it from an empty profile
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+          WEBKIT_DISABLE_DMABUF_RENDERER: 1
+        run: |
+          sha256sum -c SHA256SUMS
+          tar -xzf rift-*.tar.gz
+          cd rift-*/bin
+          export HOME="$(mktemp -d)"
+          ./rift --version
+          ./rift --config ../share/doc/rift/examples/sample/library.json --check
+          timeout 120 xvfb-run -a dbus-run-session -- ./rift \
+            --config ../share/doc/rift/examples/sample/library.json --shot "$HOME/sample.png"
+          test -s "$HOME/sample.png"
+
+  qt:
+    name: Retro · ${{ matrix.distro }}
+    needs: changes
+    if: needs.changes.outputs.qt == 'true'
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: debian13
+            image: debian:trixie-slim
+          - distro: arch-linux
+            image: archlinux:base
+    container:
+      image: ${{ matrix.image }}
+      # Closed programs stay as zombies without an init to reap them.
+      options: --init
     env:
-      LANG: C.UTF-8
+      CCACHE_DIR: /ccache
+      CCACHE_MAXSIZE: 150M
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
       - name: Install Arch build dependencies
         if: matrix.distro == 'arch-linux'
         run: |
-          pacman -Syu --noconfirm --needed base-devel git cmake ninja python desktop-file-utils \
+          pacman -Syu --noconfirm --needed base-devel ccache git cmake ninja python desktop-file-utils \
             qt6-base qt6-declarative qt6-5compat qt6-svg qt6-imageformats sdl2-compat ttf-dejavu
       - name: Install Debian build dependencies
         if: matrix.distro == 'debian13'
         run: |
+          # Nothing here has to survive a power cut.
+          echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/ci
           apt-get update
-          apt-get install --no-install-recommends -y ca-certificates git cmake ninja-build \
+          apt-get install --no-install-recommends -y ca-certificates ccache git cmake ninja-build \
             g++ pkg-config python3 desktop-file-utils qt6-base-dev qt6-declarative-dev \
             qml6-module-qt5compat-graphicaleffects qt6-svg-plugins qt6-image-formats-plugins \
             libsdl2-dev fonts-dejavu-core
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
           persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /ccache
+          key: ccache-${{ matrix.distro }}-${{ hashFiles('src/**', 'tests/**', 'CMakeLists.txt') }}
+          restore-keys: ccache-${{ matrix.distro }}-
       - name: Configure and build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          cmake --build build --parallel 2
+          cmake --build build --parallel 4
       - name: Test
         run: |
           desktop-file-validate desktop/retro.desktop
           ctest --test-dir build --output-on-failure
       - name: Package and test the archive
+        if: needs.changes.outputs.qt_package == 'true'
         run: |
           cpack --config build/CPackConfig.cmake -B dist
           archive="$(find dist -maxdepth 1 -type f -name 'retro-*.tar.gz')"
@@ -77,6 +324,7 @@ jobs:
           test -s "$scratch/home.png"
           (cd dist && sha256sum retro-*.tar.gz > SHA256SUMS)
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: needs.changes.outputs.qt_package == 'true'
         with:
           name: retro-linux-x86_64-${{ matrix.distro }}
           path: |
@@ -84,8 +332,10 @@ jobs:
             dist/SHA256SUMS
           if-no-files-found: error
 
-  runtime:
-    needs: linux
+  qt-runtime:
+    name: Retro · clean install · ${{ matrix.distro }}
+    needs: [changes, qt]
+    if: needs.changes.outputs.qt_package == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -96,7 +346,6 @@ jobs:
             image: debian:trixie-slim
           - distro: arch-linux
             image: archlinux:base
-    name: Clean install · ${{ matrix.distro }}
     container:
       image: ${{ matrix.image }}
       # Closed programs stay as zombies without an init to reap them.
@@ -136,3 +385,18 @@ jobs:
           touch "$HOME/games/Sample.demo"
           printf '%s\n' '{"systems":[{"id":"demo","name":"Demo","directory":"games","extensions":["demo"],"emulator":{"program":"/usr/bin/test","arguments":["-f","{file.path}"]}}]}' > "$HOME/library.json"
           ./retro --config "$HOME/library.json" --launch Sample
+
+  passed:
+    # One name to require, whatever a change needed.
+    name: All checks passed
+    if: always()
+    needs: [changes, rift-ui, rift-core, rift-desktop, rift-package, rift-runtime, qt, qt-runtime]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail if any check did
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *" failure "* | *" cancelled "*) exit 1 ;; esac
