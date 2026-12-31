@@ -22,6 +22,7 @@ use super::matching::{Evidence, Owned, matches, without_doubles};
 use super::opinion::{Count, Kept, Review, key, reason, suits};
 use super::setup::{self, Installed, Need};
 use super::{Project, identify, store, values};
+use crate::Quiet;
 use crate::emulators::host::Host;
 use crate::emulators::installation::program_runs;
 use crate::emulators::jobs::{Progress, describe};
@@ -1019,7 +1020,8 @@ impl Manager {
                 let gh = self.host.find("gh").ok_or("The GitHub tool is gone.")?;
                 let mut command = tokio::process::Command::new(gh);
                 let output = command.args(["auth", "token", "--hostname", "github.com"]);
-                let output = output.stdin(std::process::Stdio::null()).output().await;
+                let output = output.stdin(std::process::Stdio::null()).quiet().output();
+                let output = output.await;
                 let output = output.map_err(|e| e.to_string())?;
                 let token = String::from_utf8_lossy(&output.stdout).trim().to_owned();
                 if !output.status.success() || token.is_empty() {

@@ -136,8 +136,12 @@ impl Lock {
                 .open(path)
             {
                 Ok(file) => return Ok(Self { _file: file }),
-                Err(e) if e.raw_os_error() == Some(32) => {
+                // In use, or closed just now and still being deleted.
+                Err(e) if matches!(e.raw_os_error(), Some(32 | 5)) => {
                     if start.elapsed() >= wait {
+                        if e.raw_os_error() == Some(5) {
+                            return Err(e);
+                        }
                         return Err(io::Error::new(
                             io::ErrorKind::WouldBlock,
                             "the file is in use",

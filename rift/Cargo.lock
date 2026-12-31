@@ -3011,7 +3011,7 @@ dependencies = [
 
 [[package]]
 name = "rift"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "cairo-rs",
  "gtk",
@@ -3033,7 +3033,7 @@ dependencies = [
 
 [[package]]
 name = "rift-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "crc32fast",

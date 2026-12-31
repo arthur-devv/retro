@@ -30,6 +30,31 @@ pub mod titles;
 pub use emulators::host::Host;
 pub use engine::{Engine, Event};
 
+/// Windows opens a console window for every console program a windowed one
+/// starts. Helpers such as tar work without it.
+pub(crate) trait Quiet {
+    fn quiet(&mut self) -> &mut Self;
+}
+
+impl Quiet for std::process::Command {
+    fn quiet(&mut self) -> &mut Self {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+            self.creation_flags(CREATE_NO_WINDOW);
+        }
+        self
+    }
+}
+
+impl Quiet for tokio::process::Command {
+    fn quiet(&mut self) -> &mut Self {
+        self.as_std_mut().quiet();
+        self
+    }
+}
+
 #[cfg(unix)]
 fn available_space(folder: &std::path::Path) -> Option<u64> {
     rustix::fs::statvfs(folder)

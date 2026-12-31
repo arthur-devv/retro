@@ -17,7 +17,13 @@ def run(*args):
 
 def check_app(exe, config):
     print(f"Checking {exe}", flush=True)
-    run(exe, "--version")
+    header = exe.read_bytes()[:4096]
+    pe = int.from_bytes(header[0x3C:0x40], "little")
+    if int.from_bytes(header[pe + 92:pe + 94], "little") != 2:
+        raise RuntimeError("Rift is not a windowed program and would open a terminal")
+    version = subprocess.run([exe, "--version"], check=True, timeout=120, capture_output=True, text=True)
+    if not version.stdout.startswith("rift "):
+        raise RuntimeError("Rift does not print to a redirected output")
     run(exe, "--config", config, "--check")
     # WebView2 debugging is scoped to this process on the isolated runner.
     env = dict(os.environ, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222",
