@@ -24,7 +24,10 @@ jobs:
             image: archlinux:base
     name: ${{ matrix.distro }} · Linux x86_64
     runs-on: ubuntu-24.04
-    container: ${{ matrix.image }}
+    container:
+      image: ${{ matrix.image }}
+      # Closed programs stay as zombies without an init to reap them.
+      options: --init
     timeout-minutes: 15
     env:
       LANG: C.UTF-8
@@ -94,7 +97,10 @@ jobs:
           - distro: arch-linux
             image: archlinux:base
     name: Clean install · ${{ matrix.distro }}
-    container: ${{ matrix.image }}
+    container:
+      image: ${{ matrix.image }}
+      # Closed programs stay as zombies without an init to reap them.
+      options: --init
     steps:
       - name: Install Arch runtime
         if: matrix.distro == 'arch-linux'

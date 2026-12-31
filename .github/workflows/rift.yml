@@ -17,7 +17,10 @@ jobs:
     name: Rift · build and test
     runs-on: ubuntu-24.04
     # The oldest supported system, so that the program also runs on newer ones.
-    container: debian:trixie-slim
+    container:
+      image: debian:trixie-slim
+      # Closed programs stay as zombies without an init to reap them.
+      options: --init
     timeout-minutes: 45
     env:
       LANG: C.UTF-8
@@ -75,7 +78,10 @@ jobs:
           - distro: arch-linux
             image: archlinux:base
     name: Rift · clean install · ${{ matrix.distro }}
-    container: ${{ matrix.image }}
+    container:
+      image: ${{ matrix.image }}
+      # Closed programs stay as zombies without an init to reap them.
+      options: --init
     steps:
       - name: Install Arch runtime
         if: matrix.distro == 'arch-linux'
