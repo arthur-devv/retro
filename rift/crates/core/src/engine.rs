@@ -427,7 +427,7 @@ impl Engine {
         let state = self.state();
         Snapshot {
             version: VERSION.into(),
-            beta: is_beta(VERSION),
+            beta: is_beta(),
             controller: state.controller.0.clone(),
             games: self.views(&state),
             consoles: state.library.consoles.clone(),

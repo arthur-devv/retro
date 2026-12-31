@@ -176,10 +176,18 @@ function Footer() {
   const version = useRift((s) => s.version);
   return (
     <footer className="flex shrink-0 flex-col gap-14 px-12 pt-10 pb-16">
+      <button
+        data-nav
+        onClick={() => ipc.openWebsite("https://arthur-devv.github.io/rift/submit/").catch(complain)}
+        className="-mb-4 flex h-40 items-center justify-center gap-9 rounded-button border border-stroke bg-surface-soft font-semibold text-mid transition duration-150 hover:border-accent hover:bg-surface-up hover:text-text focus:border-accent focus:text-text active:scale-98"
+      >
+        <Icon name="add" className="size-16 text-accent" />
+        Submit a Recomp
+      </button>
       {/* It leads nowhere until there is a place for it to lead to. */}
       <button
         data-nav
-        onClick={() => toast("Thank you! There is no way to support Rift yet.")}
+        onClick={() => toast("Thank you for supporting Rift! More ways to support the project are coming soon.")}
         className="group flex h-40 items-center justify-center gap-9 rounded-button border border-purple/45 bg-linear-to-r from-accent/20 to-purple/28 font-semibold transition duration-150 hover:border-purple hover:from-accent/30 hover:to-purple/42 focus:border-text active:scale-98"
       >
         <Icon name="heart" className="size-16 text-[#ff7aa8] transition-transform duration-200 group-hover:scale-115" />

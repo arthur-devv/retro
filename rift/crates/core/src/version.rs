@@ -1,12 +1,24 @@
-//! Which release this is, from the version of the workspace.
+//! Which release this is, as the manifest of the workspace says.
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+const MANIFEST: &str = include_str!("../../../Cargo.toml");
 
-/// Everything before 1.0, and any version that says it is not final, such as
-/// 1.2.0-beta.1.
-pub fn is_beta(version: &str) -> bool {
-    let version = version.split('+').next().unwrap_or_default();
-    version.starts_with("0.") || version.contains('-')
+/// Whether this release is published as a beta.
+pub fn is_beta() -> bool {
+    channel(MANIFEST) == Some("beta")
+}
+
+/// The `channel` under `[workspace.metadata.release]`.
+fn channel(manifest: &str) -> Option<&str> {
+    manifest
+        .lines()
+        .map(str::trim)
+        .skip_while(|line| *line != "[workspace.metadata.release]")
+        .skip(1)
+        .take_while(|line| !line.starts_with('['))
+        .filter_map(|line| line.split_once('='))
+        .find(|(name, _)| name.trim() == "channel")
+        .map(|(_, value)| value.trim().trim_matches('"'))
 }
 
 #[cfg(test)]
@@ -14,12 +26,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn says_which_releases_are_a_beta() {
-        for beta in ["0.1.1", "0.9.0+build", "1.0.0-beta.1", "2.0.0-rc.1"] {
-            assert!(is_beta(beta), "{beta}");
-        }
-        for done in ["1.0.0", "1.0.0+linux-x86", "10.2.3"] {
-            assert!(!is_beta(done), "{done}");
-        }
+    fn this_release_says_what_it_is() {
+        assert!(matches!(channel(MANIFEST), Some("beta" | "stable")));
+    }
+
+    #[test]
+    fn only_the_release_channel_counts() {
+        let manifest = |channel: &str| {
+            format!(
+                "[workspace.package]\nversion = \"0.2.0\"\n\n\
+                 [workspace.metadata.release]\nchannel = \"{channel}\"\n\n[profile.release]\n"
+            )
+        };
+        assert_eq!(channel(&manifest("beta")), Some("beta"));
+        assert_eq!(channel(&manifest("stable")), Some("stable"));
+        let elsewhere = "[workspace.metadata.release]\n[other]\nchannel = \"beta\"";
+        assert_eq!(channel(elsewhere), None);
+        assert_eq!(channel("version = \"0.1.0-beta.1\""), None);
     }
 }

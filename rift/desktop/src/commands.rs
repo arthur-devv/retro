@@ -132,7 +132,8 @@ pub fn pick_program(app: AppHandle) -> Option<String> {
     Some(file.into_path().ok()?.to_string_lossy().into_owned())
 }
 
-const PAGES: [&str; 5] = [
+const PAGES: [&str; 6] = [
+    "https://arthur-devv.github.io/rift/submit/",
     "https://github.com/arthur-devv/rift",
     "https://github.com/arthur-devv/rift/releases",
     "https://github.com/arthur-devv/rift/issues/new/choose",
