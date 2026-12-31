@@ -54,6 +54,9 @@ export function platform(name: string): System | undefined {
   if (/\b(mac(os|osx)?|darwin|osx)\b/i.test(file)) return 'macOS';
 }
 
+// Rift's Windows ZIP is named for its architecture only: Rift_VERSION_x64-portable.zip.
+const windowsPortable = /^rift[-_. ].*x64-portable\.zip$/i;
+
 export function installers(release: Release, os: System) {
   return release.assets.filter(
     ({ state, name, browser_download_url }) =>
@@ -62,6 +65,6 @@ export function installers(release: Release, os: System) {
         browser_download_url,
       ) &&
       /^rift[-_. ]/i.test(name) &&
-      platform(name) === os,
+      (windowsPortable.test(name) ? 'Windows' : platform(name)) === os,
   );
 }

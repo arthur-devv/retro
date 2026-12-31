@@ -82,3 +82,18 @@ test('only official platform packages are offered', () => {
   assert.deepEqual(installers({ assets }, 'Windows'), assets.slice(2, 4));
   assert.deepEqual(installers({ assets }, 'macOS'), [assets[4]]);
 });
+
+test('a Windows release offers the installer and the portable ZIP', () => {
+  const names = [
+    'rift-0.2.0-linux-x86_64.tar.gz',
+    'SHA256SUMS',
+    'Rift_0.2.0_x64-setup.exe',
+    'Rift_0.2.0_x64-portable.zip',
+    'SHA256SUMS-windows',
+  ];
+  const assets = names.map((name) => release(name, '2027-01-01').assets[0]);
+  const found = { ...release('', '2027-01-01'), assets };
+  assert.equal(latest([found], 'Windows'), found);
+  assert.deepEqual(installers(found, 'Windows'), assets.slice(2, 4));
+  assert.deepEqual(installers(found, 'Linux'), [assets[0]]);
+});
