@@ -1,0 +1,152 @@
+---
+import { Download, ArrowUpRight, X } from '@lucide/astro';
+import { repo } from './links';
+import { systems } from './releases';
+---
+
+<div class="actions">
+  <a id="primary" class="button primary" href="#download">
+    <Download size={20} />
+    <span>Download Rift</span>
+  </a>
+  <a class="button" href={repo}>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 .3a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.23c-3.34.73-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.21.08 1.84 1.24 1.84 1.24 1.07 1.84 2.81 1.31 3.49 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.31-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0C17.3 4.96 18.31 5.28 18.31 5.28c.66 1.65.24 2.87.12 3.18a4.63 4.63 0 0 1 1.24 3.22c0 4.61-2.81 5.62-5.48 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.69.83.58A12 12 0 0 0 12 .3" />
+    </svg>
+    GitHub
+    <ArrowUpRight size={16} />
+  </a>
+</div>
+<div class="meta">
+  <a href="#download" id="version">
+    Select OS
+  </a>
+  <span>·</span>
+  <div class="platforms" role="group" aria-label="Choose download platform">
+    {systems.map((os) => (
+      <button data-os={os}>{os}</button>
+    ))}
+  </div>
+</div>
+<noscript>
+  <a href={repo + '/releases'}>View releases on GitHub</a>
+</noscript>
+<dialog aria-labelledby="download-heading">
+  <form method="dialog">
+    <button aria-label="Close">
+      <X />
+    </button>
+  </form>
+  <h2 id="download-heading">Download Rift</h2>
+  <p id="status" role="status">
+    Checking GitHub…
+  </p>
+  <div class="systems">
+    {systems.map((os) => (
+      <button data-os={os}>{os}</button>
+    ))}
+  </div>
+  <div id="files" aria-live="polite"></div>
+  <p>
+    <a href={repo + '/blob/main/docs/INSTALL.md'}>Installation guide ↗</a> ·{' '}
+    <a href={repo + '/releases'}>GitHub releases ↗</a>
+  </p>
+  <details hidden>
+    <summary>Release notes</summary>
+    <div id="notes"></div>
+  </details>
+</dialog>
+<script>
+  import { repo } from './links';
+  import { latest, detect, published, installers, type System, type Release } from './releases';
+  const dialog = document.querySelector('dialog')!;
+  const primary = document.querySelector<HTMLAnchorElement>('#primary')!;
+  const status = document.querySelector('#status')!;
+  const version = document.querySelector('#version')!;
+  const files = document.querySelector('#files')!;
+  const details = document.querySelector('details')!;
+  const buttons = document.querySelectorAll<HTMLButtonElement>('[data-os]');
+  let system =
+    navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1
+      ? undefined
+      : detect(navigator.userAgent);
+  let releases: Release[] | undefined;
+  const notes = document.querySelector('#notes')!;
+  function render() {
+    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.os === system)));
+    if (!releases) return;
+    files.replaceChildren();
+    notes.replaceChildren();
+    primary.href = '#download';
+    const label = primary.querySelector('span')!;
+    const release = system && latest(releases, system);
+    details.hidden = !release;
+    if (!release || !system) {
+      version.textContent = 'Downloads';
+      label.textContent = system ? system + ' · Coming Soon' : 'Download Rift';
+      status.textContent = system ? 'No published build yet.' : 'Select your operating system.';
+      if (system) files.textContent = system + ' · Coming Soon';
+      return;
+    }
+    const name = release.tag_name.replace(/^rift-/i, '') + (release.prerelease ? ' beta' : '');
+    status.textContent = system + ' · ' + name;
+    version.textContent = name + ' · Release notes';
+    const builds = installers(release, system);
+    label.textContent = 'Download for ' + system;
+    if (builds.length === 1) primary.href = builds[0].browser_download_url;
+    // Keep markup from GitHub inert while making plain-text notes readable.
+
+    for (const line of (release.body || 'No notes were published.').split(/\r?\n/)) {
+      const row = document.createElement(/^#{1,6} /.test(line) ? 'h3' : 'div');
+      row.textContent = line
+        .replace(/^#{1,6} |^> ?/, '')
+        .replace(/\*\*/g, '')
+        .replace(/\[([^\]]+)\]\(https?:[^)]+\)/g, '$1');
+      notes.append(row);
+    }
+    for (const build of builds) {
+      const link = document.createElement('a');
+      link.textContent = build.name;
+      link.href = build.browser_download_url;
+      link.className = 'button primary';
+      files.append(link);
+    }
+  }
+  buttons.forEach(
+    (b) =>
+      (b.onclick = () => {
+        system = b.dataset.os as System;
+        render();
+        if (!dialog.open) location.hash = 'download';
+      }),
+  );
+  function open() {
+    if (location.hash === '#download') dialog.showModal();
+    else if (dialog.open) dialog.close();
+  }
+  window.addEventListener('hashchange', open);
+  dialog.onclose = () => {
+    if (location.hash === '#download')
+      history.replaceState(null, '', location.pathname + location.search);
+  };
+  version.addEventListener('click', () => (details.open = true));
+  open();
+  render();
+  async function load() {
+    try {
+      releases = await published();
+      render();
+    } catch {
+      releases = undefined;
+      status.textContent =
+        'Couldn’t check builds. Visit GitHub releases to see available downloads.';
+      details.hidden = true;
+      files.replaceChildren();
+      buttons.forEach((b) => (b.disabled = true));
+      version.textContent = 'Check releases';
+      primary.href = repo + '/releases';
+      primary.querySelector('span')!.textContent = 'View releases';
+    }
+  }
+  load();
+</script>
