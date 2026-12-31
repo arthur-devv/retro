@@ -89,11 +89,26 @@ A checksum confirms that the download matches the published file. Review the aut
 | Switch between Home, Library and Discover | Q / E | Left / right shoulder |
 | Page up or down | Page Up / Page Down | Left / right trigger |
 
-Press `/` to search. Open **Show** to choose Favourites, Not started, Playing, Beaten or Mastered. Select the same option again to clear it. **Settings → More filters…** combines filters such as genre and decade. **All consoles** lists your systems by release year, oldest first. With a menu open, use Q/E or LB/RB to switch menus. In the game grid, click to open details or right-click to play. On the Home game cards, click to resume or right-click for details. Click the time-to-beat estimate on a game page to enter a value such as `8h 30m`, `90m` or `2.5h`.
+Press `/` to search. Open **Show** to choose Favourites, Not started, Playing, Beaten or Mastered. Select the same option again to clear it. **Settings → Game Library → More filters** combines filters such as genre and decade. **All consoles** lists your systems by release year, oldest first. With a menu open, use Q/E or LB/RB to switch menus. In the game grid, click to open details or right-click to play. On the Home game cards, click to resume or right-click for details. Click the time-to-beat estimate on a game page to enter a value such as `8h 30m`, `90m` or `2.5h`.
 
 The library is sorted by status. Press **S** in the game grid to cycle through the other orders. **Status** shows the games you are playing first, then not started, beaten and mastered. Each group is in order of series, then release. **New to Library** shows newer files first, using file modification time rather than the game's release date.
 
-If A and B feel reversed, use `--pad-test` to identify the SDL names. Edit `pad.json` in the configuration directory and restart Rift. For example, set `"a": "escape"` and `"b": "return"` to swap them. Use an empty string to unbind a button.
+**Settings → Controllers** shows the connected controller and what each button does. If A and B feel reversed, use `--pad-test` to identify the SDL names. Edit `pad.json` in the configuration directory and restart Rift. For example, set `"a": "escape"` and `"b": "return"` to swap them. Use an empty string to unbind a button.
+
+## Settings
+
+Select the gear at the top right or press the comma key. In Settings, **Q** / **E** or LB / RB switch categories. **Back**, Esc or B returns to the page you came from. Changes are saved at once.
+
+| Category | What is there |
+| --- | --- |
+| General | Frame rate over games, and what this computer has |
+| Appearance | Cover size and portrait covers |
+| Game Library | Sorting, refreshing, filters, collections and missing games |
+| Emulation | Fullscreen play and your emulators |
+| Native Gaming | Native versions, Discover, your GitHub account, Proton and Wine |
+| Controllers | The connected controller and its buttons |
+| Downloads | Daily update checks, available updates and running installs |
+| About Rift | Version, release notes and problem reports |
 
 ## Command line
 
@@ -136,11 +151,11 @@ See [artwork sources and credits](ASSET-OWNERSHIP.md#artwork). Third-party artwo
 
 Covers are shown at 2:3. Rift uses, in order: the cover you chose, a portrait it fetched, the scan of the box, and the imported cover. A picture close to 2:3 is trimmed slightly to fit. Any other shape is shown whole over a blurred copy of itself. Your files are never changed.
 
-The library shows four whole rows. Choose from two to six under **Settings → Cover size** or with `+` and `-`. Press the comma key to open Settings directly.
+The library shows four whole rows. Choose from two to six under **Settings → Appearance** or with `+` and `-`. Press the comma key to open or close Settings.
 
 ### Portrait covers from SteamGridDB
 
-Select **Find portrait covers**, enter the API key from [your SteamGridDB preferences](https://www.steamgriddb.com/profile/preferences/api) and start. Rift sends the names of the games that have no portrait artwork, and uses a result only when the name matches and the release year, if both are known, is within three years.
+Select **Settings → Appearance → Portrait covers**, enter the API key from [your SteamGridDB preferences](https://www.steamgriddb.com/profile/preferences/api) and start. Rift sends the names of the games that have no portrait artwork, and uses a result only when the name matches and the release year, if both are known, is within three years.
 
 Each cover is downloaded once to `covers/portraits/` in the configuration directory. Existing artwork is kept. Games with no match are recorded in `portraits.json` and tried again after 30 days. New games are looked for at startup and after a refresh. The key is stored in `steamgriddb.json`, readable only by your user; delete that file to stop.
 

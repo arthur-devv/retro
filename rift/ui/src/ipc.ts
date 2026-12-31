@@ -136,6 +136,10 @@ export const collections = () => invoke<Collections>("collections");
 export const releases = (query: ReleaseQuery) => invoke<Releases>("releases", { query });
 export const decide = (release: string, decision: Decision) => invoke<void>("decide", { release, decision });
 
+/** Each button of the controller, and the key it stands for. */
+export const buttonMap = () => invoke<Record<string, string>>("button_map");
+export const openButtonMap = () => invoke<void>("open_button_map");
+
 export const keyMap = () => invoke<Record<string, string>>("key_map");
 
 export const onEvent = (handler: (event: Event) => void) => listen<Event>("rift", (e) => handler(e.payload));

@@ -413,13 +413,21 @@ backups: Array<Backup>, };
 
 export type ProjectChange = { "type": "input", id: string, path: string | null, } | { "type": "option", id: string, on: boolean, } | { "type": "setting", id: string, value: string, } | { "type": "binding", key: string, value: string, };
 
-export type Snapshot = { games: Array<Game>, consoles: Array<Console>, facets: Facets, running: Running | null, refreshing: boolean, error: string, emulators: Emulators, portraits: Portraits, iidb: Iidb, ports: Ports, projects: Projects, };
+export type Snapshot = { version: string, 
+/**
+ * This release is not a final one.
+ */
+beta: boolean, 
+/**
+ * The name of the connected controller, or empty.
+ */
+controller: string, games: Array<Game>, consoles: Array<Console>, facets: Facets, running: Running | null, refreshing: boolean, error: string, emulators: Emulators, portraits: Portraits, iidb: Iidb, ports: Ports, projects: Projects, };
 
 export type ProblemKind = "failed" | "notInstalled" | "missingFirmware" | "needsInstall" | "missingLicence";
 
 export type Problem = { kind: ProblemKind, message: string, };
 
-export type Event = { "type": "libraryChanged" } | { "type": "gamesChanged", games: Array<Game>, } | { "type": "runningChanged", running: Running | null, } | { "type": "refreshingChanged", refreshing: boolean, } | { "type": "emulatorsChanged", emulators: Emulators, } | { "type": "portsChanged", ports: Ports, } | { "type": "projectsChanged", projects: Projects, } | { "type": "performanceChanged", performance: Performance, } | { "type": "portraitsChanged", portraits: Portraits, } | { "type": "iidbChanged", iidb: Iidb, } | { "type": "collectionsChanged" } | { "type": "launchProblem", game: string, option: string, 
+export type Event = { "type": "libraryChanged" } | { "type": "gamesChanged", games: Array<Game>, } | { "type": "runningChanged", running: Running | null, } | { "type": "refreshingChanged", refreshing: boolean, } | { "type": "emulatorsChanged", emulators: Emulators, } | { "type": "portsChanged", ports: Ports, } | { "type": "projectsChanged", projects: Projects, } | { "type": "performanceChanged", performance: Performance, } | { "type": "portraitsChanged", portraits: Portraits, } | { "type": "iidbChanged", iidb: Iidb, } | { "type": "controllerChanged", name: string, } | { "type": "collectionsChanged" } | { "type": "launchProblem", game: string, option: string, 
 /**
  * The emulator it is about, or empty.
  */

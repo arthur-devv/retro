@@ -38,6 +38,7 @@ use crate::saves::{Reason, Saves};
 use crate::session::{self, Exit, Handle};
 use crate::state_file;
 use crate::store::{LastSession, Outcome, Progress, Session, Status, Store, StoreError};
+use crate::version::{VERSION, is_beta};
 
 pub use ports::{Importable, PortDetails};
 
@@ -118,6 +119,11 @@ pub struct Running {
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
+    pub version: String,
+    /// This release is not a final one.
+    pub beta: bool,
+    /// The name of the connected controller, or empty.
+    pub controller: String,
     pub games: Vec<Game>,
     pub consoles: Vec<Console>,
     pub facets: Facets,
@@ -167,6 +173,10 @@ pub enum Event {
     IidbChanged {
         iidb: Iidb,
     },
+    /// A controller was connected or, with an empty name, removed.
+    ControllerChanged {
+        name: String,
+    },
     /// What is in the collections, or what you decided about it.
     CollectionsChanged,
     LaunchProblem {
@@ -201,7 +211,8 @@ struct State {
     active: Option<Active>,
     refreshing: bool,
     error: String,
-    controller: String,
+    /// The name of the connected one, and SDL's mapping of it.
+    controller: (String, String),
     seen: Option<SystemTime>,
 }
 
@@ -337,7 +348,7 @@ impl Engine {
                     active: None,
                     refreshing: false,
                     error,
-                    controller: String::new(),
+                    controller: Default::default(),
                     seen: modified(&state_path),
                 }),
                 host,
@@ -415,6 +426,9 @@ impl Engine {
     pub fn snapshot(&self) -> Snapshot {
         let state = self.state();
         Snapshot {
+            version: VERSION.into(),
+            beta: is_beta(VERSION),
+            controller: state.controller.0.clone(),
             games: self.views(&state),
             consoles: state.library.consoles.clone(),
             facets: facets(&state.library),
@@ -822,10 +836,11 @@ impl Engine {
 
     // ── playing ──────────────────────────────────────────────────────
 
-    /// SDL's mapping of the connected controller, for emulators without
-    /// defaults of their own.
-    pub fn set_controller(&self, mapping: String) {
-        self.state().controller = mapping;
+    /// The name of the connected controller, or nothing, and SDL's mapping of
+    /// it, for emulators without defaults of their own.
+    pub fn set_controller(&self, name: String, mapping: String) {
+        self.state().controller = (name.clone(), mapping);
+        self.emit(Event::ControllerChanged { name });
     }
 
     pub fn is_playing(&self) -> bool {
@@ -891,7 +906,7 @@ impl Engine {
                 .and_then(Value::as_bool)
                 .unwrap_or(true),
             ignore_firmware,
-            controller: state.controller.clone(),
+            controller: state.controller.1.clone(),
         };
         Ok((launch::emulation(game, &options, &self.host)?, false))
     }
