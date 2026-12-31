@@ -12,6 +12,7 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://arthur-devv.github.io/rift/">Official website</a></strong> ·
   <a href="docs/GUIDE.md">Docs</a> ·
   <a href="https://github.com/arthur-devv/rift/discussions">Discussions</a> ·
   <a href="https://github.com/arthur-devv/rift/issues/new/choose">Report a bug</a>

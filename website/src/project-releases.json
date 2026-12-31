@@ -1,0 +1,211 @@
+{
+  "soh": {
+    "website": "https://github.com/HarbourMasters/Shipwright",
+    "url": "https://github.com/HarbourMasters/Shipwright/releases/tag/9.3.3",
+    "prerelease": false,
+    "assets": [
+      "SoH-Dewey-Delta-Mac.zip",
+      "SoH-Dewey-Delta-Win64.zip",
+      "SoH-Dewey-Delta.appimage"
+    ]
+  },
+  "zelda64recomp": {
+    "website": "https://github.com/Zelda64Recomp/Zelda64Recomp",
+    "url": "https://github.com/Zelda64Recomp/Zelda64Recomp/releases/tag/v1.2.2",
+    "prerelease": false,
+    "assets": [
+      "Zelda64Recompiled-v1.2.2-Linux-ARM64.zip",
+      "Zelda64Recompiled-v1.2.2-Linux-Flatpak-X64.zip",
+      "Zelda64Recompiled-v1.2.2-Linux-X64.zip",
+      "Zelda64Recompiled-v1.2.2-macOS.zip",
+      "Zelda64Recompiled-v1.2.2-Windows.zip"
+    ]
+  },
+  "2ship": {
+    "website": "https://github.com/2ship2harkinian/2ship2harkinian",
+    "url": "https://github.com/2ship2harkinian/2ship2harkinian/releases/tag/5.0.1",
+    "prerelease": false,
+    "assets": [
+      "2Ship-Battler-Bravo-Linux.zip",
+      "2Ship-Battler-Bravo-Mac.zip",
+      "2Ship-Battler-Bravo-Win64.zip"
+    ]
+  },
+  "ghostship": {
+    "website": "https://github.com/HarbourMasters/Ghostship",
+    "url": "https://github.com/HarbourMasters/Ghostship/releases/tag/3.0.0",
+    "prerelease": false,
+    "assets": [
+      "Nautilus-Alfa-Android.zip",
+      "Nautilus-Alfa-iOS.zip",
+      "Nautilus-Alfa-Linux.zip",
+      "Nautilus-Alfa-Mac.zip",
+      "Nautilus-Alfa-Win64.zip"
+    ]
+  },
+  "spaghettikart": {
+    "website": "https://github.com/HarbourMasters/SpaghettiKart",
+    "url": "https://github.com/HarbourMasters/SpaghettiKart/releases/tag/1.0.0",
+    "prerelease": false,
+    "assets": [
+      "spaghetti-linux.zip",
+      "spaghetti-mac-arm64.zip",
+      "spaghetti-mac-intel-x64.zip",
+      "spaghetti-windows.zip"
+    ]
+  },
+  "starfox64recomp": {
+    "website": "https://github.com/sonicdcer/Starfox64Recomp",
+    "url": "https://github.com/sonicdcer/Starfox64Recomp/releases/tag/1.0.3",
+    "prerelease": false,
+    "assets": [
+      "SF64Recomp-Dev-Cheats.zip",
+      "Starfox64Recompiled-v1.0.3-Flatpak-X64-Release.zip",
+      "Starfox64Recompiled-v1.0.3-Linux-ARM64-Release.zip",
+      "Starfox64Recompiled-v1.0.3-Linux-X64-Release.zip",
+      "Starfox64Recompiled-v1.0.3-macOS-Release.zip",
+      "Starfox64Recompiled-v1.0.3-Windows-RelWithDebInfo.zip"
+    ]
+  },
+  "battleship": {
+    "website": "https://github.com/JRickey/BattleShip",
+    "url": "https://github.com/JRickey/BattleShip/releases/tag/v1.6",
+    "prerelease": false,
+    "assets": [
+      "BattleShip-android-armeabi-v7a.apk",
+      "BattleShip-android.apk",
+      "BattleShip-JP-windows.zip",
+      "BattleShip-JP-x86_64.AppImage",
+      "BattleShip-JP.dmg",
+      "BattleShip-windows.zip",
+      "BattleShip-x86_64.AppImage",
+      "BattleShip.dmg",
+      "SHA256SUMS.txt"
+    ]
+  },
+  "banjorecomp": {
+    "website": "https://github.com/BanjoRecomp/BanjoRecomp",
+    "url": "https://github.com/BanjoRecomp/BanjoRecomp/releases/tag/v1.0.2",
+    "prerelease": false,
+    "assets": [
+      "BanjoRecompiled-v1.0.2-Linux-ARM64.tar.gz",
+      "BanjoRecompiled-v1.0.2-Linux-Flatpak-X64.zip",
+      "BanjoRecompiled-v1.0.2-Linux-X64.tar.gz",
+      "BanjoRecompiled-v1.0.2-macOS.zip",
+      "BanjoRecompiled-v1.0.2-Windows.zip"
+    ]
+  },
+  "dusklight": {
+    "website": "https://github.com/TwilitRealm/dusklight",
+    "url": "https://github.com/TwilitRealm/dusklight/releases/tag/v2.0.4",
+    "prerelease": false,
+    "assets": [
+      "Dusklight-v2.0.4-android-arm64.apk",
+      "Dusklight-v2.0.4-ios-arm64.ipa",
+      "Dusklight-v2.0.4-linux-arm64.AppImage",
+      "Dusklight-v2.0.4-linux-x86_64.AppImage",
+      "Dusklight-v2.0.4-macos-arm64.zip",
+      "Dusklight-v2.0.4-macos-x86_64.zip",
+      "Dusklight-v2.0.4-win32-arm64.zip",
+      "Dusklight-v2.0.4-win32-x86_64.zip"
+    ]
+  },
+  "wwhd": {
+    "website": "https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp",
+    "url": "https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp/releases/tag/devel-build",
+    "prerelease": true,
+    "assets": [
+      "SHA256SUMS.txt",
+      "WindWakerHD-v0.6.3-devel.3fdacdfd-android-arm64.apk",
+      "WindWakerHD-v0.6.3-devel.3fdacdfd-android-x86_64.apk",
+      "WindWakerHD-v0.6.3-devel.3fdacdfd-linux-aarch64.AppImage",
+      "WindWakerHD-v0.6.3-devel.3fdacdfd-linux-aarch64.zip",
+      "WindWakerHD-v0.6.3-devel.3fdacdfd-linux-x86_64.AppImage",
+      "WindWakerHD-v0.6.3-devel.3fdacdfd-linux-x86_64.zip",
+      "WindWakerHD-v0.6.3-devel.3fdacdfd-macos-arm64.zip",
+      "WindWakerHD-v0.6.3-devel.3fdacdfd-windows-arm64.zip",
+      "WindWakerHD-v0.6.3-devel.3fdacdfd-windows-x86_64.zip"
+    ]
+  },
+  "odysseyrecomp": {
+    "website": "https://github.com/rwwo8/OdysseyRecomp",
+    "url": "https://github.com/rwwo8/OdysseyRecomp/releases/tag/0.3.1",
+    "prerelease": false,
+    "assets": [
+      "Odyssey.Recomp-0.3.1-linux-x86_64.tar.gz",
+      "Odyssey.Recomp-0.3.1-windows.zip"
+    ]
+  },
+  "opengoal": {
+    "website": "https://opengoal.dev/",
+    "url": "https://github.com/open-goal/launcher/releases/tag/v2.13.3",
+    "prerelease": false,
+    "assets": [
+      "latest.json",
+      "OpenGOAL-Launcher_2.13.3_aarch64.app.tar.gz",
+      "OpenGOAL-Launcher_2.13.3_aarch64.app.tar.gz.sig",
+      "OpenGOAL-Launcher_2.13.3_aarch64.dmg",
+      "OpenGOAL-Launcher_2.13.3_amd64.AppImage",
+      "OpenGOAL-Launcher_2.13.3_amd64.AppImage.sig",
+      "OpenGOAL-Launcher_2.13.3_amd64.AppImage.tar.gz",
+      "OpenGOAL-Launcher_2.13.3_amd64.AppImage.tar.gz.sig",
+      "OpenGOAL-Launcher_2.13.3_amd64.deb",
+      "OpenGOAL-Launcher_2.13.3_amd64.deb.sig",
+      "OpenGOAL-Launcher_2.13.3_x64.app.tar.gz",
+      "OpenGOAL-Launcher_2.13.3_x64.app.tar.gz.sig",
+      "OpenGOAL-Launcher_2.13.3_x64.dmg",
+      "OpenGOAL-Launcher_2.13.3_x64_en-US.msi",
+      "OpenGOAL-Launcher_2.13.3_x64_en-US.msi.sig",
+      "OpenGOAL-Launcher_2.13.3_x64_en-US.msi.zip",
+      "OpenGOAL-Launcher_2.13.3_x64_en-US.msi.zip.sig"
+    ]
+  },
+  "opence": {
+    "website": "https://github.com/OpenCommunityEdition/OpenCE",
+    "url": "https://github.com/OpenCommunityEdition/OpenCE/releases/tag/build-706",
+    "prerelease": false,
+    "assets": [
+      "halo-android-debug.zip",
+      "halo-android-release.zip",
+      "halo-linux-debug.zip",
+      "halo-linux-release.zip",
+      "halo-web-debug.zip",
+      "halo-web-release.zip",
+      "halo-windows-debug-symbols.zip",
+      "halo-windows-debug.zip",
+      "halo-windows-release-symbols.zip",
+      "halo-windows-release.zip",
+      "SHA256SUMS",
+      "SHA256SUMS.sig"
+    ]
+  },
+  "unleashedrecomp": {
+    "website": "https://github.com/hedge-dev/UnleashedRecomp",
+    "url": "https://github.com/hedge-dev/UnleashedRecomp/releases/tag/v1.0.3",
+    "prerelease": false,
+    "assets": [
+      "UnleashedRecomp-Flatpak.zip",
+      "UnleashedRecomp-Windows.zip"
+    ]
+  },
+  "starship": {
+    "website": "https://github.com/HarbourMasters/Starship",
+    "url": "https://github.com/HarbourMasters/Starship/releases/tag/v2.0.0",
+    "prerelease": false,
+    "assets": [
+      "Starship-Barnard-Alfa-Linux.zip",
+      "Starship-Barnard-Alfa-Switch.zip",
+      "Starship-Barnard-Alfa-Windows.zip"
+    ]
+  },
+  "lmrecomp": {
+    "website": "https://github.com/rob646464/luigis-mansion-recompiled",
+    "url": "https://github.com/rob646464/luigis-mansion-recompiled/releases/tag/v1.1.8",
+    "prerelease": false,
+    "assets": [
+      "LuigisMansionRecompiled-1.1.8-linux-x86_64.tar.gz",
+      "LuigisMansionRecompiled-1.1.8-macos-arm64.tar.gz",
+      "LuigisMansionRecompiled-1.1.8-windows-x64.zip"
+    ]
+  }
+}

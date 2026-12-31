@@ -1,0 +1,57 @@
+---
+import {
+  Sword,
+  MoonStar,
+  Castle,
+  FlagTriangleRight,
+  Orbit,
+  Swords,
+  Puzzle,
+  Eclipse,
+  Sailboat,
+  Globe,
+  Settings2,
+  Satellite,
+  Zap,
+  Ghost,
+} from '@lucide/astro';
+interface Props {
+  id: string;
+  cover: string;
+  hue: number;
+}
+const { id, cover, hue } = Astro.props;
+const symbols: Record<string, typeof Sword> = {
+  soh: Sword,
+  zelda64recomp: MoonStar,
+  '2ship': MoonStar,
+  ghostship: Castle,
+  spaghettikart: FlagTriangleRight,
+  starfox64recomp: Orbit,
+  starship: Orbit,
+  battleship: Swords,
+  banjorecomp: Puzzle,
+  dusklight: Eclipse,
+  wwhd: Sailboat,
+  odysseyrecomp: Globe,
+  opengoal: Settings2,
+  opence: Satellite,
+  unleashedrecomp: Zap,
+  lmrecomp: Ghost,
+};
+const SymbolIcon = symbols[id];
+---
+
+<div class="cover" aria-hidden="true" style={`--h:${hue}`}>
+  <svg viewBox="0 0 120 170" fill="currentColor">
+    <circle cx="60" cy="48" r="34" fill="#fff6cb" />
+    <SymbolIcon x="39" y="26" width="42" height="42" stroke-width="1.5" />
+    <path d={`M0 82 L${hue % 32} 49 62 88 100 60 120 80V170H0Z`} opacity=".65" />
+    <path d="M0 104L55 73 91 92 120 71V170H0Z" />
+    <path d="M0 80L65 114 120 92V170H0Z" fill="#060916" opacity=".7" />
+    {Array.from({ length: 6 }, (_, i) => (
+      <path d={`M0 ${110 + i * 10}H120`} stroke="#ffffff19" />
+    ))}
+  </svg>
+  <strong>{cover}</strong>
+</div>
