@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Status } from "./bindings";
 import { Menu, Picker, RoundButton } from "./controls";
-import { COVER_NAMES, COVER_ROWS, plural, STATUS_LABELS, STATUSES } from "./format";
+import { plural, STATUS_LABELS, STATUSES } from "./format";
 import { Icon } from "./icons";
 import * as ipc from "./ipc";
 import { ConsoleMark, StatusMark } from "./marks";
@@ -9,7 +9,7 @@ import { useRift } from "./store";
 import type { CatalogueMenu } from "./Catalogue";
 import { PLACES, type Place, type View } from "./view";
 
-export type MenuName = "" | "show" | "consoles" | "settings" | "filters" | CatalogueMenu;
+export type MenuName = "" | "show" | "consoles" | "filters" | CatalogueMenu;
 
 export function TopBar(props: {
   view: View;
@@ -19,7 +19,7 @@ export function TopBar(props: {
   field: RefObject<HTMLInputElement | null>;
   menu: MenuName;
   onMenu: (menu: MenuName) => void;
-  onPage: (page: "portraits" | "collections" | "missing" | "emulators" | "native" | "computer") => void;
+  onSettings: () => void;
 }) {
   const { view, onView, search, onSearch, field, menu, onMenu } = props;
   const { filters } = view;
@@ -27,9 +27,6 @@ export function TopBar(props: {
   const consoles = useRift((s) => s.consoles);
   const total = useRift((s) => s.games.size);
   const refreshing = useRift((s) => s.refreshing);
-  const missing = useRift((s) => s.emulators.requiredMissing);
-  const updates = useRift((s) => s.emulators.updates);
-  const portUpdates = useRift((s) => s.ports.updates);
   const projectUpdates = useRift((s) => s.projects.updates);
   const console = consoles.find((c) => c.shortName === filters.console);
   const close = () => onMenu("");
@@ -134,38 +131,7 @@ export function TopBar(props: {
       </>
       )}
 
-      <div className="relative">
-        <RoundButton icon="settings" label="Settings" open={menu === "settings"} onClick={() => toggle("settings")} />
-        {menu === "settings" && (
-          <Menu
-            title="Cover size"
-            className="right-0 w-242"
-            value={String(view.coverSize)}
-            onClose={close}
-            choices={[
-              ...COVER_NAMES.map((name, i) => ({ key: String(i), label: name, note: `${COVER_ROWS[i]} rows` })),
-              { key: "portraits", label: "Portrait covers…" },
-              { key: "filters", label: "More filters…" },
-              { key: "collections", label: "Collections" },
-              { key: "missing", label: "Missing Games" },
-              {
-                key: "emulators",
-                label: "Emulators",
-                note: missing ? `${missing} needed` : updates ? plural(updates, "update", "updates") : "",
-              },
-              { key: "native", label: "Native Versions", note: portUpdates ? plural(portUpdates, "update", "updates") : "" },
-              { key: "computer", label: "This Computer…" },
-            ]}
-            onPick={(key) => {
-              if (key === "filters") {
-                onView({ place: "library" });
-                onMenu("filters");
-              } else if (COVER_ROWS[Number(key)]) onView({ coverSize: Number(key) });
-              else props.onPage(key as Parameters<typeof props.onPage>[0]);
-            }}
-          />
-        )}
-      </div>
+      <RoundButton icon="settings" label="Settings" onClick={props.onSettings} />
     </header>
   );
 }

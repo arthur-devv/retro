@@ -799,7 +799,7 @@ function BindingSheet(props: { setting: SettingView; onDone: (changed: [string, 
 }
 
 /** What GitHub is asked with. */
-function AccountSheet({ onClose }: { onClose: () => void }) {
+export function AccountSheet({ onClose }: { onClose: () => void }) {
   const { account, tool } = useRift((s) => s.projects);
   const [token, setToken] = useState("");
   const [error, setError] = useState("");

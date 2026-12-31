@@ -66,7 +66,7 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 - **Your copy.** Cartridges are compared by SHA-1 in any byte order, discs only by their ID. A project that wants the game in its own folder gets a copy, never a link, because some write to it. Your file is only read.
 - **Saves.** Rift backs them up before and after playing and before an update, removal, restore or import. A backup is made only when something changed. The newest 30 made around playing are kept, and all others stay. Removing a project leaves its saves alone.
 - **Conversion.** Two formats are supported, both from RMG: Majora's Mask to Zelda 64: Recompiled and Star Fox 64 to Starfox 64: Recompiled. The save has to pass the game's own checksum. Save states are never converted.
-- **Overlay.** MangoHud is off until you turn it on under This Computer.
+- **Overlay.** MangoHud is off until you turn it on under **Settings → General**.
 
 ## Projects from GitHub
 

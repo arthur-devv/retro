@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { CollectionsPage, MissingPage, SeriesPage } from "./Collections";
-import { ComputerSheet } from "./Computer";
 import type { ProjectRow } from "./bindings";
 import { type Browse, Catalogue, CATALOGUE, CATALOGUE_MENUS, PROJECT_SORTS } from "./Catalogue";
 import { GameProjectsPage, ProjectPage } from "./Discover";
@@ -17,6 +16,7 @@ import { ConsoleMark } from "./marks";
 import { NativePage } from "./Native";
 import { PortraitChip, PortraitPrompt } from "./Portraits";
 import { LaunchProblem, StopPrompt, Toast } from "./prompts";
+import { type Category, SettingsPage } from "./Settings";
 import { toast, useGame, useQuery, useRift } from "./store";
 import { useSelected } from "./Tiles";
 import { TopBar, type MenuName } from "./TopBar";
@@ -24,15 +24,19 @@ import { PLACES, toQuery, useView, type View } from "./view";
 
 /** What covers the library. A game's page goes over all of them. */
 type Page =
-  | { name: "collections" | "missing" }
-  | { name: "series"; series: string }
-  | { name: "emulators"; id: string }
+  | { name: "settings"; category: Category }
+  /** Below these are the settings, when they led here. */
+  | { name: "collections" | "missing"; under: Page | null }
+  | { name: "series"; series: string; under: Page | null }
+  | { name: "emulators"; id: string; under: Page | null }
   /** From a game's page, it leads back to it and to what was below. */
   | { name: "native"; port: string; game: string; under: Page | null }
   | { name: "projects"; game: string; under: Page | null }
   | { name: "project"; project: ProjectRow; game: string; under: Page | null };
 
-const MENUS: MenuName[] = ["show", "consoles", "settings"];
+const MENUS: MenuName[] = ["show", "consoles"];
+/** The settings, when they are open. */
+const settingsOf = (page: Page | null) => (page?.name === "settings" ? page : null);
 
 export function App() {
   const ready = useRift((s) => s.ready);
@@ -53,7 +57,6 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
   /** Which series the collections are on, to come back to. */
   const [series, setSeries] = useState<string | null>(null);
   const [portraits, setPortraits] = useState(false);
-  const [computer, setComputer] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [projects, setProjects] = useState(CATALOGUE);
   const field = useRef<HTMLInputElement>(null);
@@ -86,7 +89,11 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
   const openEmulators = useCallback((id = "") => {
     setMenu("");
     setOpen(null);
-    setPage({ name: "emulators", id });
+    setPage((page) => ({ name: "emulators", id, under: settingsOf(page) }));
+  }, []);
+  const openSettings = useCallback(() => {
+    setMenu("");
+    setPage({ name: "settings", category: "general" });
   }, []);
   const openNative = useCallback((port = "", game = "") => {
     setMenu("");
@@ -103,8 +110,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
     setOpen(null);
     setPage((under) => ({ name: "project", project, game, under }));
   }, []);
-  const closeComputer = useCallback(() => setComputer(false), []);
-  const closePage = useCallback(() => setPage(null), []);
+  const closePage = useCallback(() => setPage((page) => (page && "under" in page ? page.under : null)), []);
   const closePortraits = useCallback(() => setPortraits(false), []);
   // Not selected in the library: coming back leads to the page it was on.
   const openOwned = useCallback((id: string) => setOpen(id), []);
@@ -114,8 +120,10 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
     if (covered) return true;
     if (key === "q" || key === "e") {
       const step = key === "e" ? 1 : menus.length - 1;
-      // In a menu these walk the menus, else the tabs.
-      if (menu) setMenu(menus[(Math.max(0, menus.indexOf(menu)) + step) % menus.length]!);
+      // In a menu these walk the menus, else the tabs. The settings are last.
+      const at = Math.max(0, menus.indexOf(menu)) + (key === "e" ? 1 : -1);
+      if (menu && !discovering && !menus[at]) repeat || openSettings();
+      else if (menu) setMenu(menus[(Math.max(0, menus.indexOf(menu)) + step) % menus.length]!);
       else onView({ place: PLACES[PLACES.indexOf(view.place) + (key === "e" ? 1 : -1)] ?? view.place });
       return true;
     }
@@ -125,7 +133,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
       return true;
     }
     if (repeat) return false;
-    if (key === ",") setMenu(menu === "settings" ? "" : "settings");
+    if (key === ",") openSettings();
     else if (key === "t") setMenu(menu ? "" : menus[0]!);
     else if (key === "F5") ipc.refresh();
     else if (key === "/") {
@@ -146,15 +154,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
 
   return (
     <div className="relative flex h-full flex-col">
-      <TopBar view={view} onView={onView} search={discovering ? projects.text : search} onSearch={discovering ? (text) => onProjects({ text }) : setSearch} field={field} menu={menu} onMenu={setMenu} onPage={(name) => {
-          setMenu("");
-          if (name === "portraits") setPortraits(true);
-          else if (name === "computer") setComputer(true);
-          else if (name === "emulators") openEmulators();
-          else if (name === "native") openNative();
-          else setPage({ name });
-        }}
-      />
+      <TopBar view={view} onView={onView} search={discovering ? projects.text : search} onSearch={discovering ? (text) => onProjects({ text }) : setSearch} field={field} menu={menu} onMenu={setMenu} onSettings={openSettings} />
       {/* Kept while a game's page is over it, so that going back is instant. */}
       <main className={`flex min-h-0 flex-1 flex-col ${covered ? "invisible" : ""}`}>
         {view.place === "home" ? (
@@ -188,6 +188,26 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
         )}
       </main>
       {menu === "filters" && <FilterPanel filters={view.filters} onChange={(filters) => onView({ filters })} onClose={() => setMenu("")} />}
+      {page?.name === "settings" && (
+        <SettingsPage
+          category={page.category}
+          onCategory={(category) => setPage({ name: "settings", category })}
+          view={view}
+          onView={onView}
+          onOpen={(place) => {
+            if (place === "portraits") setPortraits(true);
+            else if (place === "emulators") openEmulators();
+            else if (place === "native") openNative();
+            else if (place === "collections" || place === "missing") setPage({ name: place, under: page });
+            else {
+              setPage(null);
+              onView({ place: place === "discover" ? "discover" : "library" });
+              if (place === "filters") setMenu("filters");
+            }
+          }}
+          onClose={closePage}
+        />
+      )}
       {page?.name === "collections" && (
         <CollectionsPage
           active={!game}
@@ -195,13 +215,13 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
           onSelect={setSeries}
           onOpen={(name) => {
             setSeries(name);
-            setPage({ name: "series", series: name });
+            setPage({ name: "series", series: name, under: page });
           }}
           onClose={closePage}
         />
       )}
       {page?.name === "series" && (
-        <SeriesPage name={page.series} active={!game} rows={COVER_ROWS[view.coverSize]!} onOpen={openOwned} onClose={() => setPage({ name: "collections" })} />
+        <SeriesPage name={page.series} active={!game} rows={COVER_ROWS[view.coverSize]!} onOpen={openOwned} onClose={closePage} />
       )}
       {page?.name === "missing" && <MissingPage active={!game} rows={COVER_ROWS[view.coverSize]!} onOpen={openOwned} onClose={closePage} />}
       {page?.name === "emulators" && <EmulatorsPage startAt={page.id} onClose={closePage} />}
@@ -242,7 +262,6 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
       )}
       {game && <GameDetail game={game} active onNative={openNative} onProject={openProject} onDiscover={openProjects} onClose={() => setOpen(null)} onStop={() => setStopping(true)} />}
       {!covered && <PortraitChip onOpen={() => setPortraits(true)} />}
-      {computer && <ComputerSheet onClose={closeComputer} />}
       {portraits && <PortraitPrompt onClose={closePortraits} />}
       <LaunchProblem onEmulators={openEmulators} />
       {stopping && <StopPrompt onClose={closeStop} />}
