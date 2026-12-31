@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Print the licences of everything compiled into Rift."""
+
+import json
+import pathlib
+import subprocess
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+NAMES = ("licen", "copying", "notice", "copyright", "unlicense")
+
+
+def texts(folder):
+    found = [f for f in sorted(folder.iterdir()) if f.is_file() and f.name.lower().startswith(NAMES)]
+    return [f.read_text(errors="replace").strip() for f in found]
+
+
+def crates():
+    command = ["cargo", "metadata", "--locked", "--format-version=1", "--filter-platform=x86_64-unknown-linux-gnu"]
+    data = json.loads(subprocess.check_output(command, cwd=HERE))
+    packages = {p["id"]: p for p in data["packages"]}
+    nodes = {n["id"]: n for n in data["resolve"]["nodes"]}
+    todo, seen = list(data["workspace_members"]), set()
+    while todo:
+        at = todo.pop()
+        if at in seen:
+            continue
+        seen.add(at)
+        # Only what ends up in the program, not what builds or tests it.
+        todo += [d["pkg"] for d in nodes[at]["deps"] if any(k["kind"] is None for k in d["dep_kinds"])]
+    for package in (packages[i] for i in seen if packages[i]["source"]):
+        folder = pathlib.Path(package["manifest_path"]).parent
+        yield package["name"], package["version"], package["license"] or "", package["repository"] or "", texts(folder)
+
+
+def modules():
+    lock = json.loads((HERE / "ui/package-lock.json").read_text())["packages"]
+    for path, entry in lock.items():
+        # The style sheet is Tailwind's, although it only builds.
+        if path and (not entry.get("dev") or path == "node_modules/tailwindcss"):
+            folder = HERE / "ui" / path
+            package = json.loads((folder / "package.json").read_text())
+            yield package["name"], package["version"], package.get("license", ""), package.get("homepage", ""), texts(folder)
+
+
+groups, without = {}, []
+for name, version, licence, home, found in sorted([*crates(), *modules()]):
+    line = f"{name} {version} ({licence}) {home}".strip()
+    if not found:
+        without.append(line)
+    for text in found:
+        groups.setdefault(text, []).append(line)
+
+out = ["Rift contains the packages below. Each keeps its own licence."]
+if without:
+    out.append("These packages name a licence but include no text of it:\n\n" + "\n".join(without))
+out += ["\n".join(lines) + "\n\n" + text for text, lines in groups.items()]
+sys.stdout.write(("\n\n" + "=" * 78 + "\n\n").join(out) + "\n")

@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { CollectionsPage, MissingPage, SeriesPage } from "./Collections";
 import { ComputerSheet } from "./Computer";
-import type { ProjectQuery, ProjectRow } from "./bindings";
-import { Catalogue, CATALOGUE, CATALOGUE_MENUS, PROJECT_SORTS } from "./Catalogue";
+import type { ProjectRow } from "./bindings";
+import { type Browse, Catalogue, CATALOGUE, CATALOGUE_MENUS, PROJECT_SORTS } from "./Catalogue";
 import { GameProjectsPage, ProjectPage } from "./Discover";
 import { EmulatorsPage } from "./Emulators";
 import { COVER_ROWS, longDate, plural, SORTS } from "./format";
@@ -71,7 +71,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
   };
   // Other projects than before start at the top.
   const onProjects = useCallback(
-    (next: Partial<ProjectQuery>) => setProjects((old) => ({ ...old, limit: CATALOGUE.limit, ...next })),
+    (next: Partial<Browse>) => setProjects((old) => ({ ...old, limit: CATALOGUE.limit, ...next })),
     [],
   );
   const discovering = view.place === "discover";
@@ -133,7 +133,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
       field.current?.focus();
     } else if (key === "s" && discovering) {
       const next = PROJECT_SORTS[(PROJECT_SORTS.findIndex((s) => s.key === projects.sort) + 1) % PROJECT_SORTS.length]!;
-      onProjects({ sort: next.key });
+      onProjects({ sort: next.key, order: "" });
     } else if (key === "s") {
       const sort = (view.sort + 1) % SORTS.length;
       onView({ sort, descending: !SORTS[sort]!.ascending });

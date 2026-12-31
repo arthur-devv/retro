@@ -9,6 +9,7 @@ The local tools **pegasus-library** and **pegasus-launchbox** were developed alo
 ## Artwork
 
 - The **Retro logo** in [`desktop/retro.svg`](../desktop/retro.svg) is an original blue R with a play symbol cut out of the letter and a stepped leg. The application, desktop launcher and README share this SVG.
+- The **Rift logo** in [`rift/ui/public/logo.svg`](../rift/ui/public/logo.svg) is an original drawing of a controller.
 - The **sample library** covers in `examples/sample/` are original drawings generated for Retro. The sample games are fictional placeholder files.
 - The **Games** glyph in `qml/ui/icons/` is a custom SVG drawing. The release contains no iiDB sidebar SVGs or Asset Tool drawables.
 - The **emulator icons** in `qml/ui/icons/emulators/` belong to their projects and are not covered by Retro’s licence. See [emulator icons](THIRD-PARTY-NOTICES.md#emulator-icons) for sources and terms.

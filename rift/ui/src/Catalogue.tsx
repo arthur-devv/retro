@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Making, Maturity, Offer, ProjectQuery, ProjectRow, ProjectSort, Scope, System } from "./bindings";
 import { Menu, Picker, PillButton, RoundButton, type Choice } from "./controls";
-import { downloads, MAKINGS, MATURITIES, playProject, Recommended, Score, ProjectCover, SHORT_MAKINGS, standingOf, stars, useDownloads, useJob, useSearch } from "./Discover";
+import { MAKINGS, MATURITIES, playProject, ProjectCover, SHORT_MAKINGS, standingOf, stars, useDownloads, useJob, useSearch } from "./Discover";
 import { fitTiles, lastPlayed, plural } from "./format";
 import { Icon } from "./icons";
 import { isAccept, isCancel, moveFocus, useKeys } from "./keys";
 import { ProgressLine } from "./marks";
+import { CoverSignals, ordered, PreviewSwitch, RATED, SignalBar, signalsOf, usePreview, type Order } from "./Signals";
 import { Selection } from "./Poster";
 import { ALL_PROJECTS, toast, useProjects, useRift } from "./store";
 import { Tiles, useSelected, type Layout } from "./Tiles";
 
 const STEP = 120;
-export const CATALOGUE: ProjectQuery = { ...ALL_PROJECTS, limit: STEP };
+/** What Rust is asked for, and what is chosen from its answer here. */
+export type Browse = ProjectQuery & { order: Order; recommended: boolean };
+export const CATALOGUE: Browse = { ...ALL_PROJECTS, limit: STEP, order: "", recommended: false };
 
 export const PROJECT_SORTS: { key: ProjectSort; label: string }[] = [
   { key: "popular", label: "Most stars" },
@@ -19,6 +22,7 @@ export const PROJECT_SORTS: { key: ProjectSort; label: string }[] = [
   { key: "title", label: "Title" },
   { key: "mine", label: "My games first" },
 ];
+const ALL_SORTS: Choice[] = [{ key: "rated", label: RATED }, { key: "downloaded", label: "Most downloaded" }, ...PROJECT_SORTS];
 const SCOPES: { key: Scope; label: string; tint: string }[] = [
   { key: "all", label: "All projects", tint: "text-dim" },
   { key: "library", label: "For my games", tint: "text-accent" },
@@ -38,8 +42,8 @@ export type CatalogueMenu = (typeof CATALOGUE_MENUS)[number];
 
 /** Every project Rift knows, whether you have its game or not. */
 export function Catalogue(props: {
-  query: ProjectQuery;
-  onQuery: (change: Partial<ProjectQuery>) => void;
+  query: Browse;
+  onQuery: (change: Partial<Browse>) => void;
   menu: string;
   onMenu: (menu: CatalogueMenu | "") => void;
   rows: number;
@@ -48,7 +52,16 @@ export function Catalogue(props: {
 }) {
   const { query, onQuery, menu, onMenu, onOpen } = props;
   const all = useRift((s) => s.projects);
-  const found = useProjects(query);
+  const preview = usePreview();
+  const { order: by, recommended, ...asked } = query;
+  // Rust knows neither samples nor these orders, so it is asked for everything.
+  const here = by === "rated" || by === "downloaded" || recommended;
+  const answer = useProjects(here ? { ...asked, limit: 0 } : asked);
+  const found = useMemo(() => {
+    if (!answer || !here) return answer;
+    const all = ordered(recommended ? answer.items.filter((p) => signalsOf(p, preview).recommended) : answer.items, by, preview);
+    return { ...answer, total: all.length, items: all.slice(0, query.limit) };
+  }, [answer, here, by, recommended, preview, query.limit]);
   const [sheet, setSheet] = useState<ReactNode>(null);
   const [look, account] = useSearch("", setSheet);
   const items = useMemo(() => new Map(found?.items.map((p) => [p.id, p])), [found]);
@@ -84,7 +97,7 @@ export function Catalogue(props: {
   };
 
   const pick = (name: CatalogueMenu, title: string, any: string, choices: Choice[]) => {
-    const value = query[name] ?? "";
+    const value = (name === "sort" && by) || (query[name] ?? "");
     return (
       <Picker
         name={title}
@@ -100,7 +113,8 @@ export function Catalogue(props: {
           onClose={() => onMenu("")}
           choices={any ? [{ key: "", label: any }, ...choices] : choices}
           onPick={(key) => {
-            onQuery({ [name]: key || (name === "console" ? "" : null) });
+            if (name === "sort") onQuery(key === "rated" || key === "downloaded" ? { order: key } : { order: "", sort: key as ProjectSort });
+            else onQuery({ [name]: key || (name === "console" ? "" : null) });
             onMenu("");
           }}
         />
@@ -108,7 +122,8 @@ export function Catalogue(props: {
     );
   };
   const { sort, scope } = query;
-  const plain = JSON.stringify({ ...query, limit: STEP }) === JSON.stringify({ ...CATALOGUE, sort, scope });
+  const updated = !by && sort === "updated";
+  const plain = JSON.stringify({ ...query, limit: STEP }) === JSON.stringify({ ...CATALOGUE, sort, scope, order: by });
   const total = found?.total ?? 0;
 
   const layout = (width: number, height: number, unit: number): Layout => {
@@ -139,6 +154,7 @@ export function Catalogue(props: {
             <ProgressLine value={all.searchProgress} className="mt-6" />
           </div>
         )}
+        <PreviewSwitch />
         <PillButton onClick={look}>{all.searching ? "Stop refreshing" : "Refresh catalogue"}</PillButton>
         <RoundButton icon="settings" label="GitHub account" onClick={account} />
       </div>
@@ -154,18 +170,27 @@ export function Catalogue(props: {
             <span className="flex items-center gap-7">
               <span className={`size-8 rounded-full border border-current ${key === "all" ? "" : "bg-current"} ${tint}`} />
               {label}
-              <span className="tabular text-micro text-dim">{found?.counts[key] ?? ""}</span>
+              <span className="tabular text-micro text-dim">{recommended ? (key === scope ? total : "") : (found?.counts[key] ?? "")}</span>
             </span>
           </PillButton>
         ))}
+        <span className="basis-full" />
+        <SignalBar
+          order={updated ? "updated" : by}
+          onOrder={(next) => onQuery(next === "updated" ? { order: "", sort: "updated" } : { order: next, sort: updated ? "popular" : sort })}
+          recommended={recommended}
+          onRecommended={() => onQuery({ recommended: !recommended })}
+          linux={query.system === "linux"}
+          onLinux={() => onQuery({ system: query.system === "linux" ? null : "linux" })}
+        />
         <span className="mx-2 h-22 w-1 bg-stroke" />
         {pick("making", "Kind", "Any kind", labelled<Making>(MAKINGS))}
         {pick("system", "Runs on", "Any system", labelled<System>({ linux: "Linux", windows: "Windows" }))}
         {pick("console", "Console", "All consoles", (found?.consoles ?? []).map((c) => ({ key: c.id, label: c.name, count: c.count })))}
         {pick("maturity", "Maturity", "Any maturity", labelled<Maturity>(MATURITIES))}
         {pick("offer", "Installing", "Any setup", labelled<Offer>(OFFERS))}
-        {pick("sort", "Sort by", "", PROJECT_SORTS)}
-        {!plain && <PillButton onClick={() => onQuery({ ...CATALOGUE, sort, scope })}>Clear</PillButton>}
+        {pick("sort", "Sort by", "", ALL_SORTS)}
+        {!plain && <PillButton onClick={() => onQuery({ ...CATALOGUE, sort, scope, order: by })}>Clear</PillButton>}
       </div>
       {all.error && <p className="mx-18 mt-10 whitespace-pre-line text-small text-bad">{all.error}</p>}
 
@@ -215,6 +240,7 @@ function ProjectTile(props: {
   onAct: () => void;
 }) {
   const { project: p, width, selected } = props;
+  const signals = signalsOf(p, usePreview());
   const job = useJob(p.id);
   const busy = job && job.stage !== "idle";
   const { label, tint } = standingOf(p);
@@ -228,6 +254,7 @@ function ProjectTile(props: {
         className={`group relative cursor-pointer rounded-[4.5%/3%] shadow-[0_4px_12px_#0006] transition-[scale] duration-200 ease-out ${selected ? "scale-103" : ""} ${props.hoverable ? "hover:scale-103" : ""}`}
       >
         <ProjectCover project={p} width={width} />
+        {!busy && <CoverSignals signals={signals} />}
         {(busy || p.standing !== "discovered") && (
           <span className="absolute top-7 left-7 flex h-21 max-w-[calc(100%-var(--spacing)*14)] items-center gap-6 rounded-full bg-ground-deep/86 px-8 text-micro font-semibold">
             <span className={`size-7 shrink-0 rounded-full bg-current ${busy ? "text-accent" : job?.error ? "text-bad" : tint}`} />
@@ -245,19 +272,13 @@ function ProjectTile(props: {
         >
           {action}
         </button>
-        {!busy && (p.review || p.games.some((g) => g.recommended)) && (
-          <span className="absolute bottom-8 left-8 flex flex-col items-start gap-5 transition-opacity group-hover:opacity-0">
-            {p.games.some((g) => g.recommended) && <Recommended why={p.games.find((g) => g.recommended)!.recommended} />}
-            <Score project={p} />
-          </span>
-        )}
         {busy && <ProgressLine value={job.progress} className="absolute inset-x-8 bottom-4" />}
         <Selection on={selected} />
       </div>
       <div className="mt-9 leading-[1.35]" title={p.about}>
         <div className={`truncate text-small font-semibold ${selected ? "text-text" : "text-mid"}`}>{p.title}</div>
         <div className="truncate text-micro whitespace-pre text-dim">{`${SHORT_MAKINGS[p.making]}  ·  ${MATURITIES[p.maturity]}`}</div>
-        <div className="tabular truncate text-micro whitespace-pre text-dim">{[downloads(p) ? `↓ ${downloads(p)}` : stars(p), p.linux && p.windows ? "Lin + Win" : p.linux ? "Linux" : p.windows && "Windows"].filter(Boolean).join("  ·  ")}</div>
+        <div className="tabular truncate text-micro whitespace-pre text-dim">{[stars(p), p.linux && p.windows ? "Lin + Win" : p.linux ? "Linux" : p.windows && "Windows"].filter(Boolean).join("  ·  ")}</div>
       </div>
     </div>
   );

@@ -8,7 +8,7 @@ Describe the Retro version, operating system and affected operation. Include a s
 
 ## Supported versions
 
-Security fixes target the current `main` branch and the 1.0.x release series.
+Security fixes target the current `main` branch and the 1.0.x release series. The Rift preview is fixed only on `main` and in its newest release.
 
 ## Trust boundaries
 
@@ -23,5 +23,9 @@ Retro never runs as root. Package installs and removals go through `pkexec` afte
 A game is passed to an emulator as one argument, never through a shell. A Pegasus export can select a managed emulator only through its console ID. Its own launch commands stay disabled without `--trust-legacy-launch`.
 
 Update checks contact archlinux.org, aur.archlinux.org, flathub.org and api.github.com, at most once a day unless you ask. They contain package names only. You can turn them off.
+
+### Rift preview
+
+Discover installs programs that other people publish on GitHub, after you confirm it. Rift checks that the download is the file GitHub has. It does not review the program, which runs with your account permissions. Searching sends general words, or the title of one game when you look for its versions. A GitHub sign-in is optional and is stored in a file that only your user can read.
 
 External artwork previews and imports are limited to supported raster formats. Retro uses the distribution's Qt and SDL libraries. Apply security updates through your package manager. [Debian Qt Base security tracker](https://security-tracker.debian.org/tracker/source-package/qt6-base) · [Debian Qt SVG security tracker](https://security-tracker.debian.org/tracker/source-package/qt6-svg)

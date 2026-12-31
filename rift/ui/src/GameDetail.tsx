@@ -14,7 +14,7 @@ import { CoverPicker } from "./CoverPicker";
 import { Poster } from "./Poster";
 import { useGlide } from "./scroll";
 import { useDownloads } from "./Discover";
-import { Ways } from "./Ways";
+import { BestNative, Ways } from "./Ways";
 import { ALL_PROJECTS, toast, useProjects, useRift } from "./store";
 
 const RATINGS: Record<string, { label: string; level: number; tint: string }> = {
@@ -53,6 +53,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
   const ports = useRift((s) => s.ports.items).filter((p) => p.games.includes(game.id));
   const found = useProjects(useMemo(() => ({ ...ALL_PROJECTS, game: game.id }), [game.id]));
   useDownloads((found?.items ?? []).slice(0, 10).map((p) => p.id));
+  const best = found?.items.find((p) => p.games.some((g) => g.id === game.id && g.recommended));
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState(false);
   const [covering, setCovering] = useState(false);
@@ -139,6 +140,8 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
                 </button>
               </div>
               {details && !running && <Problem option={details.options.find((o) => o.key === details.preferred)} />}
+
+              {best && <BestNative game={game.id} project={best} onOpen={() => props.onProject(best, game.id)} />}
 
               <div className="mt-14 flex flex-wrap gap-6" role="radiogroup" aria-label="Status">
                 {STATUSES.map((status) => {

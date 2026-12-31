@@ -97,3 +97,46 @@ Back up [your configuration](GUIDE.md#backups) before upgrading.
 ```
 
 Your configuration, covers, ROMs and emulator saves are separate from these application files. So are the emulators Retro installed: uninstall them under **Emulators** first if you no longer want them.
+
+## Rift preview
+
+The archive is for Linux x86-64 and is built on Debian 13. It needs WebKitGTK 4.1, GTK 3 and SDL 2:
+
+```sh
+# Arch Linux
+sudo pacman -S --needed webkit2gtk-4.1 gtk3 sdl2-compat
+# Debian 13
+sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0
+```
+
+Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/retro/releases/tag/rift-v0.1.0) into one folder, then:
+
+```sh
+sha256sum -c SHA256SUMS
+tar -xzf rift-0.1.0-linux-x86_64.tar.gz
+./rift-0.1.0-linux-x86_64/bin/rift
+```
+
+Rift reads the same `~/.config/retro/retro/library.json` as Retro. To look around without games of your own, add `--config rift-0.1.0-linux-x86_64/share/doc/rift/examples/sample/library.json`.
+
+Discover starts empty. Choose **Refresh catalogue** to look on GitHub. A GitHub account is optional; without one, the search is slow and downloads are counted only for projects you open.
+
+To remove Rift, delete the folder. Its own data is in `~/.local/share/rift`, including native versions you installed and backups of their saves.
+
+### Build Rift from source
+
+You need a current stable Rust, Node.js 22 or newer, a C compiler, pkg-config, and the development files of WebKitGTK 4.1, SDL 2 and OpenSSL.
+
+```sh
+# Arch Linux
+sudo pacman -S --needed base-devel rust nodejs npm python webkit2gtk-4.1 sdl2-compat openssl
+# Debian 13, with Rust from rustup.rs and Node.js from nodejs.org
+sudo apt install build-essential pkg-config python3 libwebkit2gtk-4.1-dev libsdl2-dev libssl-dev
+```
+
+```sh
+npm --prefix rift/ui ci
+rift/package.sh
+```
+
+The archive is written to `rift/target/package`.

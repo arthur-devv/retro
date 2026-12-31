@@ -36,6 +36,8 @@ XDG_CONFIG_HOME="$sample/config" XDG_DATA_HOME="$sample/data" XDG_CACHE_HOME="$s
 
 You can also try the bundled two-console sample with `build/retro --config examples/sample/library.json --qml "$PWD/qml"`.
 
+To work on the Rift preview in `rift/`, see [its build steps](docs/INSTALL.md#rift-preview) and [architecture](docs/ARCHITECTURE.md). Run `cargo fmt --check`, `cargo test --workspace` and `npm --prefix ui test` there before you open a pull request.
+
 ## Where to work
 
 | Area | Starting point | Test |

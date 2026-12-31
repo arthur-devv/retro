@@ -70,7 +70,7 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 
 ## Projects from GitHub
 
-`ports` knows a few projects by name. `rift/crates/core/src/projects` finds the others by itself: developers publish on GitHub and do nothing for Rift. How far that reaches is measured in [NATIVE-CATALOGUE.md](NATIVE-CATALOGUE.md).
+`ports` knows a few projects by name. `rift/crates/core/src/projects` finds the others by itself: developers publish on GitHub and do nothing for Rift.
 
 | Module | Does |
 | --- | --- |
@@ -96,7 +96,7 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 - **Doubles.** Several projects for one game are listed under that game. A project that `ports` can install is shown once and installed there.
 - **Downloads** (`opinion`) are GitHub's own counts for all files in a project's releases, kept for a day in `downloads.json`. Without an account GitHub allows 60 questions an hour, so only projects you open are counted; with one, those on screen are.
 - **Recommended** marks one project for a game that has several, and says why. Your score comes first, then what Rift can check: whether it fits your copy, can be installed, and how finished it is.
-- **Reviews** are your own score and note, in `reviews.json`. There is no public source of other people's reviews that Rift may use, so it shows none.
+- **Reviews** are your own score and note, in `reviews.json`. There is no public source of other people's reviews that Rift may use, so it shows none. A build with `VITE_SAMPLES=1` shows made-up ones to work on the design; published builds never do.
 - **RecompLauncher's catalogue** is not used. Its data has no licence that allows it.
 
 ## Artwork and collections
@@ -145,7 +145,7 @@ Each phase ends with both apps working and the tests passing.
 4. **Artwork and collections.** Done: cover picker, SteamGridDB, iiDB, catalogue, missing games, wishlist, custom keys.
 5. **Native versions.** Done: guided installs, version checks, save backups, two save conversions, hardware and performance information.
    Extended with discovery on GitHub and the open setup format.
-6. **Cutover.** Packaging and CI for the new app, then SQLite becomes the record and the Qt app is retired. This needs every **Missing** row above closed.
+6. **Cutover.** Packaging and CI for the new app are done. Still to do: SQLite becomes the record and the Qt app is retired. This needs every **Missing** row above closed.
 
 ## Known limits
 
@@ -169,5 +169,7 @@ cd rift/ui && npm ci && npm test && npm run build
 cd .. && cargo test && cargo build --release --features custom-protocol
 ./target/release/rift --help
 ```
+
+`rift/package.sh` builds the archive that is published, with the licences of everything in it.
 
 After changing a type that crosses IPC, run `RIFT_BINDINGS=write cargo test`.

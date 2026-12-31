@@ -1,0 +1,282 @@
+import { useSyncExternalStore, type ReactNode } from "react";
+import type { ProjectRow } from "./bindings";
+import { PillButton } from "./controls";
+import { short } from "./format";
+import { Icon, type IconName } from "./icons";
+
+/* The three things to choose a native version by: rating, downloads and
+   whether Rift recommends it.
+
+   There is no source of ratings yet, only your own reviews. To work on the
+   design, a build with VITE_SAMPLES=1 makes up ratings, and downloads that were
+   not counted. Known values always win. Never publish such a build. */
+
+const SAMPLES = import.meta.env.VITE_SAMPLES === "1";
+const KEPT = "rift.preview";
+const listeners = new Set<() => void>();
+let previewing = SAMPLES && localStorage.getItem(KEPT) !== "off";
+export const usePreview = () =>
+  useSyncExternalStore(
+    (changed) => (listeners.add(changed), () => listeners.delete(changed)),
+    () => previewing,
+  );
+function setPreview(on: boolean) {
+  previewing = on;
+  localStorage.setItem(KEPT, on ? "on" : "off");
+  listeners.forEach((changed) => changed());
+}
+
+export interface Signals {
+  /** 0 to 100, or null when nobody rated it. */
+  rating: number | null;
+  /** It is your own review. */
+  yours: boolean;
+  downloads: number | null;
+  /** There were more than that. */
+  more: boolean;
+  /** Why this is the one to play, or empty. */
+  recommended: string;
+  /** Which of them are made up. */
+  sample: { rating: boolean; downloads: boolean };
+}
+
+/** Always the same for one project, from 0 to 1. */
+function chance(text: string) {
+  let hash = 2166136261;
+  for (const letter of text) hash = Math.imul(hash ^ letter.charCodeAt(0), 16777619);
+  hash = Math.imul(hash ^ (hash >>> 15), 2246822507);
+  return ((hash ^ (hash >>> 13)) >>> 0) / 2 ** 32;
+}
+
+const LEAST = { released: 66, beta: 54, early: 34, archived: 26 };
+function sample(p: ProjectRow, recommended: boolean) {
+  const luck = chance(`rating ${p.id}`);
+  const rating = recommended ? 88 + Math.floor(luck * 11) : Math.round(LEAST[p.maturity] + luck * 31);
+  const downloads = Math.round((Math.max(p.stars, p.port ? 3000 : 0) + 3) * (12 + 60 * chance(`downloads ${p.id}`)));
+  return { rating, downloads };
+}
+
+/** For one game, or for whichever game it is recommended for. */
+export function signalsOf(p: ProjectRow, preview: boolean, game = ""): Signals {
+  const recommended = p.games.find((g) => g.recommended && (!game || g.id === game))?.recommended ?? "";
+  const made = preview ? sample(p, !!recommended) : null;
+  return {
+    rating: p.review?.score ?? made?.rating ?? null,
+    yours: !!p.review,
+    downloads: p.downloads ?? made?.downloads ?? null,
+    more: p.moreDownloads,
+    recommended,
+    sample: { rating: !p.review && !!made, downloads: p.downloads === null && !!made },
+  };
+}
+
+export type Order = "" | "rated" | "downloaded" | "updated";
+
+/** In the order they came for an empty order. Unknown ones go last. */
+export function ordered(items: ProjectRow[], order: Order, preview: boolean, game = ""): ProjectRow[] {
+  if (!order) return items;
+  if (order === "updated") return [...items].sort((a, b) => b.published.localeCompare(a.published));
+  const value = (p: ProjectRow) => signalsOf(p, preview, game)[order === "rated" ? "rating" : "downloads"] ?? -1;
+  return items
+    .map((p) => [value(p), p] as const)
+    .sort(([a], [b]) => b - a)
+    .map(([, p]) => p);
+}
+
+const QUALITIES = [
+  { from: 85, label: "Excellent", text: "text-good", fill: "bg-good" },
+  { from: 70, label: "Good", text: "text-fair", fill: "bg-fair" },
+  { from: 50, label: "Mixed", text: "text-gold", fill: "bg-gold" },
+  { from: 0, label: "Poor", text: "text-bad", fill: "bg-bad" },
+];
+const quality = (rating: number) => QUALITIES.find((q) => rating >= q.from)!;
+const count = (s: Signals) => (s.downloads === null ? "–" : `${short(s.downloads)}${s.more ? "+" : ""}`);
+const ratingNote = (s: Signals) =>
+  s.rating === null ? "Not rated yet" : s.yours ? "Your review" : s.sample.rating ? "Sample rating, not real" : "Rating";
+const downloadsNote = (s: Signals) =>
+  s.downloads === null ? "Not counted yet" : s.sample.downloads ? "Sample downloads, not real" : "Downloads on GitHub";
+
+export function RatingChip({ signals: s }: { signals: Signals }) {
+  if (s.rating === null) return null;
+  return (
+    <span title={ratingNote(s)} className={`tabular flex h-21 shrink-0 items-center rounded-full px-8 text-small font-bold text-ground-deep ${quality(s.rating).fill}`}>
+      {s.rating}%
+    </span>
+  );
+}
+
+export function DownloadCount({ signals: s }: { signals: Signals }) {
+  if (s.downloads === null) return null;
+  return (
+    <span title={downloadsNote(s)} className="tabular flex shrink-0 items-center gap-3 text-small font-semibold">
+      <Icon name="download" className="size-13" />
+      {count(s)}
+    </span>
+  );
+}
+
+export function RecommendedBadge({ why, large }: { why: string; large?: boolean }) {
+  if (!why) return null;
+  return (
+    <span
+      title={why}
+      className={`flex w-fit shrink-0 items-center rounded-full bg-linear-to-r from-accent to-[#a9ccff] font-bold text-ground-deep shadow-[0_2px_10px_#4a86e066] ${large ? "h-28 gap-7 px-12 text-body" : "h-21 gap-4 px-7 text-micro"}`}
+    >
+      <Icon name="starred" className={large ? "size-14" : "size-11"} />
+      Recommended
+    </span>
+  );
+}
+
+/** At the foot of a cover. */
+export function CoverSignals({ signals: s }: { signals: Signals }) {
+  return (
+    <span className="absolute inset-x-0 bottom-0 flex flex-col gap-6 rounded-b-[inherit] bg-linear-to-t from-ground-deep via-ground-deep/80 to-transparent px-6 pt-34 pb-7 transition-opacity group-hover:opacity-0">
+      <RecommendedBadge why={s.recommended} />
+      <span className="flex items-center justify-between gap-6">
+        <RatingChip signals={s} />
+        <DownloadCount signals={s} />
+      </span>
+    </span>
+  );
+}
+
+/** At the right of a row. They line up from row to row. */
+export function SignalColumns({ signals: s }: { signals: Signals }) {
+  return (
+    <span className="tabular flex shrink-0 gap-10 text-right">
+      <span title={ratingNote(s)} className={`w-62 ${s.rating === null ? "invisible" : ""}`}>
+        <span className={`block text-large leading-tight font-bold ${s.rating === null ? "text-dim" : quality(s.rating).text}`}>{s.rating === null ? "–" : `${s.rating}%`}</span>
+        <span className="block text-micro text-dim">{s.yours ? "your rating" : "rating"}</span>
+      </span>
+      <span title={downloadsNote(s)} className={`w-72 ${s.downloads === null ? "invisible" : ""}`}>
+        <span className="block text-large leading-tight font-bold">{count(s)}</span>
+        <span className="block text-micro text-dim">downloads</span>
+      </span>
+    </span>
+  );
+}
+
+function Ring({ rating }: { rating: number }) {
+  const length = 2 * Math.PI * 27;
+  return (
+    <span className={`relative grid size-72 shrink-0 place-items-center ${quality(rating).text}`}>
+      <svg viewBox="0 0 64 64" className="absolute inset-0 size-full -rotate-90" fill="none" strokeWidth="5.5" strokeLinecap="round">
+        <circle cx="32" cy="32" r="27" className="stroke-stroke" />
+        {rating > 0 && <circle cx="32" cy="32" r="27" stroke="currentColor" strokeDasharray={`${(length * rating) / 100} ${length}`} />}
+      </svg>
+      <span className="tabular text-large font-bold">{rating}%</span>
+    </span>
+  );
+}
+
+/** All three, large, on a project's own page. */
+export function SignalPanel({ signals: s }: { signals: Signals }) {
+  if (s.rating === null && s.downloads === null && !s.recommended) return null;
+  // A line between two parts, not before the first.
+  const next = "not-first:border-l not-first:border-stroke not-first:pl-26";
+  return (
+    <div className="flex w-fit max-w-full flex-wrap items-center gap-x-26 gap-y-14 rounded-panel border border-stroke-soft bg-surface-soft/86 px-18 py-14">
+      {s.rating !== null && (
+        <div title={ratingNote(s)} className="flex items-center gap-13">
+          <Ring rating={s.rating} />
+          <div>
+            <div className="text-medium font-semibold">{quality(s.rating).label}</div>
+            <Caption sample={s.sample.rating}>{s.yours ? "Your rating" : "Rating"}</Caption>
+          </div>
+        </div>
+      )}
+      {s.downloads !== null && (
+        <div title={downloadsNote(s)} className={next}>
+          <div className="tabular flex items-center gap-7 text-title leading-tight font-bold">
+            <Icon name="download" className="size-20 text-accent" />
+            {count(s)}
+          </div>
+          <Caption sample={s.sample.downloads}>Downloads</Caption>
+        </div>
+      )}
+      {s.recommended && (
+        <div className={`max-w-300 ${next}`}>
+          <RecommendedBadge why={s.recommended} large />
+          <div className="mt-6 text-small leading-[1.35] text-mid">{s.recommended}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const Caption = ({ sample, children }: { sample: boolean; children: ReactNode }) => (
+  <div className="mt-2 text-small text-dim">
+    {children}
+    {sample && <span className="text-gold"> · sample</span>}
+  </div>
+);
+
+/** Says that some numbers are made up. */
+export function PreviewTag() {
+  if (!usePreview()) return null;
+  return (
+    <span
+      title="Ratings are samples to show the design. So are downloads that were not counted yet."
+      className="flex h-21 w-fit shrink-0 items-center rounded-full border border-dashed border-gold/70 px-8 text-micro font-semibold text-gold"
+    >
+      Preview data
+    </span>
+  );
+}
+
+export function PreviewSwitch() {
+  const on = usePreview();
+  if (!SAMPLES) return null;
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      title="Ratings are samples to show the design. So are downloads that were not counted yet."
+      onClick={() => setPreview(!on)}
+      className={`flex h-32 shrink-0 items-center gap-9 rounded-button border border-dashed px-12 text-small transition-colors hover:bg-surface-up ${on ? "border-gold/70 text-gold" : "border-stroke text-mid"}`}
+    >
+      Preview data
+      <span className={`flex h-15 w-26 items-center rounded-full p-2 ${on ? "justify-end bg-gold" : "bg-stroke"}`}>
+        <span className="size-11 rounded-full bg-ground-deep" />
+      </span>
+    </button>
+  );
+}
+
+/** Without samples there are only your own ratings. */
+export const RATED = SAMPLES ? "Highest rated" : "Your highest rated";
+const ORDERS: { key: Order; label: string; icon: IconName }[] = [
+  { key: "rated", label: RATED, icon: "star" },
+  { key: "downloaded", label: "Most downloaded", icon: "download" },
+  { key: "updated", label: "Recently updated", icon: "clock" },
+];
+
+/** What comes first, and what is left out. Choosing the order it has goes back to the usual one. */
+export function SignalBar(props: {
+  order: Order;
+  onOrder: (order: Order) => void;
+  /** Leaves out the others, or for one game puts it first. */
+  recommended: boolean;
+  onRecommended: () => void;
+  linux: boolean;
+  onLinux: () => void;
+}) {
+  const { order, onOrder } = props;
+  const pill = (label: string, icon: IconName, on: boolean, onClick: () => void) => (
+    <PillButton key={label} on={on} onClick={onClick}>
+      <span className="flex items-center gap-7">
+        <Icon name={icon} className={`size-14 ${on ? "text-accent" : ""}`} />
+        {label}
+      </span>
+    </PillButton>
+  );
+  return (
+    <>
+      {pill("Recommended", "starred", props.recommended, props.onRecommended)}
+      {ORDERS.map((o) => pill(o.label, o.icon, o.key === order, () => onOrder(o.key === order ? "" : o.key)))}
+      <span className="mx-2 h-22 w-1 self-center bg-stroke" />
+      {pill("Runs on Linux", "linux", props.linux, props.onLinux)}
+    </>
+  );
+}

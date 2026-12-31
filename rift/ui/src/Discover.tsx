@@ -9,6 +9,7 @@ import { ProgressLine } from "./marks";
 import { Cover as SmallCover } from "./Native";
 import { Cover } from "./Poster";
 import { useGlide } from "./scroll";
+import { ordered, PreviewTag, RecommendedBadge, SignalBar, SignalColumns, SignalPanel, signalsOf, usePreview, type Order } from "./Signals";
 import { Facts, Line, Section, SplitPage, SplitRow } from "./Split";
 import { ALL_PROJECTS, toast, useGame, useProjects, useRift } from "./store";
 import { useSize } from "./Tiles";
@@ -44,7 +45,10 @@ export function GameProjectsPage(props: { game: string; onPort: (port: string) =
   const [id, setId] = useState("");
   const [sheet, setSheet] = useState<ReactNode>(null);
   const [look, account] = useSearch(props.game, setSheet);
-  const items = found?.items ?? [];
+  const preview = usePreview();
+  const [order, setOrder] = useState<Order>("");
+  const [linux, setLinux] = useState(false);
+  const items = ordered((found?.items ?? []).filter((p) => !linux || p.linux), order, preview, props.game);
   const current = items.find((p) => p.id === id) ?? items[0];
   useDownloads(items.slice(0, 10).map((p) => p.id));
   return (
@@ -57,10 +61,15 @@ export function GameProjectsPage(props: { game: string; onPort: (port: string) =
             <PillButton onClick={look}>{all.searching ? "Stop looking" : "Look on GitHub"}</PillButton>
             <PillButton onClick={account}>Account…</PillButton>
             {all.searching && <ProgressLine value={all.searchProgress} className="mt-15 w-120" />}
+            <span className="mx-2 h-22 w-1 self-center bg-stroke" />
+            <SignalBar order={order} onOrder={setOrder} recommended={!order} onRecommended={() => setOrder("")} linux={linux} onLinux={() => setLinux(!linux)} />
+            <span className="flex flex-1 items-center justify-end">
+              <PreviewTag />
+            </span>
           </>
         }
         rows={items.map((p) => (
-          <Row key={p.id} project={p} current={p === current} onSelect={() => setId(p.id)} />
+          <Row key={p.id} project={p} game={props.game} current={p === current} onSelect={() => setId(p.id)} />
         ))}
         selected={current?.id ?? ""}
         onClose={props.onClose}
@@ -71,7 +80,7 @@ export function GameProjectsPage(props: { game: string; onPort: (port: string) =
         ) : (
           found && (
             <p className="pt-6 leading-[1.5] text-mid">
-              Rift knows no project that plays this game. Looking on GitHub sends its title there.
+              {linux && found.total > 0 ? "None of them runs on Linux." : "Rift knows no project that plays this game. Looking on GitHub sends its title there."}
             </p>
           )
         )}
@@ -146,36 +155,14 @@ const onlyTitled = (p: ProjectRow) => p.games[0]?.evidence === "title";
 export const standingOf = (p: ProjectRow) =>
   p.standing === "compatible" && onlyTitled(p) ? { label: "Likely match", tint: "text-accent" } : STANDINGS[p.standing];
 export const systems = (p: ProjectRow) => [p.linux && "Linux", p.windows && "Windows"].filter(Boolean).join(", ");
-/** "281K", with a plus when there were more releases than were counted. */
-export const downloads = (p: ProjectRow) => (p.downloads === null ? "" : `${short(p.downloads)}${p.moreDownloads ? "+" : ""}`);
-
 /** Learn how often these were downloaded, once they are shown. */
 export function useDownloads(ids: string[]) {
   const key = ids.join(" ");
+  const preview = usePreview();
+  // Samples stand in for the ones not known, so GitHub is left alone.
   useEffect(() => {
-    if (key) ipc.countDownloads(key.split(" "));
-  }, [key]);
-}
-
-/** Your own score. */
-export function Score({ project: p }: { project: ProjectRow }) {
-  if (!p.review) return null;
-  const { score, note } = p.review;
-  const tint = score >= 70 ? "bg-good" : score >= 50 ? "bg-gold" : "bg-bad";
-  return (
-    <span title={note || undefined} className={`tabular flex h-20 shrink-0 items-center gap-5 rounded-full px-8 text-micro text-ground-deep ${tint}`}>
-      <b className="text-small">{score}/100</b> your review
-    </span>
-  );
-}
-
-export function Recommended({ why }: { why: string }) {
-  return (
-    <span title={why} className="flex h-20 shrink-0 items-center gap-5 rounded-full bg-accent px-8 text-micro font-semibold text-ground-deep">
-      <Icon name="starred" className="size-11" />
-      Recommended
-    </span>
-  );
+    if (key && !preview) ipc.countDownloads(key.split(" "));
+  }, [key, preview]);
 }
 
 export function Systems({ project: p }: { project: ProjectRow }) {
@@ -289,21 +276,21 @@ function Steps({ project: p }: { project: ProjectRow }) {
 
 export const useJob = (id: string): ProjectJob | undefined => useRift((s) => s.projects.jobs.find((j) => j.id === id));
 
-function Row({ project: p, current, onSelect }: { project: ProjectRow; current: boolean; onSelect: () => void }) {
+function Row({ project: p, game, current, onSelect }: { project: ProjectRow; game: string; current: boolean; onSelect: () => void }) {
   const job = useJob(p.id);
+  const signals = signalsOf(p, usePreview(), game);
   return (
     <SplitRow current={current} onSelect={onSelect}>
       <SmallCover id={p.games[0]?.id ?? ""} className="h-42 w-28" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-8">
           <span className="truncate text-medium leading-tight font-semibold">{p.title}</span>
-          {p.games.some((g) => g.recommended) && <Recommended why={p.games.find((g) => g.recommended)!.recommended} />}
-          <Score project={p} />
+          <RecommendedBadge why={signals.recommended} />
         </span>
         <span className="mt-2 block truncate text-small text-dim">{[p.owner, p.about].filter(Boolean).join("  ·  ")}</span>
       </span>
-      <span className="tabular w-84 shrink-0 text-right text-small text-mid">{downloads(p) && `↓ ${downloads(p)}`}</span>
-      <span className="w-128">
+      <SignalColumns signals={signals} />
+      <span className="ml-6 w-112 shrink-0">
         <State project={p} job={job} />
         {job && job.stage !== "idle" && <ProgressLine value={job.progress} className="mt-5" />}
       </span>
@@ -371,6 +358,7 @@ function Details(props: {
   const [details, reload] = useProjectDetails(first.id, chosen, busy);
   // The newest there is: the list it came from may be older.
   const p = details?.row ?? first;
+  const signals = signalsOf(p, usePreview(), chosen);
   const port = `project:${p.id}`;
   const then = (work: Promise<void>) => work.catch(complain).finally(reload);
 
@@ -433,6 +421,10 @@ function Details(props: {
           </div>
         </div>
       )}
+      <div className="flex flex-wrap items-end gap-10">
+        <SignalPanel signals={signals} />
+        {props.wide && <PreviewTag />}
+      </div>
       {p.about && <p className="leading-[1.45] text-mid">{p.about}</p>}
       {job?.error && <p className="whitespace-pre-line text-bad">{job.error}</p>}
       {busy && <ProgressLine value={job.progress} />}
@@ -508,7 +500,6 @@ function Details(props: {
               ["Version", [p.version, p.published && `${day(p.published)}, ${ago(p.published)}`, p.test && "Test version"].filter(Boolean).join("  ·  ")],
               ["Runs on", systems(p)],
               ["Downloads", p.downloads === null ? "" : `${p.downloads.toLocaleString("en-GB")}${p.moreDownloads ? " in its last 100 releases" : " in all releases"}`],
-              ["Why this one", p.games.find((g) => g.id === chosen)?.recommended ?? ""],
               ["Installed", details.installedVersion && `${details.installedVersion}${details.system ? `  ·  ${SYSTEMS[details.system]}` : ""}`],
               ...details.builds.map((b): [string, string] => [
                 b.system === "linux" ? "Linux" : "Windows",

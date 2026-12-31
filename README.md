@@ -18,6 +18,20 @@
 
 Browse games from all your ROM folders in one place. Retro installs the emulators they need, opens each game and returns to your library when you quit.
 
+## Rift preview
+
+Rift is the next version of this app, rewritten in Rust and Tauri. It reads the same library, progress and covers, and both can be installed side by side. It adds:
+
+- **Native versions.** Find recompilations, decompilations and ports on GitHub, matched to your games, and play them from the same page as emulation.
+- **Side-by-side comparison.** See downloads, supported systems, maturity and a recommendation with its reason. Add your own score.
+- **Save backups** for native versions, before and after you play.
+
+[Download the preview](https://github.com/arthur-devv/retro/releases/tag/rift-v0.1.0) · [Install or build it](docs/INSTALL.md#rift-preview) · [How it works](docs/ARCHITECTURE.md)
+
+It is an early version. Projects in Discover are programs by other people that nobody here has reviewed. Rift includes no games: you need your own copy.
+
+The rest of this page is about the stable app.
+
 ## Features
 
 - **Browse by console.** Search, filter and favourite games across systems.

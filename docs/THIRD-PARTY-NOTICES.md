@@ -8,9 +8,14 @@
 
 Retro links to shared system libraries. Users can replace Qt with a compatible build through their system package manager or run Retro with a compatible private copy of Qt on its library and plugin search paths. If a future distribution bundles Qt libraries or plugins, include the exact versions’ copyright and license notices and provide corresponding source under the applicable terms. [Qt’s LGPL obligations](https://www.qt.io/development/open-source-lgpl-obligations)
 
+### Rift preview
+
+- **WebKitGTK** and **GTK 3** are used from the system under the LGPL. See the [WebKit licences](https://webkit.org/licensing-webkit/) and the [GTK repository](https://gitlab.gnome.org/GNOME/gtk). SDL 2 is used the same way.
+- **Rust crates and npm packages** are compiled into the program. The archive has their licences in `THIRD-PARTY-LICENCES.txt`, written by [`rift/licences.py`](../rift/licences.py). `rift/Cargo.lock` and `rift/ui/package-lock.json` list the exact versions.
+
 ## Emulator icons
 
-The icons in `qml/ui/icons/emulators/` identify the emulators Retro can install. They remain the work and trademarks of their projects, which have no connection with Retro and do not endorse it. Retro’s MIT licence does not cover them. The licence listed is the project’s own; where a project states no separate terms for its icon, the project licence is shown. Some of them forbid commercial use, so check them before selling a copy of Retro.
+The icons in `qml/ui/icons/emulators/` and `rift/ui/public/emulators/` identify the emulators Retro can install. They remain the work and trademarks of their projects, which have no connection with Retro and do not endorse it. Retro’s MIT licence does not cover them. The licence listed is the project’s own; where a project states no separate terms for its icon, the project licence is shown. Some of them forbid commercial use, so check them before selling a copy of Retro.
 
 | Emulator | Source | Licence | Changes |
 | --- | --- | --- | --- |

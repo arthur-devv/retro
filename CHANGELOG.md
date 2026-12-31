@@ -1,5 +1,15 @@
 # Release notes
 
+## Rift v0.1.0 (preview)
+
+The first public build of the new app, in Rust and Tauri. It installs beside Retro and shares its library, progress and covers.
+
+- **Discover.** Recompilations, decompilations and ports found on GitHub, with search, sorting and filters. The list starts empty: choose **Refresh catalogue** to fill it.
+- **Ways to play.** A game's page shows emulation and its native versions together.
+- **Compare versions** by downloads, supported systems and maturity. One can be marked as recommended, with the reason. Scores are your own; there are no public ratings.
+- **Guided installs** of native versions, with checked downloads and save backups.
+- Backing up emulator saves is not there yet. [Known limits](docs/ARCHITECTURE.md#known-limits)
+
 ## Unreleased
 
 ### New
