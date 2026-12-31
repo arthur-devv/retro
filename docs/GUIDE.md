@@ -157,7 +157,7 @@ The library shows four whole rows. Choose from two to six under **Settings → A
 
 Select **Settings → Appearance → Portrait covers**, enter the API key from [your SteamGridDB preferences](https://www.steamgriddb.com/profile/preferences/api) and start. Rift sends the names of the games that have no portrait artwork, and uses a result only when the name matches and the release year, if both are known, is within three years.
 
-Each cover is downloaded once to `covers/portraits/` in the configuration directory. Existing artwork is kept. Games with no match are recorded in `portraits.json` and tried again after 30 days. New games are looked for at startup and after a refresh. The key is stored in `steamgriddb.json`, readable only by your user; delete that file to stop.
+Each cover is downloaded once to `covers/portraits/` in the configuration directory. Existing artwork is kept. Games with no match are recorded in `portraits.json` and tried again after 30 days. New games are looked for at startup and after a refresh. With a key, Discover also gets covers for the games its projects are of, in the background. The first time that takes about an hour and 400 MB in the cache directory. The key is stored in `steamgriddb.json`, readable only by your user; delete that file to stop.
 
 ### iiDB cover search (experimental)
 

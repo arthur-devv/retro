@@ -18,6 +18,7 @@ pub mod install;
 pub mod manager;
 pub mod manifest;
 pub mod matching;
+pub mod naming;
 pub mod opinion;
 pub mod program;
 pub mod sandbox;
@@ -83,6 +84,8 @@ pub struct Project {
     pub maturity: Maturity,
     /// What the game itself may be called, likeliest first.
     pub names: Vec<String>,
+    /// What to look for a cover by, likeliest first.
+    pub cover_names: Vec<naming::Name>,
     /// Rift's own guide for it, or empty.
     pub port: &'static str,
 }
@@ -114,6 +117,7 @@ impl Project {
             making: describe::making(&repository),
             maturity: Maturity::Beta,
             names: vec![],
+            cover_names: vec![],
             port: "",
             repository,
             manifest,

@@ -77,6 +77,8 @@ struct GitHub {
     listed: Mutex<usize>,
     stall: std::sync::atomic::AtomicBool,
     downloading: tokio::sync::Notify,
+    /// Requests to SteamGridDB.
+    covers: std::sync::atomic::AtomicUsize,
 }
 
 impl GitHub {
@@ -155,6 +157,34 @@ impl GitHub {
                     .to_string()
                     .into(),
             );
+        }
+        if request
+            .url
+            .host_str()
+            .is_some_and(|h| h.ends_with("steamgriddb.com"))
+        {
+            self.covers
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let answer = match request.url.path() {
+                "/api/v2/search/autocomplete/Star%20Game" => {
+                    json!({ "data": [{ "id": 5, "name": "Star Game" }] })
+                        .to_string()
+                        .into()
+                }
+                "/api/v2/grids/game/5" => {
+                    json!({ "data": [{ "url": "https://cdn2.steamgriddb.com/a.png" }] })
+                        .to_string()
+                        .into()
+                }
+                "/a.png" => {
+                    let mut out = std::io::Cursor::new(Vec::new());
+                    let art = image::RgbImage::from_pixel(60, 90, image::Rgb([200, 30, 30]));
+                    art.write_to(&mut out, image::ImageFormat::Png).unwrap();
+                    out.into_inner()
+                }
+                _ => return None,
+            };
+            return Some(answer);
         }
         let token = format!("Bearer {TOKEN}");
         let signed = request
@@ -571,6 +601,27 @@ async fn refresh_tracks_changed_added_and_removed_copies() {
     assert_eq!(left.games.len(), 1);
     assert_eq!(left.games[0].id, other);
     assert_eq!(left.games[0].evidence, Evidence::Id);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_discovered_project_gets_its_cover_in_the_background() {
+    let s = setup().await;
+    s.discover().await;
+    assert_eq!(s.details().row.art, "", "no key, nothing to ask");
+    let covers = &s.network.covers;
+    let asked = || covers.load(std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(asked(), 0);
+    let key = "0123456789abcdef0123456789abcdef";
+    s.engine.portraits().set_key(key).unwrap();
+    s.engine.projects().find_covers();
+    s.until("the cover", |s| s.details().row.art == "g5").await;
+    let list = s.engine.query_projects(&ProjectQuery::default());
+    assert_eq!(list.items[0].art, "g5", "the list shows the same one");
+    let seen = asked();
+    assert!(s.engine.projects().picture("77").await.is_some());
+    s.engine.projects().find_covers();
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(asked(), seen, "nothing is asked twice");
 }
 
 #[tokio::test(flavor = "multi_thread")]
