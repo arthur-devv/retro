@@ -5,6 +5,7 @@ use std::fs;
 use std::io::Cursor;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -28,6 +29,8 @@ struct Pages {
     answers: Mutex<HashMap<String, Vec<u8>>>,
     /// Said instead of what is there.
     status: Mutex<Option<u16>>,
+    /// Never answers, so that a search is still running when it is stopped.
+    silent: AtomicBool,
     asked: Mutex<Vec<Request>>,
 }
 
@@ -60,7 +63,11 @@ impl Network for Pages {
         let body = self.answers.lock().unwrap().get(url.as_str()).cloned();
         let status = self.status.lock().unwrap();
         let status = status.unwrap_or(if body.is_some() { 200 } else { 404 });
+        let silent = self.silent.load(Relaxed);
         Box::pin(async move {
+            if silent {
+                std::future::pending::<()>().await;
+            }
             let (sender, receiver) = mpsc::channel(1);
             let _ = sender.send(Ok(body.unwrap_or_default())).await;
             Ok(Reply {
@@ -214,6 +221,7 @@ async fn a_refusal_ends_the_search_and_blames_no_game() {
     }
     assert!(!app.root.join("config/portraits.json").exists());
 
+    app.network.silent.store(true, Relaxed);
     app.engine.find_portraits();
     app.engine.portraits().stop();
     assert_eq!(app.engine.portraits().view().status, "Stopped.");
