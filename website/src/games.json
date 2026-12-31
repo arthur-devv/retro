@@ -1,0 +1,255 @@
+[
+  {
+    "slug": "banjo-kazooie",
+    "title": "Banjo-Kazooie",
+    "genres": ["Platformer"],
+    "year": 1998,
+    "developer": "Rare",
+    "wikidata": "Q129000",
+    "cover": "cobbr5",
+    "focus": "25%",
+    "projects": {
+      "banjorecomp": {
+        "kind": "Recompilation",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "halo-combat-evolved",
+    "title": "Halo: Combat Evolved",
+    "genres": ["Shooter"],
+    "year": 2001,
+    "developer": "Bungie",
+    "wikidata": "Q276217",
+    "cover": "co2r2r",
+    "projects": {
+      "opence": {
+        "kind": "Decompilation",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "jak-and-daxter-the-precursor-legacy",
+    "title": "Jak and Daxter: The Precursor Legacy",
+    "genres": ["Platformer"],
+    "year": 2001,
+    "developer": "Naughty Dog",
+    "wikidata": "Q1784103",
+    "cover": "co1w7q",
+    "focus": "0%",
+    "projects": {
+      "opengoal": {
+        "kind": "Decompilation",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "jak-ii",
+    "title": "Jak II",
+    "genres": ["Platformer"],
+    "year": 2003,
+    "developer": "Naughty Dog",
+    "wikidata": "Q526700",
+    "cover": "co2agi",
+    "focus": "100%",
+    "projects": {
+      "opengoal": {
+        "kind": "Decompilation",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "jak-3",
+    "title": "Jak 3",
+    "genres": ["Platformer"],
+    "year": 2004,
+    "developer": "Naughty Dog",
+    "wikidata": "Q960458",
+    "cover": "co6kks",
+    "focus": "0%",
+    "projects": {
+      "opengoal": {
+        "kind": "Decompilation",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "luigis-mansion",
+    "title": "Luigi’s Mansion",
+    "genres": ["Action", "Adventure"],
+    "year": 2001,
+    "developer": "Nintendo EAD",
+    "wikidata": "Q984029",
+    "cover": "co1wr1",
+    "projects": {
+      "lmrecomp": {
+        "kind": "Recompilation",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "mario-kart-64",
+    "title": "Mario Kart 64",
+    "genres": ["Racing"],
+    "year": 1996,
+    "developer": "Nintendo EAD",
+    "wikidata": "Q1046604",
+    "cover": "co67hm",
+    "projects": {
+      "spaghettikart": {
+        "kind": "Native port",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "sonic-unleashed",
+    "title": "Sonic Unleashed",
+    "genres": ["Platformer"],
+    "year": 2008,
+    "developer": "Sonic Team",
+    "wikidata": "Q1150928",
+    "cover": "co2v6p",
+    "projects": {
+      "unleashedrecomp": {
+        "kind": "Recompilation",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "star-fox-64",
+    "title": "Star Fox 64",
+    "genres": ["Shooter"],
+    "year": 1997,
+    "developer": "Nintendo EAD",
+    "wikidata": "Q1141963",
+    "cover": "cob8pu",
+    "projects": {
+      "starfox64recomp": {
+        "kind": "Recompilation",
+        "added": "2026-12-31"
+      },
+      "starship": {
+        "kind": "Native port",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "super-mario-64",
+    "title": "Super Mario 64",
+    "genres": ["Platformer"],
+    "year": 1996,
+    "developer": "Nintendo EAD",
+    "wikidata": "Q216995",
+    "cover": "co721v",
+    "focus": "100%",
+    "projects": {
+      "ghostship": {
+        "kind": "Native port",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "super-mario-odyssey",
+    "title": "Super Mario Odyssey",
+    "genres": ["Platformer"],
+    "year": 2017,
+    "developer": "Nintendo",
+    "wikidata": "Q28234671",
+    "cover": "co1mxf",
+    "projects": {
+      "odysseyrecomp": {
+        "kind": "Recompilation",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "super-smash-bros",
+    "title": "Super Smash Bros.",
+    "genres": ["Fighting"],
+    "year": 1999,
+    "developer": "HAL Laboratory",
+    "wikidata": "Q870981",
+    "cover": "co2tso",
+    "projects": {
+      "battleship": {
+        "kind": "Native port",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "the-legend-of-zelda-majoras-mask",
+    "title": "The Legend of Zelda: Majora’s Mask",
+    "genres": ["Action", "Adventure"],
+    "year": 2000,
+    "developer": "Nintendo EAD",
+    "wikidata": "Q732943",
+    "cover": "co3pah",
+    "projects": {
+      "zelda64recomp": {
+        "kind": "Recompilation",
+        "added": "2026-12-31"
+      },
+      "2ship": {
+        "kind": "Native port",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "the-legend-of-zelda-ocarina-of-time",
+    "title": "The Legend of Zelda: Ocarina of Time",
+    "genres": ["Action", "Adventure"],
+    "year": 1998,
+    "developer": "Nintendo EAD",
+    "wikidata": "Q213911",
+    "cover": "co3nnx",
+    "projects": {
+      "soh": {
+        "kind": "Native port",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "the-legend-of-zelda-the-wind-waker-hd",
+    "title": "The Legend of Zelda: The Wind Waker HD",
+    "genres": ["Action", "Adventure"],
+    "year": 2013,
+    "developer": "Nintendo EAD",
+    "wikidata": "Q14900378",
+    "cover": "co3ozi",
+    "projects": {
+      "wwhd": {
+        "kind": "Recompilation",
+        "added": "2026-12-31"
+      }
+    }
+  },
+  {
+    "slug": "the-legend-of-zelda-twilight-princess",
+    "title": "The Legend of Zelda: Twilight Princess",
+    "genres": ["Action", "Adventure"],
+    "year": 2006,
+    "developer": "Nintendo EAD",
+    "wikidata": "Q735613",
+    "cover": "co3w1h",
+    "projects": {
+      "dusklight": {
+        "kind": "Native port",
+        "added": "2026-12-31"
+      }
+    }
+  }
+]

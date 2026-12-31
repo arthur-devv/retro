@@ -1,7 +1,9 @@
+import type { ImageMetadata } from 'astro';
 import snapshots from './project-releases.json';
-import { platform, systems as desktop } from './releases';
+import list from './games.json';
+import { platform, type System } from './releases';
 import ports from '../../rift/crates/core/src/ports/ports.json';
-const platforms: Record<string, string> = {
+const consoles: Record<string, string> = {
   n64: 'Nintendo 64',
   gamecube: 'GameCube',
   wiiu: 'Wii U',
@@ -10,55 +12,83 @@ const platforms: Record<string, string> = {
   xbox: 'Xbox',
   xbox360: 'Xbox 360',
 };
-// Display metadata for reviewed projects only. The desktop manifest owns setup and links.
-const zelda = 'The Legend of Zelda: ';
-const games: Record<string, [string, string, number, string?]> = {
-  soh: [zelda + 'Ocarina of Time', 'Ocarina of Time', 162],
-  zelda64recomp: [zelda + 'Majora’s Mask', 'Majora’s Mask', 275],
-  '2ship': [zelda + 'Majora’s Mask', 'Majora’s Mask', 275],
-  ghostship: ['Super Mario 64', 'Super Mario 64', 8],
-  spaghettikart: ['Mario Kart 64', 'Mario Kart 64', 38],
-  starfox64recomp: ['Star Fox 64', 'Star Fox 64', 212],
-  battleship: ['Super Smash Bros.', 'Super Smash Bros.', 346],
-  banjorecomp: ['Banjo-Kazooie', 'Banjo-Kazooie', 31],
-  dusklight: [zelda + 'Twilight Princess', 'Twilight Princess', 186],
-  wwhd: [zelda + 'The Wind Waker HD', 'Wind Waker HD', 199],
-  odysseyrecomp: ['Super Mario Odyssey', 'Mario Odyssey', 354],
-  opengoal: [
-    'Jak and Daxter: The Precursor Legacy, Jak II & Jak 3',
-    'Jak and Daxter',
-    82,
-    'OpenGOAL',
-  ],
-  opence: ['Halo: Combat Evolved', 'Halo', 148],
-  unleashedrecomp: ['Sonic Unleashed', 'Sonic Unleashed', 232],
-  starship: ['Star Fox 64', 'Star Fox 64', 212],
-  lmrecomp: ['Luigi’s Mansion', 'Luigi’s Mansion', 116],
-};
-export const projects = ports
-  .filter((p) => Object.hasOwn(games, p.id))
-  .map((p) => {
-    const [title, cover, hue, author] = games[p.id];
-    const evidence = snapshots[p.id as keyof typeof snapshots];
-    const release = evidence?.website === p.website ? evidence : undefined;
-    const systems = desktop.filter((os) => release?.assets.some((asset) => platform(asset) === os));
-    const guide = p.guide?.release;
-    const guided = guide && release?.assets.some((asset) => new RegExp(guide.asset).test(asset));
-    const compatibility = release?.prerelease
+export const desktop: System[] = ['Windows', 'Linux', 'macOS'];
+const authors: Record<string, string> = { opengoal: 'OpenGOAL' };
+
+// The desktop manifest owns setup and links. games.json only adds display metadata.
+function project(id: string, { kind, added }: Listing) {
+  const port = ports.find((p) => p.id === id);
+  if (!port) throw Error('games.json lists ' + id + ', which the ports manifest does not have');
+  const evidence = snapshots[id as keyof typeof snapshots];
+  const release = evidence?.website === port.website ? evidence : undefined;
+  const guide = port.guide?.release;
+  const guided = !!(guide && release?.assets.some((a) => new RegExp(guide.asset).test(a)));
+  const copy = port.guide?.copy;
+  return {
+    id,
+    kind,
+    added,
+    name: port.name,
+    website: port.website,
+    console: consoles[port.console] ?? port.console,
+    author: authors[id] ?? new URL(port.website).pathname.split('/')[1],
+    systems: desktop.filter((os) => release?.assets.some((asset) => platform(asset) === os)),
+    compatibility: release?.prerelease
       ? 'Experimental build'
       : guided
         ? 'Supported installer'
-        : 'Untested in Rift';
+        : 'Untested in Rift',
+    setup: guided ? 'Supported Installer' : guide ? 'Installer Unverified' : 'Manual Setup',
+    guided,
+    releaseUrl: release?.url,
+    needs: port.needs,
+    limitations: port.limitations,
+    accepted: [...new Set(copy && 'accepted' in copy ? copy.accepted?.map((a) => a.name) : [])],
+    vulkan: port.guide?.vulkan,
+    firstStart: port.guide?.firstStart,
+  };
+}
+type Listing = { kind: string; added: string };
+type Entry = Omit<(typeof list)[number], 'projects' | 'focus'> & {
+  focus?: string;
+  projects: Record<string, Listing>;
+};
+const covers = import.meta.glob<ImageMetadata>('./covers/*.jpg', {
+  eager: true,
+  import: 'default',
+});
+const unique = (list: string[]) => [...new Set(list)];
+
+/** One entry per game, however many native projects it has. */
+export const games = (list as unknown as Entry[])
+  .map(({ projects: listed, cover: _, ...game }) => {
+    const projects = Object.entries(listed).map(([id, extra]) => project(id, extra));
+    const cover = covers['./covers/' + game.slug + '.jpg'];
+    if (!cover) throw Error('Run scripts/refresh-covers.mjs: no cover for ' + game.slug);
     return {
-      ...p,
-      title,
+      ...game,
       cover,
-      hue,
-      systems,
-      compatibility,
-      releaseUrl: release?.url,
-      author: author ?? new URL(p.website).pathname.split('/')[1],
-      platform: platforms[p.console] ?? p.console,
-      status: guided ? 'Guided install' : guide ? 'Installer unverified' : 'Manual setup',
+      projects,
+      consoles: unique(projects.map((p) => p.console)),
+      systems: desktop.filter((os) => projects.some((p) => p.systems.includes(os))),
+      added: projects
+        .map((p) => p.added)
+        .sort()
+        .at(-1)!,
     };
-  });
+  })
+  .sort((a, b) => a.title.localeCompare(b.title, 'en', { numeric: true }));
+export type Game = (typeof games)[number];
+
+const all = games.flatMap((g) => g.projects);
+/** Only what the catalogue holds can be filtered or sorted by. */
+export const filters = {
+  platforms: desktop.filter((os) => all.some((p) => p.systems.includes(os))),
+  genres: unique(games.flatMap((g) => g.genres)).sort(),
+  consoles: unique(all.map((p) => p.console)).sort(),
+  setups: ['Supported Installer', 'Manual Setup', 'Installer Unverified'].filter((s) =>
+    all.some((p) => p.setup === s),
+  ),
+  // While everything was added on one day there is no order to show.
+  recent: unique(games.map((g) => g.added)).length > 1,
+};

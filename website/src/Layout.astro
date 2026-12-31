@@ -11,7 +11,7 @@ interface Props {
 const { title, description } = Astro.props;
 const links = [
   ['Home', base],
-  ['Catalogue', base + 'catalogue/'],
+  ['Discover', base + 'discover/'],
   ['Submit a recomp', base + 'submit/'],
   ['Community', base + '#community'],
   ['Docs', docs],
@@ -43,7 +43,16 @@ const links = [
         </a>
         <nav id="nav">
           {links.map(([text, url]) => (
-            <a href={url} aria-current={Astro.url.pathname === url ? 'page' : undefined}>
+            <a
+              href={url}
+              aria-current={
+                Astro.url.pathname === url
+                  ? 'page'
+                  : url === base + 'discover/' && Astro.url.pathname.startsWith(url)
+                    ? 'true'
+                    : undefined
+              }
+            >
               {text}
               {url === docs && <ArrowUpRight size={15} />}
             </a>
