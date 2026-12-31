@@ -19,8 +19,9 @@ jobs:
     # The oldest supported system, so that the program also runs on newer ones.
     container:
       image: debian:trixie-slim
-      # Closed programs stay as zombies without an init to reap them.
-      options: --init
+      # Closed programs stay as zombies without an init to reap them, and the
+      # tests start bubblewrap, which Docker otherwise forbids.
+      options: --init --privileged
     timeout-minutes: 45
     env:
       LANG: C.UTF-8
@@ -30,7 +31,8 @@ jobs:
         run: |
           apt-get update
           apt-get install --no-install-recommends -y ca-certificates curl git xz-utils python3 \
-            build-essential pkg-config libwebkit2gtk-4.1-dev libsdl2-dev libssl-dev desktop-file-utils
+            build-essential pkg-config libwebkit2gtk-4.1-dev libsdl2-dev libssl-dev \
+            bubblewrap desktop-file-utils
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
           persist-credentials: false

@@ -100,13 +100,13 @@ Your configuration, covers, ROMs and emulator saves are separate from these appl
 
 ## Rift preview
 
-The archive is for Linux x86-64 and is built on Debian 13. It needs WebKitGTK 4.1, GTK 3 and SDL 2:
+The archive is for Linux x86-64 and is built on Debian 13. It needs WebKitGTK 4.1, GTK 3, SDL 2 and bubblewrap:
 
 ```sh
 # Arch Linux
-sudo pacman -S --needed webkit2gtk-4.1 gtk3 sdl2-compat
+sudo pacman -S --needed webkit2gtk-4.1 gtk3 sdl2-compat bubblewrap
 # Debian 13
-sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0
+sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0 bubblewrap
 ```
 
 Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/retro/releases/tag/rift-v0.1.0) into one folder, then:

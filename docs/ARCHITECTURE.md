@@ -158,6 +158,7 @@ Each phase ends with both apps working and the tests passing.
 - Memory is measured every 10 seconds, because counting it pauses a large game for a moment. A game in a Flatpak shows no overlay.
 - A build from before phase 5 cannot open `rift.db` once a newer one has.
 - Discovery on GitHub is by words, so it lists some projects that are not games and misses some that are.
+- Setup programs of projects run only in bubblewrap. On a system that forbids unprivileged user namespaces they stop with an error, and Rift never runs them without it.
 - Some projects' setup programs do not work under Proton. You can cancel them; the end of their output is shown and all of it is in `setup.log`.
 
 ## Build
