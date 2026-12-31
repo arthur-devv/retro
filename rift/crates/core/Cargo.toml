@@ -14,7 +14,8 @@ crc32fast = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
 regex = "1"
-reqwest = { version = "0.13", default-features = false, features = ["http2", "native-tls", "system-proxy"] }
+# OpenSSL is built in: Arch and Debian ship different major versions of it.
+reqwest = { version = "0.13", default-features = false, features = ["http2", "native-tls-vendored", "system-proxy"] }
 rusqlite = { version = "0.37", features = ["bundled"] }
 rustix = { version = "1", features = ["fs", "param", "process", "system"] }
 md-5 = "0.10"

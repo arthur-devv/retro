@@ -28,8 +28,12 @@ def crates():
         seen.add(at)
         # Only what ends up in the program, not what builds or tests it.
         todo += [d["pkg"] for d in nodes[at]["deps"] if any(k["kind"] is None for k in d["dep_kinds"])]
+    # It only builds OpenSSL, but the OpenSSL it builds is in the program.
+    seen |= {i for i in packages if packages[i]["name"] == "openssl-src"}
     for package in (packages[i] for i in seen if packages[i]["source"]):
         folder = pathlib.Path(package["manifest_path"]).parent
+        if package["name"] == "openssl-src":
+            folder /= "openssl"
         yield package["name"], package["version"], package["license"] or "", package["repository"] or "", texts(folder)
 
 

@@ -2,7 +2,9 @@
 
 ## Install the beta
 
-The archive is for Linux x86-64 with glibc 2.39 or newer, such as Arch Linux or Debian 13. It needs WebKitGTK 4.1, GTK 3, SDL 2 and bubblewrap:
+The archive is for Linux x86-64 with glibc 2.39 or newer, such as Arch Linux or Debian 13. The v0.1.0 download starts only where OpenSSL 4 is installed, so on Debian 13 [build it from source](#build-from-source) until the next beta.
+
+Rift needs WebKitGTK 4.1, GTK 3, SDL 2 and bubblewrap:
 
 ```sh
 # Arch Linux
@@ -31,13 +33,13 @@ To remove Rift, delete its folder. Its own data is in `~/.local/share/rift`, inc
 
 ## Build from source
 
-You need a current stable Rust, Node.js 22 or newer, a C compiler, pkg-config, and the development files of WebKitGTK 4.1, SDL 2 and OpenSSL.
+You need a current stable Rust, Node.js 22 or newer, a C compiler, Perl, pkg-config, and the development files of WebKitGTK 4.1 and SDL 2.
 
 ```sh
 # Arch Linux
-sudo pacman -S --needed base-devel rust nodejs npm python webkit2gtk-4.1 sdl2-compat openssl
+sudo pacman -S --needed base-devel rust nodejs npm python webkit2gtk-4.1 sdl2-compat perl
 # Debian 13, with Rust from rustup.rs and Node.js from nodejs.org
-sudo apt install build-essential pkg-config python3 libwebkit2gtk-4.1-dev libsdl2-dev libssl-dev
+sudo apt install build-essential pkg-config perl python3 libwebkit2gtk-4.1-dev libsdl2-dev
 ```
 
 ```sh

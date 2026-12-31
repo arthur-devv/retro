@@ -39,7 +39,7 @@ Rift puts the games from all your ROM folders on one shelf. It installs the emul
 
 ## Install
 
-Rift runs on **Linux x86-64** with glibc 2.39 or newer, such as Arch Linux or Debian 13. The beta has been tried on Arch Linux; Debian 13 should work, so please [tell us](https://github.com/arthur-devv/rift/issues/new/choose) how it goes.
+Rift runs on **Linux x86-64** with glibc 2.39 or newer, such as Arch Linux or Debian 13. The v0.1.0 download starts only where OpenSSL 4 is installed, such as Arch Linux. On Debian 13, [build it from source](docs/INSTALL.md#build-from-source) until the next beta.
 
 1. Install what it needs.
 

@@ -163,7 +163,7 @@ Each phase ends with both apps working and the tests passing.
 
 ## Build
 
-Needs Rust, Node.js, WebKitGTK 4.1, SDL2 and OpenSSL.
+Needs Rust, Node.js, Perl, WebKitGTK 4.1 and SDL2. OpenSSL is compiled in, because Arch Linux and Debian ship different major versions of it.
 
 ```sh
 cd rift/ui && npm ci && npm test && npm run build

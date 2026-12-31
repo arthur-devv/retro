@@ -31,7 +31,7 @@ jobs:
         run: |
           apt-get update
           apt-get install --no-install-recommends -y ca-certificates curl git xz-utils python3 \
-            build-essential pkg-config libwebkit2gtk-4.1-dev libsdl2-dev libssl-dev \
+            build-essential pkg-config libwebkit2gtk-4.1-dev libsdl2-dev perl \
             bubblewrap desktop-file-utils
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
