@@ -1,3 +1,4 @@
+import { bestNative } from "./choices";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Game, GameDetails, PlayOption, PortView, ProjectRow } from "./bindings";
 import { Menu } from "./controls";
@@ -53,7 +54,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
   const ports = useRift((s) => s.ports.items).filter((p) => p.games.includes(game.id));
   const found = useProjects(useMemo(() => ({ ...ALL_PROJECTS, game: game.id }), [game.id]));
   useDownloads((found?.items ?? []).slice(0, 10).map((p) => p.id));
-  const best = found?.items.find((p) => p.games.some((g) => g.id === game.id && g.recommended));
+  const best = details && found && bestNative(game.id, found.items, details.options);
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState(false);
   const [covering, setCovering] = useState(false);

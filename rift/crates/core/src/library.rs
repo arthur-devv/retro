@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::time::UNIX_EPOCH;
 
 use regex::Regex;
@@ -125,12 +125,22 @@ pub struct Library {
     pub consoles: Vec<Console>,
     pub games: Vec<Game>,
     index: HashMap<String, usize>,
+    // Title parsing depends only on the basename. Refresh still walks the
+    // tree and checks artwork, so changes beside a game are visible.
+    pub(crate) names: Arc<HashMap<String, Arc<titles::Clean>>>,
 }
 
 impl Library {
     pub fn load(source: &Source) -> Result<Self, String> {
+        Self::rescan(source, &HashMap::new())
+    }
+
+    pub(crate) fn rescan(
+        source: &Source,
+        previous: &HashMap<String, Arc<titles::Clean>>,
+    ) -> Result<Self, String> {
         let mut library = match source {
-            Source::Config(path) => scan(path)?,
+            Source::Config(path) => scan(path, previous)?,
             Source::Export {
                 path,
                 trust_commands,
@@ -593,7 +603,7 @@ fn find_image<'a>(
     })
 }
 
-fn scan(path: &Path) -> Result<Library, String> {
+fn scan(path: &Path, previous: &HashMap<String, Arc<titles::Clean>>) -> Result<Library, String> {
     static SYSTEM: LazyLock<Regex> =
         LazyLock::new(|| Regex::new("^[a-z0-9][a-z0-9_-]{0,63}$").unwrap());
     static EXTENSION: LazyLock<Regex> =
@@ -610,6 +620,7 @@ fn scan(path: &Path) -> Result<Library, String> {
     let config_dir = path.parent().unwrap_or(Path::new("/"));
     let mut seen = HashSet::new();
     let mut library = Library::default();
+    let mut parsed = HashMap::new();
 
     for (i, system) in config["systems"]
         .as_array()
@@ -745,9 +756,15 @@ fn scan(path: &Path) -> Result<Library, String> {
             }
             let mut names = vec![base.clone(), titles::thumbnail_name(&base)];
             if clean {
-                let c = titles::from_file_name(&base);
+                let c = parsed.entry(base.clone()).or_insert_with(|| {
+                    previous
+                        .get(&base)
+                        .cloned()
+                        .unwrap_or_else(|| Arc::new(titles::from_file_name(&base)))
+                });
                 names.extend([c.title.clone(), titles::thumbnail_name(&c.title)]);
-                (game.title, game.sort_by, game.tags) = (c.title, c.sort_title, c.tags);
+                (game.title, game.sort_by, game.tags) =
+                    (c.title.clone(), c.sort_title.clone(), c.tags.clone());
             }
             let own = beside.get(file.parent().unwrap_or(&root));
             game.assets.box_front = find_image(own.into_iter().chain(&covers), &names);
@@ -775,5 +792,6 @@ fn scan(path: &Path) -> Result<Library, String> {
             ..Default::default()
         });
     }
+    library.names = Arc::new(parsed);
     Ok(library)
 }

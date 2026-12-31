@@ -73,6 +73,9 @@ struct GitHub {
     node: Mutex<Value>,
     file: Mutex<(String, Vec<u8>)>,
     asked: Mutex<Vec<String>>,
+    listed: Mutex<usize>,
+    stall: std::sync::atomic::AtomicBool,
+    downloading: tokio::sync::Notify,
 }
 
 impl GitHub {
@@ -117,13 +120,31 @@ impl GitHub {
         let url = request.url.as_str();
         let file = self.file.lock().unwrap().clone();
         if url == file.0 {
+            self.downloading.notify_one();
             // The token is for GitHub's questions only.
             assert!(!request.headers.iter().any(|(n, _)| *n == "authorization"));
             return Some(file.1);
         }
+        if url == "https://api.github.com/repos/someone/StarPort" {
+            *self.listed.lock().unwrap() += 1;
+            return Some(json!({"id":77,"full_name":"someone/StarPort","private":false,"description":"Native port of Star Game (GBA)"}).to_string().into());
+        }
+        if url.starts_with("https://api.github.com/repos/someone/StarPort/releases?") {
+            let node = self.node.lock().unwrap();
+            let release = &node["releases"]["nodes"][0];
+            let asset = &release["releaseAssets"]["nodes"][0];
+            return Some(json!([{"tag_name":release["tagName"],"published_at":release["publishedAt"],
+                "assets":[{"name":asset["name"],"size":asset["size"],"digest":asset["digest"],"browser_download_url":asset["downloadUrl"]}]}]).to_string().into());
+        }
+        if url == "https://raw.githubusercontent.com/someone/StarPort/HEAD/recomplauncher.json" {
+            assert!(!request.headers.iter().any(|(n, _)| *n == "authorization"));
+            return Some(manifest().to_string().into());
+        }
         if let Some((_, words)) = request.url.query_pairs().find(|(name, _)| name == "q") {
             let node = self.node.lock().unwrap().clone();
-            let hit = words.contains("\"native port\"") && !words.contains("fork:only");
+            let hit = *self.listed.lock().unwrap() == 0
+                && words.contains("\"native port\"")
+                && !words.contains("fork:only");
             self.asked.lock().unwrap().push(words.into_owned());
             let item = json!({ "id": 77, "node_id": "R_1", "full_name": "someone/StarPort",
                 "description": node["description"], "fork": false });
@@ -150,9 +171,18 @@ impl GitHub {
 impl Network for GitHub {
     fn get(&self, request: Request) -> Answer<'_> {
         let page = self.answer(&request);
+        if self.stall.load(std::sync::atomic::Ordering::Relaxed) {
+            return Box::pin(std::future::pending());
+        }
         Box::pin(async move {
             let (sender, body) = mpsc::channel(1);
-            let status = if page.is_some() { 200 } else { 404 };
+            let path = request.url.path();
+            let status = match page {
+                Some(_) => 200,
+                None if path == "/repos/someone/Moved" => 301,
+                None if path == "/repos/someone/Blocked" => 451,
+                None => 404,
+            };
             tokio::spawn(async move { sender.send(Ok(page.unwrap_or_default())).await });
             Ok(Reply {
                 status,
@@ -314,11 +344,22 @@ async fn discovers_sets_up_plays_updates_and_removes() {
         ("Star Port", "")
     );
     assert_eq!(row.games[0].evidence, Evidence::Id);
+    assert!(!row.games[0].recommended.is_empty());
+    assert_eq!(
+        s.details().inputs[0].check.as_ref().unwrap().verdict,
+        rift_core::ports::copy::Verdict::Accepted
+    );
     assert!(s.details().inputs[0].required && s.details().installed_version.is_empty());
 
     // Nothing has to be asked, so it is ready at once.
     s.install().await;
     s.until("it is ready", |s| s.heard("ready to play")).await;
+    let reported = s.events.lock().unwrap().iter().any(|event| matches!(event,
+        Event::ProjectsChanged { projects } if projects.jobs.iter().any(|j| j.progress == Some(0.5) && j.text=="Halfway")));
+    assert!(
+        reported,
+        "the setup program's own progress reaches the interface"
+    );
     let details = s.details();
     assert!(!details.needs_setup, "{details:?}");
     assert_eq!(details.installed_version, "v1");
@@ -411,6 +452,10 @@ async fn a_project_can_refuse_a_file() {
     s.install().await;
     let details = s.details();
     assert!(details.needs_setup);
+    assert!(
+        details.option.is_empty(),
+        "failed setup must not replace the emulator"
+    );
     let check = details.inputs[0].check.clone().unwrap();
     assert_eq!(check.text, "This one is too old.");
     // A file of another kind does not get that far.
@@ -483,4 +528,202 @@ async fn does_not_install_what_cannot_be_trusted() {
     s.install().await;
     assert!(s.heard("no program for this computer"));
     assert!(s.engine.projects().installed("77").is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn refresh_tracks_changed_added_and_removed_copies() {
+    let s = setup().await;
+    s.discover().await;
+    let first = s.root.join("roms/Star Game (USA).gba");
+    let second = s.root.join("roms/Star Game (Europe).gba");
+    let mut rom = fs::read(&first).unwrap();
+    rom[0xaf] = b'P';
+    fs::write(&second, &rom).unwrap();
+    s.engine.refresh();
+    let games = s.engine.snapshot().games;
+    let other = games.iter().find(|g| g.id != s.game).unwrap().id.clone();
+    let query = ProjectQuery {
+        game: other.clone(),
+        ..Default::default()
+    };
+    let europe = s.engine.query_projects(&query).items.remove(0);
+    assert_eq!(europe.games[0].evidence, Evidence::OtherCopy);
+    assert!(europe.games[0].recommended.is_empty());
+    assert_eq!(
+        s.engine.project_details("77", &other).unwrap().inputs[0]
+            .check
+            .as_ref()
+            .unwrap()
+            .verdict,
+        rift_core::ports::copy::Verdict::Refused
+    );
+    fs::remove_file(first).unwrap();
+    rom[0xaf] = b'E';
+    rom.push(1);
+    fs::write(second, rom).unwrap();
+    s.engine.refresh();
+    let left = s
+        .engine
+        .query_projects(&ProjectQuery::default())
+        .items
+        .remove(0);
+    assert_eq!(left.games.len(), 1);
+    assert_eq!(left.games[0].id, other);
+    assert_eq!(left.games[0].evidence, Evidence::Id);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn repeated_title_search_reuses_the_cache() {
+    let s = setup().await;
+    for _ in 0..2 {
+        s.engine.search_projects_of(&s.game);
+        s.until("title lookup", |s| !s.engine.projects().view().searching)
+            .await;
+        assert_eq!(s.engine.projects().view().error, "");
+        assert_eq!(s.network.asked.lock().unwrap().len(), 3);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_public_list_finds_a_project_without_a_search_hit() {
+    let s = setup().await;
+    let folder = s.root.join(".config/rift");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(
+        folder.join("projects.json"),
+        r#"["someone/Moved","someone/Blocked","someone/Gone","someone/StarPort","someone/starport"]"#,
+    )
+    .unwrap();
+    for _ in 0..2 {
+        s.engine.projects().search();
+        s.until("public list", |s| !s.engine.projects().view().searching)
+            .await;
+        assert_eq!(s.engine.projects().view().error, "");
+        assert_eq!(*s.network.listed.lock().unwrap(), 1);
+        assert_eq!(s.details().version, "v1");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn archival_without_a_release_withdraws_the_recommendation() {
+    let s = setup().await;
+    s.discover().await;
+    assert!(!s.details().row.games[0].recommended.is_empty());
+    s.network.node.lock().unwrap()["isArchived"] = json!(true);
+    s.engine.projects().search();
+    s.until("archive status", |s| !s.engine.projects().view().searching)
+        .await;
+    let details = s.details();
+    assert!(details.archived);
+    assert_eq!(s.engine.query_projects(&ProjectQuery::default()).total, 0);
+    assert_eq!(
+        s.engine
+            .query_projects(&ProjectQuery {
+                maturity: Some(rift_core::projects::describe::Maturity::Archived),
+                ..Default::default()
+            })
+            .total,
+        1
+    );
+    assert!(details.row.games[0].recommended.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cancelling_a_stalled_search_allows_an_immediate_retry() {
+    use std::sync::atomic::Ordering;
+    let s = setup().await;
+    s.network.stall.store(true, Ordering::Relaxed);
+    s.engine.search_projects_of(&s.game);
+    s.until("first request", |s| {
+        !s.network.asked.lock().unwrap().is_empty()
+    })
+    .await;
+    s.engine.projects().stop_search();
+    s.until("cancel", |s| !s.engine.projects().view().searching)
+        .await;
+    s.network.stall.store(false, Ordering::Relaxed);
+    s.engine.search_projects_of(&s.game);
+    s.until("retry", |s| !s.engine.projects().view().searching)
+        .await;
+    assert_eq!(s.network.asked.lock().unwrap().len(), 4);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cancelling_a_download_keeps_the_original_choice_and_allows_retry() {
+    use std::sync::atomic::Ordering;
+    let s = setup().await;
+    s.discover().await;
+    let before = s.engine.details(&s.game).unwrap().preferred;
+    s.network.stall.store(true, Ordering::Relaxed);
+    s.engine.projects().start(
+        "77",
+        Work::Install {
+            system: System::Linux,
+            game: s.game.clone(),
+        },
+    );
+    tokio::time::timeout(Duration::from_secs(5), s.network.downloading.notified())
+        .await
+        .unwrap();
+    s.engine.projects().cancel("77");
+    s.until("cancel download", |s| !s.engine.projects().busy("77"))
+        .await;
+    assert!(!s.home().join("app").exists());
+    assert_eq!(s.engine.details(&s.game).unwrap().preferred, before);
+    s.network.stall.store(false, Ordering::Relaxed);
+    s.install().await;
+    assert!(!s.details().needs_setup);
+    s.engine.set_preferred(&s.game, &before).unwrap();
+    s.engine.refresh();
+    assert_eq!(s.engine.details(&s.game).unwrap().preferred, before);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stale_signed_out_match_gets_a_new_release_before_installation() {
+    use rift_core::projects::index::Index;
+    let s = setup().await;
+    s.engine.projects().search();
+    s.until("first search", |s| !s.engine.projects().view().searching)
+        .await;
+    assert_eq!(s.details().version, "v1");
+    s.publish("v2", "2026-03-01T00:00:00Z", true);
+    let path = s.root.join(".local/share/rift/projects/index.db");
+    Index::open(&path).unwrap().unchanged(&[77], 1).unwrap();
+    s.engine.projects().search();
+    s.until("new version", |s| !s.engine.projects().view().searching)
+        .await;
+    assert_eq!(s.details().version, "v2");
+}
+
+/// Local measurement only. No network, user files or timing assertions.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn measure_refresh() {
+    use rift_core::projects::matching::Owned;
+    let s = setup().await;
+    s.discover().await;
+    let games: Vec<_> = (0..1000)
+        .map(|i| {
+            let file = s.root.join(format!("copy-{i}.gba"));
+            fs::copy(s.root.join("roms/Star Game (USA).gba"), &file).unwrap();
+            Owned {
+                id: i.to_string(),
+                title: format!("Star Game {i}"),
+                console: "gba".into(),
+                file,
+                ids: vec![],
+            }
+        })
+        .collect();
+    let manager = s.engine.projects();
+    for step in 0..8 {
+        let mut batch = games.clone();
+        if step == 7 {
+            batch[0].title = "Changed".into();
+            fs::write(&batch[0].file, [0; 512]).unwrap();
+        }
+        let start = std::time::Instant::now();
+        manager.set_games(batch);
+        eprintln!("pass {step}: {:?}", start.elapsed());
+    }
 }
