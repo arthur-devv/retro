@@ -1,0 +1,173 @@
+# Rift architecture and migration
+
+Rift is moving from C++/Qt to a Rust core with a TypeScript interface in Tauri 2. The new app lives in [`rift/`](../rift). The Qt app in `src/` and `qml/` stays the default until the new one can do everything it does.
+
+## Rules
+
+- The core (`rift/crates/core`) decides; the interface shows. Scanning, sorting, filtering, launching and saving happen in Rust only.
+- The interface never sends a file path to be read or run, except the program you pick for a native version. Pictures are requested by game ID, your own images by their row in a folder Rust has listed, and firmware files are chosen in a dialog that Rust opens.
+- IPC types are generated from Rust into `rift/ui/src/bindings.ts`. A test fails when they are out of date.
+- One entry per game. Emulation and native versions are ways to play it.
+- Both apps share your data. The new one never needs a one-way import.
+
+## Data
+
+| What | Where | Who writes it |
+| --- | --- | --- |
+| Favourites, status, play time | `~/.config/retro/retro/state.json` | Both apps, under the same lock, merging only changed fields |
+| View preferences, controller mapping | `memory.json`, `pad.json` next to it | Both apps |
+| Your covers, fetched portraits | `covers/` next to `state.json` | Both apps, with the same names and formats |
+| SteamGridDB key, games without a match | `steamgriddb.json`, `portraits.json` next to it | Both apps |
+| Wishlist and corrections in collections | `collections.json` next to it | Both apps, merging only the changed release |
+| Keyboard shortcuts | `keys.json` next to it, as Qt key codes | You; both apps read it |
+| Releases in each series | `catalogue.json` beside the library | You; both apps read it |
+| Emulators | `~/.local/share/retro/retro/emulators` | Both apps, one at a time under `.lock`, with the same receipts |
+| Emulator settings, latest versions | `emulators.json` next to `state.json` | Both apps |
+| Native versions, sessions, unsaved progress | `~/.local/share/rift/rift.db` (SQLite) | The new app |
+| Native versions Rift installed, their latest versions | `~/.local/share/rift/ports` | The new app, in the same form as emulators |
+| Backups of native saves | `~/.local/share/rift/backups` | The new app |
+| Wine and Proton prefixes | `~/.local/share/rift/prefixes/<version>` | One for each native version |
+| Projects found on GitHub | `~/.local/share/rift/projects/index.db` | The new app. Only a cache: deleting it costs a new search |
+| Projects Rift installed, with their settings, saves and prefix | `~/.local/share/rift/projects` | The new app, one folder each |
+| GitHub sign-in, if you gave one | `account.json` in the same folder, readable by you only | The new app |
+
+`state.json` remains the record while both apps exist. SQLite can replace it only at the cutover.
+
+## Emulators
+
+`rift/crates/core/src/emulators` holds one module for each concern:
+
+| Module | Does |
+| --- | --- |
+| `registry` | Which emulators exist, where each can come from, how it starts |
+| `host` | What this computer supports |
+| `installation` | What is installed, by whom, and whether it runs or has firmware |
+| `releases` | Latest versions and official downloads |
+| `payload` | Downloaded emulators on disk: receipt, atomic replacement, recovery |
+| `jobs` | One install, update or removal, with progress and cancelling |
+| `manager` | The list, the queue, plans to agree to, settings |
+
+An official release is installed only from GitHub, over HTTPS, with a published SHA-256 that matches. It is unpacked in a temporary folder and then moved into place. Removal deletes only the files listed in the receipt. A change that runs as root is never interrupted: Rift waits for it before quitting.
+
+## Native versions
+
+| Module | Does |
+| --- | --- |
+| `ports` | Which projects play which game, and how each one is installed, started and saved |
+| `ports/copy` | Whether your copy of a game is one a project accepts, and handing it over |
+| `ports/manager` | Install, update, removal and version checks, through the emulators' `jobs` and `payload` |
+| `saves` | Backups, restoring, and bringing over a save from an emulator |
+| `native` | Any version you link yourself, with Wine or Proton for Windows programs |
+| `hardware` | Processor, memory, graphics, Vulkan and helper programs, read from files |
+| `performance` | Load and memory of the running game, and the averages kept with each session |
+
+`ports.json` lists the projects. One with a `guide` can be installed by Rift. The others publish no checksum or need steps of their own, so Rift only links to their page. `cargo test --test ports -- --ignored` installs every guided project from its real release.
+
+- **Your copy.** Cartridges are compared by SHA-1 in any byte order, discs only by their ID. A project that wants the game in its own folder gets a copy, never a link, because some write to it. Your file is only read.
+- **Saves.** Rift backs them up before and after playing and before an update, removal, restore or import. A backup is made only when something changed. The newest 30 made around playing are kept, and all others stay. Removing a project leaves its saves alone.
+- **Conversion.** Two formats are supported, both from RMG: Majora's Mask to Zelda 64: Recompiled and Star Fox 64 to Starfox 64: Recompiled. The save has to pass the game's own checksum. Save states are never converted.
+- **Overlay.** MangoHud is off until you turn it on under This Computer.
+
+## Projects from GitHub
+
+`ports` knows a few projects by name. `rift/crates/core/src/projects` finds the others by itself: developers publish on GitHub and do nothing for Rift. How far that reaches is measured in [NATIVE-CATALOGUE.md](NATIVE-CATALOGUE.md).
+
+| Module | Does |
+| --- | --- |
+| `discover` | Searches GitHub by words and topics, splits a search GitHub cuts off by date, and follows topics that turn out useful |
+| `github` | One request after another, waiting when GitHub says so |
+| `classify` | Whether a repository is a game that runs natively |
+| `describe` | How a project was made, how far it says it is, and what its game is called |
+| `art` | Covers for games you do not have, from SteamGridDB with your key, kept in the cache |
+| `builds` | Which file of a release is for Linux or Windows |
+| `index` | What was found, in SQLite |
+| `manifest` | Reads and checks `recomplauncher.json`, the open setup format |
+| `identify`, `matching` | Which of your games a project plays, by the ID in your copy or by title |
+| `install`, `program` | Download, checksum, unpack, look at the real file headers, move into place |
+| `sandbox` | Runs setup steps and `prepare` in bubblewrap |
+| `setup`, `values` | Your inputs, options and settings, and what is still needed to play |
+| `manager` | The list, and one change at a time |
+
+- **Discover.** The tab reads only what is in the index. Looking on GitHub starts from its button, or once a day after a full search has finished.
+- **How far it is.** Discovered, compatible (your copy has the ID it asks for), likely match (only the title is the same), needs setup, ready to play. The core decides which.
+- **Trust.** Being found is not a recommendation. A project is installed only when you ask, from GitHub over HTTPS, and only with a SHA-256 published by GitHub that matches. That proves the file is the one on GitHub, not that it is harmless. Setup steps run sandboxed; the game itself runs with your rights, like any other program.
+- **Network.** The setup format has no word for "needs the network", so setup steps have it. You can forbid it for each project.
+- **Your copy.** An ID that differs from the one a project asks for stops the setup before anything runs.
+- **Doubles.** Several projects for one game are listed under that game. A project that `ports` can install is shown once and installed there.
+- **Downloads** (`opinion`) are GitHub's own counts for all files in a project's releases, kept for a day in `downloads.json`. Without an account GitHub allows 60 questions an hour, so only projects you open are counted; with one, those on screen are.
+- **Recommended** marks one project for a game that has several, and says why. Your score comes first, then what Rift can check: whether it fits your copy, can be installed, and how finished it is.
+- **Reviews** are your own score and note, in `reviews.json`. There is no public source of other people's reviews that Rift may use, so it shows none.
+- **RecompLauncher's catalogue** is not used. Its data has no licence that allows it.
+
+## Artwork and collections
+
+| Module | Does |
+| --- | --- |
+| `covers` | Which picture a game shows, drawing it, and storing yours without its metadata |
+| `pictures` | Lists your folders for the cover picker |
+| `portraits` | The background search on SteamGridDB, one game at a time |
+| `iidb` | A search on iiDB, only when you ask for one |
+| `catalogue` | Every release in a series, which you own, and your corrections |
+| `keys` | Translates `keys.json` into what a browser calls the keys |
+| `network` | The one way to the internet. `ask` refuses redirects and limits size and time |
+
+SteamGridDB and iiDB get only titles and your key. Discover also asks SteamGridDB for the games of projects it is showing. The key goes to their API and never to their image servers. The iiDB key is not saved.
+
+Which releases you own is worked out on every refresh and never stored. The keyboard is translated in one place, so the rest of the interface knows only the default keys, and a controller works whatever `keys.json` says.
+
+## Audit
+
+| Area | Qt app | New app |
+| --- | --- | --- |
+| Library files, folder scanning, titles, covers | `Library`, `Scanner`, `Titles`, `Covers` | Migrated |
+| Sorting, filters, search | `GameFilterModel` | Migrated to the core |
+| Emulator detection, launch arguments, firmware checks | `emulators/*` | Migrated |
+| Processes, play time, closing a game | `Launcher`, `ProcessSession` | Migrated |
+| Home, Library, game page, filters, controller | `qml/` | Migrated |
+| Native versions, Proton, Wine | None | New |
+| Emulator install, update, removal, firmware import, PKG/CIA help | `emulators/Manager`, `Jobs` | Migrated |
+| Cover picker, SteamGridDB portraits, iiDB | `CoverPicker`, `Portraits`, `IiDB` | Migrated |
+| Collections, missing games, wishlist | `Collection`, `Catalogue` | Migrated |
+| Custom keyboard shortcuts (`keys.json`) | `Keys` | Migrated |
+| Guided installs of native versions, version checks | None | New |
+| Hardware detection, performance monitoring | None | New |
+| Finding, setting up and updating projects from GitHub | None | New |
+| Backup and conversion of native saves | None | New |
+| Backup of emulator saves | None | **Missing** here; written on the branch `feature/storage-management` |
+
+## Phases
+
+Each phase ends with both apps working and the tests passing.
+
+1. **Core.** Done. Compared with the Qt app on a real library and on folder scans.
+2. **Desktop app.** Done: Home, Library, game page, native versions, controller.
+3. **Emulators.** Done: verified downloads, staged installs, updates, removal, progress and notifications.
+4. **Artwork and collections.** Done: cover picker, SteamGridDB, iiDB, catalogue, missing games, wishlist, custom keys.
+5. **Native versions.** Done: guided installs, version checks, save backups, two save conversions, hardware and performance information.
+   Extended with discovery on GitHub and the open setup format.
+6. **Cutover.** Packaging and CI for the new app, then SQLite becomes the record and the Qt app is retired. This needs every **Missing** row above closed.
+
+## Known limits
+
+- The first game in a new Wine prefix can make Wine ask to install Mono. Answer it once; Proton does not ask.
+- Without `umu-run`, Proton starts outside the Steam runtime. Some games may need `umu-run`.
+- The AUR is offered only with `paru` or `yay`. Its packages are built without being shown first, and Rift says so before it starts.
+- AVIF images cannot be used as covers, although the Qt app reads them.
+- Emulator saves and native saves are kept apart. Bringing one over copies it once; the two are not kept in sync.
+- The save conversions were tested with made-up saves only, since no real one was at hand.
+- Memory is measured every 10 seconds, because counting it pauses a large game for a moment. A game in a Flatpak shows no overlay.
+- A build from before phase 5 cannot open `rift.db` once a newer one has.
+- Discovery on GitHub is by words, so it lists some projects that are not games and misses some that are.
+- Some projects' setup programs do not work under Proton. You can cancel them; the end of their output is shown and all of it is in `setup.log`.
+
+## Build
+
+Needs Rust, Node.js, WebKitGTK 4.1, SDL2 and OpenSSL.
+
+```sh
+cd rift/ui && npm ci && npm test && npm run build
+cd .. && cargo test && cargo build --release --features custom-protocol
+./target/release/rift --help
+```
+
+After changing a type that crosses IPC, run `RIFT_BINDINGS=write cargo test`.

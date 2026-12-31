@@ -1,0 +1,103 @@
+import type { ReactNode } from "react";
+
+const dots = (...at: [number, number, number][]) => (
+  <g fill="currentColor" stroke="none">
+    {at.map(([cx, cy, r]) => (
+      <circle key={`${cx} ${cy}`} cx={cx} cy={cy} r={r} />
+    ))}
+  </g>
+);
+const star = "M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z";
+
+const SHAPES = {
+  search: <path d="M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0M16 16l4.5 4.5" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  back: <path d="M20 12H4.5M11 5.5L4.5 12l6.5 6.5" />,
+  open: <path d="M6 9.5l6 6 6-6" />,
+  next: <path d="M9.5 6l6 6-6 6" />,
+  previous: <path d="M14.5 6l-6 6 6 6" />,
+  add: <path d="M12 5v14M5 12h14" />,
+  refresh: <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L20 9.4M20 4.4v5h-5" />,
+  play: <path fill="currentColor" d="M8 5.6v12.8L18.5 12z" />,
+  star: <path d={star} />,
+  starred: <path fill="currentColor" d={star} />,
+  dice: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="4" />
+      {dots([8.6, 8.6, 1.4], [15.4, 8.6, 1.4], [12, 12, 1.4], [8.6, 15.4, 1.4], [15.4, 15.4, 1.4])}
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.3" />
+      <path d="M12 7.4V12l3.2 2" />
+    </>
+  ),
+  calendar: (
+    <>
+      <rect x="4" y="5.2" width="16" height="14.8" rx="3" />
+      <path d="M4 10.2h16M8.2 3.2v4M15.8 3.2v4" />
+    </>
+  ),
+  flag: <path d="M6 21V4h12l-2.6 4.3L18 12.6H6" />,
+  trophy: (
+    <path d="M8 4h8v5.5a4 4 0 0 1-8 0zM8 5.8H4.4v1A3.4 3.4 0 0 0 8 10.2M16 5.8h3.6v1a3.4 3.4 0 0 1-3.6 3.4M12 13.5V17M8.3 20h7.4M9.7 17h4.6" />
+  ),
+  folder: <path d="M3.5 18V6.8A1.8 1.8 0 0 1 5.3 5h4.2l2.2 2.4h7a1.8 1.8 0 0 1 1.8 1.8V18a1.8 1.8 0 0 1-1.8 1.8H5.3A1.8 1.8 0 0 1 3.5 18z" />,
+  picture: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="M4.5 17l4.6-4.8 3.4 3.4 2.6-2.4 4.4 4" />
+      {dots([15.2, 8.8, 1.4])}
+    </>
+  ),
+  games: (
+    <>
+      <path d="M7.2 7.5h9.6a4.4 4.4 0 0 1 4.3 5.3l-.6 3a2.4 2.4 0 0 1-4.2 1.1L14.8 15H9.2l-1.5 1.9a2.4 2.4 0 0 1-4.2-1.1l-.6-3a4.4 4.4 0 0 1 4.3-5.3zM8.2 9.8v3M6.7 11.3h3" />
+      {dots([14.6, 12.3, 1], [17, 10.3, 1])}
+    </>
+  ),
+  windows: <path fill="currentColor" stroke="none" d="M4 4h7.4v7.4H4zM12.6 4H20v7.4h-7.4zM4 12.6h7.4V20H4zM12.6 12.6H20V20h-7.4z" />,
+  linux: (
+    <>
+      <path d="M8.6 9.2V7a3.4 3.4 0 0 1 6.8 0v2.2c0 2 2.8 4 2.8 7.4a6.2 4.2 0 0 1-12.4 0c0-3.4 2.8-5.4 2.8-7.4zM5.8 17.4L3.6 20h5.2M18.2 17.4l2.2 2.6h-5.2M10.6 9.4L12 10.6l1.4-1.2" />
+      {dots([10.6, 7.2, 0.9], [13.4, 7.2, 0.9])}
+    </>
+  ),
+  download: <path d="M12 4v11M7.2 10.8L12 15.6l4.8-4.8M5 20h14" />,
+  compass: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M15.6 8.4l-2 5.2-5.2 2 2-5.2z" />
+    </>
+  ),
+  settings: (
+    <>
+      <path
+        d="M10 2h4l.6 2.7 1.6.7 2.4-1.5 2.8 2.8-1.5 2.4.7 1.6 2.4.5v3.6l-2.4.5-.7 1.6 1.5 2.4-2.8 2.8-2.4-1.5-1.6.7L14 24h-4l-.6-2.7-1.6-.7-2.4 1.5-2.8-2.8 1.5-2.4-.7-1.6-2.4-.5v-3.6l2.4-.5.7-1.6-1.5-2.4 2.8-2.8 2.4 1.5 1.6-.7Z"
+        transform="translate(1.2 .3) scale(.9)"
+      />
+      <circle cx="12" cy="12" r="3.4" />
+    </>
+  ),
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof SHAPES;
+
+export function Icon({ name, className = "size-18" }: { name: IconName; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={`shrink-0 ${className}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {SHAPES[name]}
+    </svg>
+  );
+}

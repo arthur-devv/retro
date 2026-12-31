@@ -1,0 +1,552 @@
+[
+  {
+    "id": "soh",
+    "name": "Ship of Harkinian",
+    "console": "n64",
+    "titles": [
+      "the legend of zelda ocarina of time",
+      "legend of zelda ocarina of time",
+      "zelda ocarina of time"
+    ],
+    "website": "https://github.com/HarbourMasters/Shipwright",
+    "needs": "Most versions of the game, as listed by the project.",
+    "guide": {
+      "release": {
+        "repository": "HarbourMasters/Shipwright",
+        "asset": "^SoH-.*\\.appimage$",
+        "member": "",
+        "version": "tag"
+      },
+      "folder": {
+        "base": "data",
+        "path": "soh"
+      },
+      "environment": {
+        "SHIP_HOME": "{folder}"
+      },
+      "worksInFolder": true,
+      "copy": {
+        "kind": "cartridge",
+        "accepted": [
+          {
+            "name": "PAL 1.0",
+            "sha1": "328a1f1beba30ce5e178f031662019eb32c5f3b5"
+          },
+          {
+            "name": "PAL 1.1",
+            "sha1": "cfbb98d392e4a9d39da8285d10cbef3974c2f012"
+          },
+          {
+            "name": "PAL GC",
+            "sha1": "0227d7c0074f2d0ac935631990da8ec5914597b4"
+          },
+          {
+            "name": "PAL MQ",
+            "sha1": "f46239439f59a2a594ef83cf68ef65043b1bffe2"
+          },
+          {
+            "name": "PAL GC (Debug)",
+            "sha1": "cee6bc3c2a634b41728f2af8da54d9bf8cc14099"
+          },
+          {
+            "name": "PAL MQ (Debug)",
+            "sha1": "079b855b943d6ad8bd1eb026c0ed169ecbdac7da"
+          },
+          {
+            "name": "PAL MQ (Debug)",
+            "sha1": "50bebedad9e0f10746a52b07239e47fa6c284d03"
+          },
+          {
+            "name": "PAL MQ (Debug)",
+            "sha1": "cfecfdc58d650e71a200c81f033de4e6d617a9f6"
+          },
+          {
+            "name": "NTSC 1.0 (US)",
+            "sha1": "ad69c91157f6705e8ab06c79fe08aad47bb57ba7"
+          },
+          {
+            "name": "NTSC 1.1 (US)",
+            "sha1": "d3ecb253776cd847a5aa63d859d8c89a2f37b364"
+          },
+          {
+            "name": "NTSC 1.2 (US)",
+            "sha1": "41b3bdc48d98c48529219919015a1af22f5057c2"
+          },
+          {
+            "name": "NTSC 1.0 (JP)",
+            "sha1": "c892bbda3993e66bd0d56a10ecd30b1ee612210f"
+          },
+          {
+            "name": "NTSC 1.1 (JP)",
+            "sha1": "dbfc81f655187dc6fefd93fa6798face770d579d"
+          },
+          {
+            "name": "NTSC 1.2 (JP)",
+            "sha1": "fa5f5942b27480d60243c2d52c0e93e26b9e6b86"
+          },
+          {
+            "name": "NTSC GC (US)",
+            "sha1": "b82710ba2bd3b4c6ee8aa1a7e9acf787dfc72e9b"
+          },
+          {
+            "name": "NTSC MQ (US)",
+            "sha1": "8b5d13aac69bfbf989861cfdc50b1d840945fc1d"
+          },
+          {
+            "name": "NTSC GC (JP)",
+            "sha1": "0769c84615422d60f16925cd859593cdfa597f84"
+          },
+          {
+            "name": "NTSC GC (JP) (Collector's Edition)",
+            "sha1": "2ce2d1a9f0534c9cd9fa04ea5317b80da21e5e73"
+          },
+          {
+            "name": "NTSC MQ (JP)",
+            "sha1": "dd14e143c4275861fe93ea79d0c02e36ae8c6c2f"
+          }
+        ],
+        "place": "rift-oot.z64"
+      },
+      "prepared": [
+        "oot.o2r",
+        "oot-mq.o2r"
+      ],
+      "saves": [
+        "^Save/"
+      ],
+      "firstStart": "It asks to generate its files from your game. Answer Yes; Rift puts a copy of your game where it looks."
+    }
+  },
+  {
+    "id": "zelda64recomp",
+    "name": "Zelda 64: Recompiled",
+    "console": "n64",
+    "titles": [
+      "the legend of zelda majoras mask",
+      "legend of zelda majoras mask",
+      "zelda majoras mask"
+    ],
+    "website": "https://github.com/Zelda64Recomp/Zelda64Recomp",
+    "needs": "The North American 1.0 version.",
+    "guide": {
+      "release": {
+        "repository": "Zelda64Recomp/Zelda64Recomp",
+        "asset": "^Zelda64Recompiled-.*-Linux-X64\\.zip$",
+        "member": "Zelda64Recompiled",
+        "version": "tag",
+        "inner": "Zelda64Recompiled.tar.gz"
+      },
+      "folder": {
+        "base": "home",
+        "path": ".config/Zelda64Recompiled"
+      },
+      "copy": {
+        "kind": "cartridge",
+        "accepted": [
+          {
+            "name": "NTSC-U 1.0",
+            "sha1": "d6133ace5afaa0882cf214cf88daba39e266c078"
+          }
+        ],
+        "place": "mm.n64.us.1.0.z64"
+      },
+      "saves": [
+        "^saves/"
+      ],
+      "vulkan": "1.2",
+      "firstStart": "Choose Start game. Rift gives it a copy of your game.",
+      "import": {
+        "format": "majorasMask",
+        "emulator": "rmg",
+        "suffix": "fla",
+        "target": "saves/mm.n64.us.1.0.bin"
+      }
+    }
+  },
+  {
+    "id": "2ship",
+    "name": "2 Ship 2 Harkinian",
+    "console": "n64",
+    "titles": [
+      "the legend of zelda majoras mask",
+      "legend of zelda majoras mask",
+      "zelda majoras mask"
+    ],
+    "website": "https://github.com/2ship2harkinian/2ship2harkinian",
+    "needs": "A North American version, as listed by the project.",
+    "guide": {
+      "release": {
+        "repository": "2ship2harkinian/2ship2harkinian",
+        "asset": "^2Ship-.*-Linux\\.zip$",
+        "member": "2ship.appimage",
+        "version": "tag"
+      },
+      "folder": {
+        "base": "data",
+        "path": "rift/ports/2ship/data"
+      },
+      "environment": {
+        "SHIP_HOME": "{folder}"
+      },
+      "worksInFolder": true,
+      "copy": {
+        "kind": "cartridge",
+        "accepted": [
+          {
+            "name": "NTSC-U 1.0",
+            "sha1": "d6133ace5afaa0882cf214cf88daba39e266c078"
+          },
+          {
+            "name": "NTSC-U GC",
+            "sha1": "9743aa026e9269b339eb0e3044cd5830a440c1fd"
+          }
+        ],
+        "place": "rift-mm.z64"
+      },
+      "prepared": [
+        "mm.o2r"
+      ],
+      "saves": [
+        "^saves/"
+      ],
+      "firstStart": "It asks to generate its files from your game. Answer Yes; Rift puts a copy of your game where it looks."
+    }
+  },
+  {
+    "id": "ghostship",
+    "name": "Ghostship",
+    "console": "n64",
+    "titles": [
+      "super mario 64"
+    ],
+    "website": "https://github.com/HarbourMasters/Ghostship",
+    "needs": "The North American or Japanese version.",
+    "guide": {
+      "release": {
+        "repository": "HarbourMasters/Ghostship",
+        "asset": "-Linux\\.zip$",
+        "member": "ghostship.appimage",
+        "version": "tag"
+      },
+      "folder": {
+        "base": "data",
+        "path": "rift/ports/ghostship/data"
+      },
+      "environment": {
+        "SHIP_HOME": "{folder}"
+      },
+      "worksInFolder": true,
+      "copy": {
+        "kind": "cartridge",
+        "accepted": [
+          {
+            "name": "US",
+            "sha1": "9bef1128717f958171a4afac3ed78ee2bb4e86ce"
+          },
+          {
+            "name": "JP",
+            "sha1": "8a20a5c83d6ceb0f0506cfc9fa20d8f438cafe51"
+          }
+        ],
+        "place": "baserom.us.z64"
+      },
+      "prepared": [
+        "sm64.o2r"
+      ],
+      "saves": [
+        "^saves/",
+        "^default\\.sav"
+      ],
+      "firstStart": "It asks to generate its files from your game. Answer Yes; Rift puts a copy of your game where it looks."
+    }
+  },
+  {
+    "id": "spaghettikart",
+    "name": "SpaghettiKart",
+    "console": "n64",
+    "titles": [
+      "mario kart 64"
+    ],
+    "website": "https://github.com/HarbourMasters/SpaghettiKart",
+    "needs": "The North American version.",
+    "guide": {
+      "release": {
+        "repository": "HarbourMasters/SpaghettiKart",
+        "asset": "^spaghetti-linux\\.zip$",
+        "member": "spaghetti.appimage",
+        "version": "tag"
+      },
+      "folder": {
+        "base": "data",
+        "path": "rift/ports/spaghettikart/data"
+      },
+      "environment": {
+        "SHIP_HOME": "{folder}"
+      },
+      "worksInFolder": true,
+      "copy": {
+        "kind": "cartridge",
+        "accepted": [
+          {
+            "name": "US",
+            "sha1": "579c48e211ae952530ffc8738709f078d5dd215e"
+          }
+        ],
+        "place": "baserom.us.z64"
+      },
+      "prepared": [
+        "mk64.o2r"
+      ],
+      "saves": [
+        "^(default|controllerPak_[^/]*)\\.sav$"
+      ],
+      "firstStart": "It asks to generate its files from your game. Answer Yes; Rift puts a copy of your game where it looks."
+    }
+  },
+  {
+    "id": "starfox64recomp",
+    "name": "Starfox 64: Recompiled",
+    "console": "n64",
+    "titles": [
+      "star fox 64",
+      "starfox 64"
+    ],
+    "website": "https://github.com/sonicdcer/Starfox64Recomp",
+    "needs": "The North American 1.1 (Rev A) version.",
+    "guide": {
+      "release": {
+        "repository": "sonicdcer/Starfox64Recomp",
+        "asset": "^Starfox64Recompiled-.*-Linux-X64-Release\\.zip$",
+        "member": "Starfox64Recompiled",
+        "version": "tag",
+        "inner": "Starfox64Recompiled.tar.gz"
+      },
+      "folder": {
+        "base": "home",
+        "path": ".config/Starfox64Recompiled"
+      },
+      "copy": {
+        "kind": "cartridge",
+        "accepted": [
+          {
+            "name": "US 1.1",
+            "sha1": "09f0d105f476b00efa5303a3ebc42e60a7753b7a"
+          }
+        ],
+        "place": "sf64.n64.us.1.1.z64"
+      },
+      "saves": [
+        "^saves/"
+      ],
+      "vulkan": "1.2",
+      "firstStart": "Choose Start game. Rift gives it a copy of your game.",
+      "import": {
+        "format": "starFox64",
+        "emulator": "rmg",
+        "suffix": "eep",
+        "target": "saves/sf64.n64.us.1.1.bin"
+      }
+    }
+  },
+  {
+    "id": "battleship",
+    "name": "BattleShip",
+    "console": "n64",
+    "titles": [
+      "super smash bros",
+      "super smash brothers"
+    ],
+    "website": "https://github.com/JRickey/BattleShip",
+    "needs": "The North American 1.0 version.",
+    "limitations": "Large parts of this port were written with AI, as its project says.",
+    "guide": {
+      "release": {
+        "repository": "JRickey/BattleShip",
+        "asset": "^BattleShip-x86_64\\.AppImage$",
+        "member": "",
+        "version": "tag"
+      },
+      "folder": {
+        "base": "data",
+        "path": "BattleShip"
+      },
+      "environment": {
+        "SHIP_HOME": "{folder}"
+      },
+      "worksInFolder": true,
+      "copy": {
+        "kind": "cartridge",
+        "accepted": [
+          {
+            "name": "US 1.0",
+            "sha1": "e2929e10fccc0aa84e5776227e798abc07cedabf"
+          }
+        ],
+        "place": "baserom.us.z64"
+      },
+      "prepared": [
+        "BattleShip.o2r"
+      ],
+      "saves": [
+        "^ssb64_save\\.bin$"
+      ],
+      "firstStart": "It prepares its files from your game and starts by itself."
+    }
+  },
+  {
+    "id": "banjorecomp",
+    "name": "Banjo: Recompiled",
+    "console": "n64",
+    "titles": [
+      "banjo kazooie"
+    ],
+    "website": "https://github.com/BanjoRecomp/BanjoRecomp",
+    "needs": "The North American 1.0 version.",
+    "guide": {
+      "release": {
+        "repository": "BanjoRecomp/BanjoRecomp",
+        "asset": "^BanjoRecompiled-.*-Linux-X64\\.tar\\.gz$",
+        "member": "BanjoRecompiled",
+        "version": "tag"
+      },
+      "folder": {
+        "base": "home",
+        "path": ".config/BanjoRecompiled"
+      },
+      "copy": {
+        "kind": "cartridge",
+        "accepted": [
+          {
+            "name": "US 1.0",
+            "sha1": "1fe1632098865f639e22c11b9a81ee8f29c75d7a"
+          }
+        ],
+        "place": "bk.n64.us.1.0.z64"
+      },
+      "saves": [
+        "^saves/"
+      ],
+      "vulkan": "1.2",
+      "firstStart": "Choose Start game. Rift gives it a copy of your game."
+    }
+  },
+  {
+    "id": "dusklight",
+    "name": "Dusklight",
+    "console": "gamecube",
+    "titles": [
+      "the legend of zelda twilight princess",
+      "legend of zelda twilight princess",
+      "zelda twilight princess"
+    ],
+    "website": "https://github.com/TwilitRealm/dusklight",
+    "needs": "A disc image from any region.",
+    "guide": {
+      "release": {
+        "repository": "TwilitRealm/dusklight",
+        "asset": "^Dusklight-.*-linux-x86_64\\.AppImage$",
+        "member": "",
+        "version": "tag"
+      },
+      "folder": {
+        "base": "data",
+        "path": "TwilitRealm/Dusklight"
+      },
+      "arguments": [
+        "--dvd",
+        "{file}"
+      ],
+      "copy": {
+        "kind": "disc",
+        "ids": [
+          "GZ2E01",
+          "GZ2J01",
+          "GZ2P01"
+        ]
+      },
+      "saves": [
+        "\\.gci$",
+        "^MemoryCard[^/]*\\.raw$"
+      ],
+      "vulkan": "1.1",
+      "firstStart": "Choose Classic or Dusklight, then play. Rift tells it which disc to use."
+    }
+  },
+  {
+    "id": "wwhd",
+    "name": "Zelda WWHD Recomp",
+    "console": "wiiu",
+    "titles": [
+      "the legend of zelda the wind waker hd",
+      "legend of zelda the wind waker hd",
+      "the wind waker hd"
+    ],
+    "website": "https://github.com/ZeldaWWHDRecomp/ZeldaWWHDRecomp",
+    "needs": "The base game, version 0, from any region."
+  },
+  {
+    "id": "odysseyrecomp",
+    "name": "Odyssey Recomp",
+    "console": "switch",
+    "titles": [
+      "super mario odyssey"
+    ],
+    "website": "https://github.com/rwwo8/OdysseyRecomp",
+    "needs": "Files extracted from version 1.0.0. An XCI or NSP alone is not enough."
+  },
+  {
+    "id": "opengoal",
+    "name": "OpenGOAL",
+    "console": "ps2",
+    "titles": [
+      "jak and daxter the precursor legacy",
+      "jak and daxter",
+      "jak ii",
+      "jak 3"
+    ],
+    "website": "https://opengoal.dev/",
+    "needs": "A supported retail disc image, prepared by its own launcher."
+  },
+  {
+    "id": "opence",
+    "name": "OpenCE",
+    "console": "xbox",
+    "titles": [
+      "halo combat evolved",
+      "halo"
+    ],
+    "website": "https://github.com/OpenCommunityEdition/OpenCE",
+    "needs": "The original Xbox disc image."
+  },
+  {
+    "id": "unleashedrecomp",
+    "name": "Unleashed Recompiled",
+    "console": "xbox360",
+    "titles": [
+      "sonic unleashed"
+    ],
+    "website": "https://github.com/hedge-dev/UnleashedRecomp",
+    "needs": "The international version and its title update."
+  },
+  {
+    "id": "starship",
+    "name": "Starship",
+    "console": "n64",
+    "titles": [
+      "star fox 64",
+      "starfox 64"
+    ],
+    "website": "https://github.com/HarbourMasters/Starship",
+    "needs": "A North American version, as listed by the project."
+  },
+  {
+    "id": "lmrecomp",
+    "name": "Luigi's Mansion Recompiled",
+    "console": "gamecube",
+    "titles": [
+      "luigis mansion"
+    ],
+    "website": "https://github.com/rob646464/luigis-mansion-recompiled",
+    "needs": "A North American or European disc image, as ISO or RVZ."
+  }
+]

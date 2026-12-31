@@ -1,0 +1,289 @@
+import { useCallback, useMemo, useRef, useState } from "react";
+import { CollectionsPage, MissingPage, SeriesPage } from "./Collections";
+import { ComputerSheet } from "./Computer";
+import type { ProjectQuery, ProjectRow } from "./bindings";
+import { Catalogue, CATALOGUE, CATALOGUE_MENUS, PROJECT_SORTS } from "./Catalogue";
+import { GameProjectsPage, ProjectPage } from "./Discover";
+import { EmulatorsPage } from "./Emulators";
+import { COVER_ROWS, longDate, plural, SORTS } from "./format";
+import { FilterPanel } from "./Filters";
+import { GameDetail } from "./GameDetail";
+import { Grid } from "./Grid";
+import { Home } from "./Home";
+import { Icon } from "./icons";
+import * as ipc from "./ipc";
+import { isCancel, useKeys } from "./keys";
+import { ConsoleMark } from "./marks";
+import { NativePage } from "./Native";
+import { PortraitChip, PortraitPrompt } from "./Portraits";
+import { LaunchProblem, StopPrompt, Toast } from "./prompts";
+import { toast, useGame, useQuery, useRift } from "./store";
+import { useSelected } from "./Tiles";
+import { TopBar, type MenuName } from "./TopBar";
+import { PLACES, toQuery, useView, type View } from "./view";
+
+/** What covers the library. A game's page goes over all of them. */
+type Page =
+  | { name: "collections" | "missing" }
+  | { name: "series"; series: string }
+  | { name: "emulators"; id: string }
+  /** From a game's page, it leads back to it and to what was below. */
+  | { name: "native"; port: string; game: string; under: Page | null }
+  | { name: "projects"; game: string; under: Page | null }
+  | { name: "project"; project: ProjectRow; game: string; under: Page | null };
+
+const MENUS: MenuName[] = ["show", "consoles", "settings"];
+
+export function App() {
+  const ready = useRift((s) => s.ready);
+  const [view, setView] = useView();
+  return (
+    <>
+      {ready && view && <Shell view={view} onView={setView} />}
+      <Toast />
+    </>
+  );
+}
+
+function Shell({ view, onView: change }: { view: View; onView: (change: Partial<View>) => void }) {
+  const [search, setSearchText] = useState("");
+  const [menu, setMenu] = useState<MenuName>("");
+  const [open, setOpen] = useState<string | null>(null);
+  const [page, setPage] = useState<Page | null>(null);
+  /** Which series the collections are on, to come back to. */
+  const [series, setSeries] = useState<string | null>(null);
+  const [portraits, setPortraits] = useState(false);
+  const [computer, setComputer] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [projects, setProjects] = useState(CATALOGUE);
+  const field = useRef<HTMLInputElement>(null);
+  const ids = useQuery(useMemo(() => toQuery(view, search), [view, search]));
+  const [selected, setSelected] = useSelected(ids);
+  const game = useGame(open);
+  // Other games than before start at the top.
+  const onView = (next: Partial<View>) => {
+    if (next.filters) setSelected(null);
+    change(next);
+  };
+  const setSearch = (text: string) => {
+    setSelected(null);
+    setSearchText(text);
+  };
+  // Other projects than before start at the top.
+  const onProjects = useCallback(
+    (next: Partial<ProjectQuery>) => setProjects((old) => ({ ...old, limit: CATALOGUE.limit, ...next })),
+    [],
+  );
+  const discovering = view.place === "discover";
+  const menus: readonly MenuName[] = discovering ? CATALOGUE_MENUS : MENUS;
+  const covered = !!game || page !== null;
+  const shelf = !covered && menu === "";
+
+  const openGame = useCallback((id: string) => {
+    setSelected(id);
+    setOpen(id);
+  }, [setSelected]);
+  const openEmulators = useCallback((id = "") => {
+    setMenu("");
+    setOpen(null);
+    setPage({ name: "emulators", id });
+  }, []);
+  const openNative = useCallback((port = "", game = "") => {
+    setMenu("");
+    setOpen(null);
+    setPage((under) => ({ name: "native", port, game, under }));
+  }, []);
+  const openProjects = useCallback((game: string) => {
+    setOpen(null);
+    setPage((under) => ({ name: "projects", game, under }));
+  }, []);
+  /** From the catalogue, or for a game from its own page. */
+  const openProject = useCallback((project: ProjectRow, game = "") => {
+    setMenu("");
+    setOpen(null);
+    setPage((under) => ({ name: "project", project, game, under }));
+  }, []);
+  const closeComputer = useCallback(() => setComputer(false), []);
+  const closePage = useCallback(() => setPage(null), []);
+  const closePortraits = useCallback(() => setPortraits(false), []);
+  // Not selected in the library: coming back leads to the page it was on.
+  const openOwned = useCallback((id: string) => setOpen(id), []);
+  const closeStop = useCallback(() => setStopping(false), []);
+
+  useKeys(({ key, repeat }) => {
+    if (covered) return true;
+    if (key === "q" || key === "e") {
+      const step = key === "e" ? 1 : menus.length - 1;
+      // In a menu these walk the menus, else the tabs.
+      if (menu) setMenu(menus[(Math.max(0, menus.indexOf(menu)) + step) % menus.length]!);
+      else onView({ place: PLACES[PLACES.indexOf(view.place) + (key === "e" ? 1 : -1)] ?? view.place });
+      return true;
+    }
+    if (key === "+" || key === "=" || key === "-") {
+      const size = view.coverSize + (key === "-" ? -1 : 1);
+      if (COVER_ROWS[size]) onView({ coverSize: size });
+      return true;
+    }
+    if (repeat) return false;
+    if (key === ",") setMenu(menu === "settings" ? "" : "settings");
+    else if (key === "t") setMenu(menu ? "" : menus[0]!);
+    else if (key === "F5") ipc.refresh();
+    else if (key === "/") {
+      setMenu("");
+      field.current?.focus();
+    } else if (key === "s" && discovering) {
+      const next = PROJECT_SORTS[(PROJECT_SORTS.findIndex((s) => s.key === projects.sort) + 1) % PROJECT_SORTS.length]!;
+      onProjects({ sort: next.key });
+    } else if (key === "s") {
+      const sort = (view.sort + 1) % SORTS.length;
+      onView({ sort, descending: !SORTS[sort]!.ascending });
+      // Nothing else on the page says what the order is.
+      toast(`Sorted by ${SORTS[sort]!.label}`);
+    } else if (isCancel(key)) discovering ? onProjects({ text: "" }) : setSearch("");
+    else return false;
+    return true;
+  });
+
+  return (
+    <div className="relative flex h-full flex-col">
+      <TopBar view={view} onView={onView} search={discovering ? projects.text : search} onSearch={discovering ? (text) => onProjects({ text }) : setSearch} field={field} menu={menu} onMenu={setMenu} onPage={(name) => {
+          setMenu("");
+          if (name === "portraits") setPortraits(true);
+          else if (name === "computer") setComputer(true);
+          else if (name === "emulators") openEmulators();
+          else if (name === "native") openNative();
+          else setPage({ name });
+        }}
+      />
+      {/* Kept while a game's page is over it, so that going back is instant. */}
+      <main className={`flex min-h-0 flex-1 flex-col ${covered ? "invisible" : ""}`}>
+        {view.place === "home" ? (
+          <Home active={shelf} onOpen={openGame} />
+        ) : discovering ? (
+          <Catalogue
+            query={projects}
+            onQuery={onProjects}
+            menu={menu}
+            onMenu={setMenu}
+            rows={COVER_ROWS[view.coverSize]!}
+            active={shelf}
+            onOpen={openProject}
+          />
+        ) : (
+          <>
+            <Masthead console={view.filters.console} count={ids?.length ?? 0} />
+            {ids && ids.length > 0 && (
+              <Grid
+                key={JSON.stringify([view.filters, search, view.sort, view.descending])}
+                ids={ids}
+                rows={COVER_ROWS[view.coverSize]!}
+                selected={selected}
+                onSelect={setSelected}
+                onOpen={openGame}
+                active={shelf}
+              />
+            )}
+            {ids?.length === 0 && <Nothing />}
+          </>
+        )}
+      </main>
+      {menu === "filters" && <FilterPanel filters={view.filters} onChange={(filters) => onView({ filters })} onClose={() => setMenu("")} />}
+      {page?.name === "collections" && (
+        <CollectionsPage
+          active={!game}
+          selected={series}
+          onSelect={setSeries}
+          onOpen={(name) => {
+            setSeries(name);
+            setPage({ name: "series", series: name });
+          }}
+          onClose={closePage}
+        />
+      )}
+      {page?.name === "series" && (
+        <SeriesPage name={page.series} active={!game} rows={COVER_ROWS[view.coverSize]!} onOpen={openOwned} onClose={() => setPage({ name: "collections" })} />
+      )}
+      {page?.name === "missing" && <MissingPage active={!game} rows={COVER_ROWS[view.coverSize]!} onOpen={openOwned} onClose={closePage} />}
+      {page?.name === "emulators" && <EmulatorsPage startAt={page.id} onClose={closePage} />}
+      {page?.name === "native" && (
+        <NativePage
+          port={page.port}
+          game={page.game}
+          onClose={() => {
+            setPage(page.under);
+            setOpen(page.game || null);
+          }}
+        />
+      )}
+      {page?.name === "project" && (
+        <ProjectPage
+          key={page.project.id}
+          project={page.project}
+          game={page.game}
+          onPort={openNative}
+          onGame={openOwned}
+          onClose={() => {
+            setPage(page.under);
+            setOpen(page.game || null);
+          }}
+          onStop={() => setStopping(true)}
+        />
+      )}
+      {page?.name === "projects" && (
+        <GameProjectsPage
+          game={page.game}
+          onPort={openNative}
+          onClose={() => {
+            setPage(page.under);
+            setOpen(page.game || null);
+          }}
+          onStop={() => setStopping(true)}
+        />
+      )}
+      {game && <GameDetail game={game} active onNative={openNative} onProject={openProject} onDiscover={openProjects} onClose={() => setOpen(null)} onStop={() => setStopping(true)} />}
+      {!covered && <PortraitChip onOpen={() => setPortraits(true)} />}
+      {computer && <ComputerSheet onClose={closeComputer} />}
+      {portraits && <PortraitPrompt onClose={closePortraits} />}
+      <LaunchProblem onEmulators={openEmulators} />
+      {stopping && <StopPrompt onClose={closeStop} />}
+    </div>
+  );
+}
+
+function Masthead({ console: id, count }: { console: string; count: number }) {
+  const console = useRift((s) => s.consoles.find((c) => c.shortName === id));
+  return (
+    <div className="mt-4 flex h-58 shrink-0 items-center gap-14 px-18">
+      {console ? (
+        <ConsoleMark console={console} className="size-46" />
+      ) : (
+        <span className="grid size-46 place-items-center rounded-[30%] border border-text bg-linear-to-b from-[#262b33] to-[#1a1e25]">
+          <Icon name="games" className="size-30" />
+        </span>
+      )}
+      <div>
+        <h1 className="font-display text-title leading-tight font-bold tracking-[-0.017em]">{console?.name ?? "Library"}</h1>
+        <div className="tabular mt-2 flex gap-10 text-micro text-dim">
+          {console?.date && <span>{longDate(console.date)}</span>}
+          {console?.note && <span className="opacity-80">{console.note}</span>}
+          <span className="font-medium text-accent">{plural(count, "game", "games")}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Nothing() {
+  const total = useRift((s) => s.games.size);
+  const error = useRift((s) => s.error);
+  return (
+    <div className="m-auto max-w-420 pb-60 text-center">
+      <div className="text-large font-semibold">Nothing here</div>
+      <p className="mt-8 leading-[1.35] text-mid">
+        {total > 0
+          ? "No game matches the current search or filters. Clear them to see the whole collection."
+          : error || "No games found. Add files to a configured folder and refresh the library."}
+      </p>
+    </div>
+  );
+}

@@ -1,0 +1,1828 @@
+{
+    "consoles": [
+        {
+            "aliases": [
+                "famicom",
+                "fc"
+            ],
+            "emulator": "mesen",
+            "formats": [
+                "nes",
+                "unf",
+                "unif",
+                "zip",
+                "7z"
+            ],
+            "id": "nes",
+            "name": "Nintendo Entertainment System"
+        },
+        {
+            "aliases": [
+                "gameboy",
+                "dmg"
+            ],
+            "emulator": "sameboy",
+            "formats": [
+                "gb",
+                "gbc"
+            ],
+            "id": "gb",
+            "name": "Game Boy"
+        },
+        {
+            "aliases": [
+                "sfc",
+                "superfamicom",
+                "supernintendo"
+            ],
+            "emulator": "snes9x",
+            "formats": [
+                "sfc",
+                "smc",
+                "fig",
+                "swc",
+                "bs",
+                "zip"
+            ],
+            "id": "snes",
+            "name": "Super Nintendo"
+        },
+        {
+            "aliases": [
+                "psx",
+                "playstation"
+            ],
+            "emulator": "duckstation",
+            "formats": [
+                "cue",
+                "bin",
+                "img",
+                "iso",
+                "chd",
+                "pbp",
+                "ecm",
+                "mds",
+                "ccd",
+                "m3u"
+            ],
+            "id": "ps1",
+            "name": "PlayStation"
+        },
+        {
+            "aliases": [
+                "nintendo64"
+            ],
+            "emulator": "rmg",
+            "formats": [
+                "z64",
+                "n64",
+                "v64",
+                "zip",
+                "7z"
+            ],
+            "id": "n64",
+            "name": "Nintendo 64"
+        },
+        {
+            "aliases": [
+                "gameboycolor"
+            ],
+            "emulator": "sameboy",
+            "formats": [
+                "gbc",
+                "gb"
+            ],
+            "id": "gbc",
+            "name": "Game Boy Color"
+        },
+        {
+            "aliases": [
+                "playstation2"
+            ],
+            "emulator": "pcsx2",
+            "formats": [
+                "iso",
+                "chd",
+                "cso",
+                "zso",
+                "bin",
+                "img",
+                "mdf",
+                "gz"
+            ],
+            "id": "ps2",
+            "name": "PlayStation 2"
+        },
+        {
+            "aliases": [
+                "gameboyadvance"
+            ],
+            "emulator": "mgba",
+            "formats": [
+                "gba",
+                "agb",
+                "zip",
+                "7z"
+            ],
+            "id": "gba",
+            "name": "Game Boy Advance"
+        },
+        {
+            "aliases": [
+                "gc",
+                "ngc",
+                "gcn"
+            ],
+            "emulator": "dolphin",
+            "formats": [
+                "iso",
+                "gcm",
+                "gcz",
+                "ciso",
+                "rvz",
+                "wia",
+                "dol",
+                "elf",
+                "m3u",
+                "tgc"
+            ],
+            "id": "gamecube",
+            "name": "GameCube"
+        },
+        {
+            "emulator": "xemu",
+            "formats": [
+                "iso",
+                "xiso"
+            ],
+            "id": "xbox",
+            "name": "Xbox"
+        },
+        {
+            "aliases": [
+                "ds",
+                "nintendods"
+            ],
+            "emulator": "melonds",
+            "formats": [
+                "nds",
+                "srl",
+                "dsi",
+                "ids",
+                "zip",
+                "7z",
+                "rar"
+            ],
+            "id": "nds",
+            "name": "Nintendo DS"
+        },
+        {
+            "aliases": [
+                "playstationportable"
+            ],
+            "emulator": "ppsspp",
+            "formats": [
+                "iso",
+                "cso",
+                "chd",
+                "pbp",
+                "elf",
+                "prx"
+            ],
+            "id": "psp",
+            "name": "PlayStation Portable"
+        },
+        {
+            "aliases": [
+                "x360"
+            ],
+            "emulator": "xenia",
+            "formats": [
+                "iso",
+                "xex",
+                "zar"
+            ],
+            "id": "xbox360",
+            "name": "Xbox 360"
+        },
+        {
+            "aliases": [
+                "playstation3"
+            ],
+            "emulator": "rpcs3",
+            "formats": [
+                "bin",
+                "self",
+                "elf",
+                "iso"
+            ],
+            "id": "ps3",
+            "name": "PlayStation 3",
+            "packages": [
+                "pkg"
+            ]
+        },
+        {
+            "aliases": [
+                "nintendowii"
+            ],
+            "emulator": "dolphin",
+            "formats": [
+                "iso",
+                "gcm",
+                "gcz",
+                "ciso",
+                "rvz",
+                "wia",
+                "dol",
+                "elf",
+                "m3u",
+                "wbfs",
+                "wad",
+                "nfs"
+            ],
+            "id": "wii",
+            "name": "Wii"
+        },
+        {
+            "aliases": [
+                "3ds",
+                "nintendo3ds"
+            ],
+            "blocked": {
+                "zcia": "Azahar has to install ZCIA files first. Open Azahar from Emulators and install it there."
+            },
+            "emulator": "azahar",
+            "formats": [
+                "3ds",
+                "cci",
+                "cxi",
+                "app",
+                "3dsx",
+                "zcci",
+                "zcxi",
+                "z3dsx",
+                "elf",
+                "axf"
+            ],
+            "id": "n3ds",
+            "name": "Nintendo 3DS",
+            "packages": [
+                "cia"
+            ]
+        },
+        {
+            "aliases": [
+                "vita",
+                "playstationvita"
+            ],
+            "emulator": "vita3k",
+            "formats": [
+                "bin",
+                "vpk",
+                "zip"
+            ],
+            "id": "psvita",
+            "name": "PlayStation Vita",
+            "packages": [
+                "pkg"
+            ]
+        },
+        {
+            "aliases": [
+                "nintendowiiu"
+            ],
+            "emulator": "cemu",
+            "formats": [
+                "wua",
+                "wud",
+                "wux",
+                "wuhb",
+                "rpx",
+                "iso"
+            ],
+            "id": "wiiu",
+            "name": "Wii U"
+        },
+        {
+            "aliases": [
+                "playstation4"
+            ],
+            "blocked": {
+                "pkg": "shadPS4 cannot open PKG files. Add the eboot.bin of an extracted game instead."
+            },
+            "emulator": "shadps4",
+            "formats": [
+                "bin",
+                "elf",
+                "oelf"
+            ],
+            "id": "ps4",
+            "name": "PlayStation 4"
+        },
+        {
+            "aliases": [
+                "ns",
+                "nintendoswitch"
+            ],
+            "blocked": {
+                "nsz": "Eden cannot open compressed NSZ files. Convert it to NSP first.",
+                "xcz": "Eden cannot open compressed XCZ files. Convert it to XCI first."
+            },
+            "emulator": "eden",
+            "formats": [
+                "nsp",
+                "xci",
+                "nca",
+                "nro",
+                "nso"
+            ],
+            "id": "switch",
+            "name": "Nintendo Switch"
+        },
+        {
+            "aliases": [
+                "mame"
+            ],
+            "emulator": "mame",
+            "formats": [
+                "zip",
+                "7z"
+            ],
+            "id": "arcade",
+            "name": "Arcade"
+        },
+        {
+            "aliases": [
+                "genesis",
+                "md",
+                "segamegadrive",
+                "segagenesis"
+            ],
+            "emulator": "blastem",
+            "formats": [
+                "md",
+                "gen",
+                "smd",
+                "bin",
+                "zip"
+            ],
+            "id": "megadrive",
+            "name": "Mega Drive"
+        }
+    ],
+    "emulators": [
+        {
+            "config": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "MesenCE",
+                        "Mesen2"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "MesenCE/settings.json",
+                        "Mesen2/settings.json"
+                    ]
+                }
+            ],
+            "evidence": "plays",
+            "executables": [
+                "Mesen",
+                "mesen"
+            ],
+            "fullscreen": [
+                "--fullscreen"
+            ],
+            "id": "mesen",
+            "launch": [
+                "{fullscreen}",
+                "{file}"
+            ],
+            "limitations": "Needs SDL2 from your distribution. The first time, it asks where to keep its data; choose your user profile.",
+            "methods": [
+                {
+                    "release": {
+                        "asset": "\\AMesen_[0-9.]+_Linux_x64\\.zip\\z",
+                        "member": "Mesen",
+                        "repository": "nesdev-org/MesenCE",
+                        "version": "tag"
+                    },
+                    "source": "upstream"
+                },
+                {
+                    "package": "mesen-ce",
+                    "source": "aur"
+                }
+            ],
+            "name": "Mesen",
+            "repository": "https://github.com/nesdev-org/MesenCE",
+            "saves": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "MesenCE/Saves",
+                        "Mesen2/Saves"
+                    ]
+                }
+            ],
+            "states": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "MesenCE/SaveStates",
+                        "Mesen2/SaveStates"
+                    ]
+                }
+            ],
+            "website": "https://github.com/nesdev-org/MesenCE"
+        },
+        {
+            "config": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "SameBoy"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "SameBoy/prefs.bin"
+                    ]
+                }
+            ],
+            "evidence": "plays",
+            "executables": [
+                "sameboy"
+            ],
+            "fullscreen": [
+                "--fullscreen"
+            ],
+            "id": "sameboy",
+            "launch": [
+                "{fullscreen}",
+                "{file}"
+            ],
+            "limitations": "Cannot open zipped games.",
+            "methods": [
+                {
+                    "package": "io.github.sameboy.SameBoy",
+                    "source": "flatpak"
+                },
+                {
+                    "package": "sameboy",
+                    "source": "aur"
+                }
+            ],
+            "name": "SameBoy",
+            "repository": "https://github.com/LIJI32/SameBoy",
+            "savesBesideGame": true,
+            "website": "https://sameboy.github.io/"
+        },
+        {
+            "config": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "snes9x"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "snes9x/snes9x.conf"
+                    ]
+                }
+            ],
+            "evidence": "plays",
+            "executables": [
+                "snes9x-gtk"
+            ],
+            "id": "snes9x",
+            "launch": [
+                "{file}"
+            ],
+            "limitations": "Has no fullscreen option on the command line. Turn on fullscreen after opening a game in its own preferences.",
+            "methods": [
+                {
+                    "package": "snes9x-gtk",
+                    "source": "system"
+                },
+                {
+                    "package": "com.snes9x.Snes9x",
+                    "source": "flatpak"
+                }
+            ],
+            "name": "Snes9x",
+            "repository": "https://github.com/snes9xgit/snes9x",
+            "savesBesideGame": true,
+            "website": "https://www.snes9x.com/"
+        },
+        {
+            "config": [
+                {
+                    "base": "configIfSet",
+                    "paths": [
+                        "duckstation"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "configIfSet",
+                    "paths": [
+                        "duckstation/inputprofiles"
+                    ]
+                }
+            ],
+            "evidence": "starts",
+            "executables": [
+                "duckstation-qt",
+                "duckstation"
+            ],
+            "firmware": [
+                {
+                    "check": "fileOfSize",
+                    "help": "A BIOS image dumped from your own console.",
+                    "import": "copy",
+                    "key": "SearchDirectory",
+                    "location": {
+                        "base": "configIfSet",
+                        "paths": [
+                            "duckstation/bios"
+                        ]
+                    },
+                    "name": "PlayStation BIOS",
+                    "section": "BIOS",
+                    "settings": {
+                        "base": "configIfSet",
+                        "paths": [
+                            "duckstation/settings.ini"
+                        ]
+                    },
+                    "sizes": [
+                        524288,
+                        4194304,
+                        4089584
+                    ]
+                }
+            ],
+            "fullscreen": [
+                "-fullscreen"
+            ],
+            "id": "duckstation",
+            "launch": [
+                "-batch",
+                "{fullscreen}",
+                "--",
+                "{file}"
+            ],
+            "limitations": "Shows its own setup the first time.",
+            "methods": [
+                {
+                    "release": {
+                        "asset": "\\ADuckStation-x64\\.AppImage\\z",
+                        "repository": "stenzek/duckstation",
+                        "version": "date"
+                    },
+                    "source": "upstream"
+                },
+                {
+                    "package": "org.duckstation.DuckStation",
+                    "source": "flatpak"
+                },
+                {
+                    "package": "duckstation-qt-bin",
+                    "source": "aur"
+                }
+            ],
+            "name": "DuckStation",
+            "repository": "https://github.com/stenzek/duckstation",
+            "saves": [
+                {
+                    "base": "configIfSet",
+                    "paths": [
+                        "duckstation/memcards"
+                    ]
+                }
+            ],
+            "states": [
+                {
+                    "base": "configIfSet",
+                    "paths": [
+                        "duckstation/savestates"
+                    ]
+                }
+            ],
+            "website": "https://www.duckstation.org/"
+        },
+        {
+            "config": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "RMG"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "RMG/mupen64plus.cfg"
+                    ]
+                }
+            ],
+            "evidence": "plays",
+            "executables": [
+                "RMG"
+            ],
+            "fullscreen": [
+                "--fullscreen"
+            ],
+            "id": "rmg",
+            "launch": [
+                "{fullscreen}",
+                "--nogui",
+                "--quit-after-emulation",
+                "{file}"
+            ],
+            "limitations": "Games on 64DD disks have to be opened from RMG.",
+            "methods": [
+                {
+                    "release": {
+                        "asset": "\\ARMG-Portable-Linux64-.+\\.AppImage\\z",
+                        "repository": "Rosalie241/RMG",
+                        "version": "tag"
+                    },
+                    "source": "upstream"
+                },
+                {
+                    "package": "com.github.Rosalie241.RMG",
+                    "source": "flatpak"
+                },
+                {
+                    "package": "rmg",
+                    "source": "aur"
+                }
+            ],
+            "name": "Rosalie's Mupen GUI",
+            "repository": "https://github.com/Rosalie241/RMG",
+            "saves": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "RMG/Save/Game"
+                    ]
+                }
+            ],
+            "states": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "RMG/Save/State"
+                    ]
+                }
+            ],
+            "website": "https://github.com/Rosalie241/RMG"
+        },
+        {
+            "config": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "PCSX2"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "PCSX2/inputprofiles"
+                    ]
+                }
+            ],
+            "evidence": "starts",
+            "executables": [
+                "pcsx2-qt",
+                "pcsx2"
+            ],
+            "firmware": [
+                {
+                    "check": "fileOfSize",
+                    "help": "A BIOS image dumped from your own console. Choose it in PCSX2 the first time.",
+                    "import": "copy",
+                    "key": "Bios",
+                    "location": {
+                        "base": "config",
+                        "paths": [
+                            "PCSX2/bios"
+                        ]
+                    },
+                    "maximumSize": 8388608,
+                    "minimumSize": 4194304,
+                    "name": "PlayStation 2 BIOS",
+                    "section": "Folders",
+                    "settings": {
+                        "base": "config",
+                        "paths": [
+                            "PCSX2/inis/PCSX2.ini"
+                        ]
+                    }
+                }
+            ],
+            "fullscreen": [
+                "-fullscreen"
+            ],
+            "id": "pcsx2",
+            "launch": [
+                "-batch",
+                "{fullscreen}",
+                "--",
+                "{file}"
+            ],
+            "limitations": "Shows its own setup the first time.",
+            "methods": [
+                {
+                    "release": {
+                        "asset": "\\Apcsx2-v[0-9.]+-linux-appimage-x64-Qt\\.AppImage\\z",
+                        "repository": "PCSX2/pcsx2",
+                        "version": "tag"
+                    },
+                    "source": "upstream"
+                },
+                {
+                    "package": "net.pcsx2.PCSX2",
+                    "source": "flatpak"
+                },
+                {
+                    "package": "pcsx2",
+                    "source": "aur"
+                }
+            ],
+            "name": "PCSX2",
+            "repository": "https://github.com/PCSX2/pcsx2",
+            "saves": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "PCSX2/memcards"
+                    ]
+                }
+            ],
+            "states": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "PCSX2/sstates"
+                    ]
+                }
+            ],
+            "website": "https://pcsx2.net/"
+        },
+        {
+            "config": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "mgba"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "mgba/config.ini"
+                    ]
+                }
+            ],
+            "evidence": "plays",
+            "executables": [
+                "mgba-qt"
+            ],
+            "fullscreen": [
+                "-f"
+            ],
+            "id": "mgba",
+            "launch": [
+                "{fullscreen}",
+                "{file}"
+            ],
+            "methods": [
+                {
+                    "package": "mgba-qt",
+                    "source": "system"
+                },
+                {
+                    "release": {
+                        "asset": "\\AmGBA-[0-9.]+-appimage-x64\\.appimage\\z",
+                        "repository": "mgba-emu/mgba",
+                        "version": "tag"
+                    },
+                    "source": "upstream"
+                },
+                {
+                    "package": "io.mgba.mGBA",
+                    "source": "flatpak"
+                }
+            ],
+            "name": "mGBA",
+            "repository": "https://github.com/mgba-emu/mgba",
+            "savesBesideGame": true,
+            "website": "https://mgba.io/"
+        },
+        {
+            "config": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "dolphin-emu"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "dolphin-emu/Profiles"
+                    ]
+                }
+            ],
+            "evidence": "plays",
+            "executables": [
+                "dolphin-emu"
+            ],
+            "fullscreen": [
+                "--config",
+                "Dolphin.Display.Fullscreen=True"
+            ],
+            "id": "dolphin",
+            "launch": [
+                "--batch",
+                "{fullscreen}",
+                "--exec",
+                "{file}"
+            ],
+            "methods": [
+                {
+                    "package": "dolphin-emu",
+                    "source": "system"
+                },
+                {
+                    "package": "org.DolphinEmu.dolphin-emu",
+                    "source": "flatpak"
+                }
+            ],
+            "name": "Dolphin",
+            "repository": "https://github.com/dolphin-emu/dolphin",
+            "saves": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "dolphin-emu/GC"
+                    ]
+                },
+                {
+                    "base": "data",
+                    "paths": [
+                        "dolphin-emu/Wii"
+                    ]
+                }
+            ],
+            "states": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "dolphin-emu/StateSaves"
+                    ]
+                }
+            ],
+            "website": "https://dolphin-emu.org/"
+        },
+        {
+            "config": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "xemu/xemu"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "xemu/xemu/xemu.toml"
+                    ]
+                }
+            ],
+            "evidence": "starts",
+            "executables": [
+                "xemu"
+            ],
+            "firmware": [
+                {
+                    "check": "setting",
+                    "help": "Open xemu and choose the file under Settings, System.",
+                    "key": "bootrom_path",
+                    "name": "MCPX boot ROM",
+                    "section": "sys.files",
+                    "settings": {
+                        "base": "data",
+                        "paths": [
+                            "xemu/xemu/xemu.toml"
+                        ]
+                    }
+                },
+                {
+                    "check": "setting",
+                    "help": "Open xemu and choose the file under Settings, System.",
+                    "key": "flashrom_path",
+                    "name": "Flash ROM (BIOS)",
+                    "section": "sys.files",
+                    "settings": {
+                        "base": "data",
+                        "paths": [
+                            "xemu/xemu/xemu.toml"
+                        ]
+                    }
+                },
+                {
+                    "check": "setting",
+                    "help": "Open xemu and choose the file under Settings, System.",
+                    "key": "hdd_path",
+                    "name": "Hard disk image",
+                    "section": "sys.files",
+                    "settings": {
+                        "base": "data",
+                        "paths": [
+                            "xemu/xemu/xemu.toml"
+                        ]
+                    }
+                }
+            ],
+            "fullscreen": [
+                "-full-screen"
+            ],
+            "id": "xemu",
+            "launch": [
+                "{fullscreen}",
+                "-dvd_path",
+                "{file}"
+            ],
+            "limitations": "Plays XISO images. Full disc dumps have to be converted first. Saves live inside the hard disk image.",
+            "methods": [
+                {
+                    "release": {
+                        "asset": "\\Axemu-[0-9.]+-x86_64\\.AppImage\\z",
+                        "repository": "xemu-project/xemu",
+                        "version": "tag"
+                    },
+                    "source": "upstream"
+                },
+                {
+                    "package": "app.xemu.xemu",
+                    "source": "flatpak"
+                },
+                {
+                    "package": "xemu-bin",
+                    "source": "aur"
+                }
+            ],
+            "name": "xemu",
+            "repository": "https://github.com/xemu-project/xemu",
+            "saves": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "xemu/xemu"
+                    ]
+                }
+            ],
+            "website": "https://xemu.app/"
+        },
+        {
+            "config": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "melonDS"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "melonDS/melonDS.toml"
+                    ]
+                }
+            ],
+            "evidence": "plays",
+            "executables": [
+                "melonDS"
+            ],
+            "fullscreen": [
+                "--fullscreen"
+            ],
+            "id": "melonds",
+            "launch": [
+                "{fullscreen}",
+                "{file}"
+            ],
+            "limitations": "DSi software needs firmware files, which you choose in melonDS.",
+            "methods": [
+                {
+                    "release": {
+                        "asset": "\\AmelonDS-[0-9.]+-appimage-x86_64\\.zip\\z",
+                        "member": "melonDS-x86_64.AppImage",
+                        "repository": "melonDS-emu/melonDS",
+                        "version": "tag"
+                    },
+                    "source": "upstream"
+                },
+                {
+                    "package": "net.kuribo64.melonDS",
+                    "source": "flatpak"
+                },
+                {
+                    "package": "melonds",
+                    "source": "aur"
+                }
+            ],
+            "name": "melonDS",
+            "repository": "https://github.com/melonDS-emu/melonDS",
+            "savesBesideGame": true,
+            "website": "https://melonds.kuribo64.net/"
+        },
+        {
+            "config": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "ppsspp/PSP/SYSTEM"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "ppsspp/PSP/SYSTEM/controls.ini"
+                    ]
+                }
+            ],
+            "evidence": "plays",
+            "executables": [
+                "PPSSPPSDL"
+            ],
+            "fullscreen": [
+                "--fullscreen"
+            ],
+            "id": "ppsspp",
+            "launch": [
+                "{fullscreen}",
+                "--pause-menu-exit",
+                "{file}"
+            ],
+            "methods": [
+                {
+                    "package": "ppsspp",
+                    "source": "system"
+                },
+                {
+                    "release": {
+                        "asset": "\\APPSSPP-v[0-9.]+-anylinux-x86_64\\.AppImage\\z",
+                        "repository": "hrydgard/ppsspp",
+                        "version": "tag"
+                    },
+                    "source": "upstream"
+                },
+                {
+                    "package": "org.ppsspp.PPSSPP",
+                    "source": "flatpak"
+                }
+            ],
+            "name": "PPSSPP",
+            "repository": "https://github.com/hrydgard/ppsspp",
+            "saves": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "ppsspp/PSP/SAVEDATA"
+                    ]
+                }
+            ],
+            "states": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "ppsspp/PSP/PPSSPP_STATE"
+                    ]
+                }
+            ],
+            "website": "https://www.ppsspp.org/"
+        },
+        {
+            "config": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "Xenia"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "Xenia/xenia-canary.config.toml"
+                    ]
+                }
+            ],
+            "evidence": "starts",
+            "executables": [
+                "xenia_canary",
+                "xenia-canary"
+            ],
+            "fullscreen": [
+                "--fullscreen=true"
+            ],
+            "id": "xenia",
+            "launch": [
+                "{fullscreen}",
+                "{file}"
+            ],
+            "limitations": "Experimental. Needs an X11 or XWayland display and a Vulkan driver.",
+            "methods": [
+                {
+                    "release": {
+                        "asset": "\\Axenia_canary_linux\\.AppImage\\z",
+                        "repository": "xenia-canary/xenia-canary",
+                        "version": "date"
+                    },
+                    "source": "upstream"
+                },
+                {
+                    "package": "xenia-canary-bin",
+                    "source": "aur"
+                }
+            ],
+            "name": "Xenia Canary",
+            "repository": "https://github.com/xenia-canary/xenia-canary",
+            "saves": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "Xenia/content"
+                    ]
+                }
+            ],
+            "website": "https://xenia.jp/"
+        },
+        {
+            "config": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "rpcs3"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "rpcs3/input_configs"
+                    ]
+                }
+            ],
+            "evidence": "starts",
+            "executables": [
+                "rpcs3"
+            ],
+            "firmware": [
+                {
+                    "check": "exists",
+                    "help": "PS3UPDAT.PUP, the update file Sony publishes for the console.",
+                    "import": "emulator",
+                    "importArguments": [
+                        "--installfw",
+                        "{file}"
+                    ],
+                    "location": {
+                        "base": "config",
+                        "paths": [
+                            "rpcs3/dev_flash/vsh/etc/version.txt"
+                        ]
+                    },
+                    "name": "PlayStation 3 system software"
+                }
+            ],
+            "fullscreen": [
+                "--fullscreen"
+            ],
+            "id": "rpcs3",
+            "installPackage": [
+                "--installpkg",
+                "{file}"
+            ],
+            "launch": [
+                "--no-gui",
+                "{fullscreen}",
+                "{file}"
+            ],
+            "methods": [
+                {
+                    "release": {
+                        "asset": "\\Arpcs3-v[0-9.]+-[0-9]+-[0-9a-f]+_linux64\\.AppImage\\z",
+                        "repository": "RPCS3/rpcs3-binaries-linux",
+                        "version": "name"
+                    },
+                    "source": "upstream"
+                },
+                {
+                    "package": "net.rpcs3.RPCS3",
+                    "source": "flatpak"
+                },
+                {
+                    "package": "rpcs3-bin",
+                    "source": "aur"
+                }
+            ],
+            "name": "RPCS3",
+            "packageHelp": "Install it in RPCS3 and close RPCS3 when it has finished. The game then starts from this same entry, so there is nothing to add to your library. Keep the PKG file.",
+            "repository": "https://github.com/RPCS3/rpcs3",
+            "saves": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "rpcs3/dev_hdd0/home/00000001/savedata"
+                    ]
+                }
+            ],
+            "states": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "rpcs3/savestates"
+                    ]
+                }
+            ],
+            "titles": {
+                "base": "config",
+                "paths": [
+                    "rpcs3/dev_hdd0/game"
+                ]
+            },
+            "website": "https://rpcs3.net/"
+        },
+        {
+            "config": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "azahar-emu"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "azahar-emu/qt-config.ini"
+                    ]
+                }
+            ],
+            "evidence": "plays",
+            "executables": [
+                "azahar"
+            ],
+            "fullscreen": [
+                "-f"
+            ],
+            "id": "azahar",
+            "installPackage": [
+                "--install",
+                "{file}"
+            ],
+            "launch": [
+                "{fullscreen}",
+                "{file}"
+            ],
+            "limitations": "Plays decrypted games only.",
+            "methods": [
+                {
+                    "release": {
+                        "asset": "\\Aazahar\\.AppImage\\z",
+                        "repository": "azahar-emu/azahar",
+                        "version": "tag"
+                    },
+                    "source": "upstream"
+                },
+                {
+                    "package": "org.azahar_emu.Azahar",
+                    "source": "flatpak"
+                },
+                {
+                    "package": "azahar",
+                    "source": "aur"
+                }
+            ],
+            "name": "Azahar",
+            "packageHelp": "Install it in Azahar and close Azahar when it has finished. The game then starts from this same entry, so there is nothing to add to your library. Keep the CIA file.",
+            "repository": "https://github.com/azahar-emu/azahar",
+            "saves": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "azahar-emu/sdmc"
+                    ]
+                },
+                {
+                    "base": "data",
+                    "paths": [
+                        "azahar-emu/nand"
+                    ]
+                }
+            ],
+            "states": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "azahar-emu/states"
+                    ]
+                }
+            ],
+            "titles": {
+                "base": "data",
+                "paths": [
+                    "azahar-emu/sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title"
+                ]
+            },
+            "website": "https://azahar-emu.org/"
+        },
+        {
+            "config": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "Vita3K"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "Vita3K/config.yml"
+                    ]
+                }
+            ],
+            "evidence": "starts",
+            "executables": [
+                "vita3k",
+                "Vita3K"
+            ],
+            "firmware": [
+                {
+                    "check": "exists",
+                    "help": "PSVUPDAT.PUP, the update file Sony publishes for the console. Vita3K also asks for the separate font package.",
+                    "import": "emulator",
+                    "importArguments": [
+                        "--firmware",
+                        "{file}"
+                    ],
+                    "location": {
+                        "base": "data",
+                        "paths": [
+                            "Vita3K/Vita3K/os0"
+                        ]
+                    },
+                    "name": "PlayStation Vita system software"
+                }
+            ],
+            "fullscreen": [
+                "--fullscreen"
+            ],
+            "id": "vita3k",
+            "launch": [
+                "{fullscreen}",
+                "-r",
+                "{title}"
+            ],
+            "launchFile": [
+                "{fullscreen}",
+                "{file}"
+            ],
+            "limitations": "Experimental. Games run from Vita3K's own storage once they are installed. Shows a welcome window until you turn it off.",
+            "methods": [
+                {
+                    "release": {
+                        "asset": "\\AVita3K-x86_64\\.AppImage\\z",
+                        "repository": "Vita3K/Vita3K-builds",
+                        "version": "tag"
+                    },
+                    "source": "upstream"
+                },
+                {
+                    "package": "vita3k-bin",
+                    "source": "aur"
+                }
+            ],
+            "name": "Vita3K",
+            "packageHelp": "Open Vita3K, choose File, then Install .pkg, and select this file. Vita3K asks for the zRIF licence of your own copy. Close Vita3K when it has finished. The game then starts from this same entry, so there is nothing to add to your library. Keep the PKG file.",
+            "repository": "https://github.com/Vita3K/Vita3K",
+            "saves": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "Vita3K/Vita3K/ux0/user/00/savedata"
+                    ]
+                }
+            ],
+            "titles": {
+                "base": "data",
+                "paths": [
+                    "Vita3K/Vita3K/ux0/app"
+                ]
+            },
+            "website": "https://vita3k.org/"
+        },
+        {
+            "config": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "Cemu"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "Cemu/controllerProfiles"
+                    ]
+                }
+            ],
+            "evidence": "starts",
+            "executables": [
+                "cemu",
+                "Cemu"
+            ],
+            "firmware": [
+                {
+                    "check": "exists",
+                    "help": "Only for encrypted WUD and WUX images, using keys from your own discs.",
+                    "import": "copy",
+                    "importName": "keys.txt",
+                    "location": {
+                        "base": "data",
+                        "paths": [
+                            "Cemu/keys.txt"
+                        ]
+                    },
+                    "name": "Disc keys (keys.txt)",
+                    "optional": true
+                }
+            ],
+            "fullscreen": [
+                "--fullscreen"
+            ],
+            "id": "cemu",
+            "launch": [
+                "{fullscreen}",
+                "--game",
+                "{file}"
+            ],
+            "limitations": "Shows its own setup the first time. Has no save states.",
+            "methods": [
+                {
+                    "release": {
+                        "asset": "\\ACemu-[0-9.]+-x86_64\\.AppImage\\z",
+                        "repository": "cemu-project/Cemu",
+                        "version": "tag"
+                    },
+                    "source": "upstream"
+                },
+                {
+                    "package": "info.cemu.Cemu",
+                    "source": "flatpak"
+                },
+                {
+                    "package": "cemu-bin",
+                    "source": "aur"
+                }
+            ],
+            "name": "Cemu",
+            "repository": "https://github.com/cemu-project/Cemu",
+            "saves": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "Cemu/mlc01/usr/save"
+                    ]
+                }
+            ],
+            "website": "https://cemu.info/"
+        },
+        {
+            "config": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "shadPS4"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "shadPS4/input_config"
+                    ]
+                }
+            ],
+            "evidence": "starts",
+            "executables": [
+                "shadps4"
+            ],
+            "firmware": [
+                {
+                    "check": "exists",
+                    "help": "Some games need modules from your own console in the sys_modules folder.",
+                    "location": {
+                        "base": "data",
+                        "paths": [
+                            "shadPS4/sys_modules"
+                        ]
+                    },
+                    "name": "System modules",
+                    "optional": true
+                }
+            ],
+            "fullscreen": [
+                "--fullscreen",
+                "true"
+            ],
+            "id": "shadps4",
+            "launch": [
+                "{fullscreen}",
+                "--game",
+                "{file}"
+            ],
+            "limitations": "Experimental. Has no save states.",
+            "methods": [
+                {
+                    "release": {
+                        "asset": "\\Ashadps4-linux-sdl-[0-9.]+\\.zip\\z",
+                        "member": "Shadps4-sdl.AppImage",
+                        "repository": "shadps4-emu/shadPS4",
+                        "version": "tag"
+                    },
+                    "source": "upstream"
+                },
+                {
+                    "package": "net.shadps4.shadPS4",
+                    "source": "flatpak"
+                },
+                {
+                    "package": "shadps4-bin",
+                    "source": "aur"
+                }
+            ],
+            "name": "shadPS4",
+            "open": [
+                "--big-picture"
+            ],
+            "repository": "https://github.com/shadps4-emu/shadPS4",
+            "saves": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "shadPS4/home"
+                    ]
+                }
+            ],
+            "website": "https://shadps4.net/"
+        },
+        {
+            "config": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "eden"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "eden/input"
+                    ]
+                }
+            ],
+            "evidence": "starts",
+            "executables": [
+                "eden"
+            ],
+            "firmware": [
+                {
+                    "check": "exists",
+                    "help": "Keys dumped from your own console.",
+                    "import": "copy",
+                    "importName": "prod.keys",
+                    "location": {
+                        "base": "data",
+                        "paths": [
+                            "eden/keys/prod.keys"
+                        ]
+                    },
+                    "name": "Console keys (prod.keys)"
+                },
+                {
+                    "check": "exists",
+                    "help": "Some games need it. Install it from Eden's Tools menu.",
+                    "location": {
+                        "base": "data",
+                        "paths": [
+                            "eden/nand/system/Contents/registered"
+                        ]
+                    },
+                    "name": "System firmware",
+                    "optional": true
+                }
+            ],
+            "fullscreen": [
+                "-f"
+            ],
+            "id": "eden",
+            "launch": [
+                "{fullscreen}",
+                "-g",
+                "{file}"
+            ],
+            "limitations": "Has no save states.",
+            "methods": [
+                {
+                    "package": "dev.eden_emu.eden",
+                    "source": "flatpak"
+                },
+                {
+                    "package": "eden",
+                    "source": "aur"
+                }
+            ],
+            "name": "Eden",
+            "repository": "https://git.eden-emu.dev/eden-emu/eden",
+            "saves": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "eden/nand/user/save"
+                    ]
+                }
+            ],
+            "website": "https://eden-emu.dev/"
+        },
+        {
+            "config": [
+                {
+                    "base": "home",
+                    "paths": [
+                        ".mame"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "home",
+                    "paths": [
+                        ".mame/cfg"
+                    ]
+                }
+            ],
+            "evidence": "plays",
+            "executables": [
+                "mame"
+            ],
+            "exits": {
+                "2": "MAME found no complete set for %1. The file is missing parts, or was made for another MAME version.",
+                "5": "MAME knows no game called %1. The file has to keep the short name MAME uses for that game."
+            },
+            "fullscreen": [
+                "-nowindow"
+            ],
+            "id": "mame",
+            "launch": [
+                "{fullscreen}",
+                "-skip_gameinfo",
+                "-rompath",
+                "{folder}",
+                "{name}"
+            ],
+            "limitations": "Each ZIP has to be a complete set for this version of MAME and keep its short name, such as dkong.zip.",
+            "methods": [
+                {
+                    "package": "mame",
+                    "source": "system"
+                },
+                {
+                    "package": "org.mamedev.MAME",
+                    "source": "flatpak"
+                }
+            ],
+            "name": "MAME",
+            "repository": "https://github.com/mamedev/mame",
+            "saves": [
+                {
+                    "base": "home",
+                    "paths": [
+                        ".mame/nvram"
+                    ]
+                }
+            ],
+            "states": [
+                {
+                    "base": "home",
+                    "paths": [
+                        ".mame/sta"
+                    ]
+                }
+            ],
+            "website": "https://www.mamedev.org/",
+            "windowed": [
+                "-window"
+            ]
+        },
+        {
+            "config": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "blastem"
+                    ]
+                }
+            ],
+            "controllers": [
+                {
+                    "base": "config",
+                    "paths": [
+                        "blastem/blastem.cfg"
+                    ]
+                }
+            ],
+            "evidence": "plays",
+            "executables": [
+                "blastem"
+            ],
+            "fullscreen": [
+                "-f"
+            ],
+            "id": "blastem",
+            "launch": [
+                "{fullscreen}",
+                "{file}"
+            ],
+            "methods": [
+                {
+                    "package": "com.retrodev.blastem",
+                    "source": "flatpak"
+                }
+            ],
+            "name": "BlastEm",
+            "repository": "https://www.retrodev.com/repos/blastem",
+            "saves": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "blastem"
+                    ]
+                }
+            ],
+            "states": [
+                {
+                    "base": "data",
+                    "paths": [
+                        "blastem"
+                    ]
+                }
+            ],
+            "website": "https://www.retrodev.com/blastem/"
+        }
+    ]
+}
