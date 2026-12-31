@@ -23,3 +23,4 @@ Rift is in beta and focuses on reliable local libraries and launching games on L
 Keep fresh-install tests passing on Arch Linux and Debian 13. Review reproducible reports, especially lost progress, launch failures and artwork regressions. A new platform needs a repeatable build, an installation test and a maintainer willing to verify updates.
 
 Start with the [contribution guide](CONTRIBUTING.md), [choose an issue](https://github.com/arthur-devv/rift/issues) or [discuss priorities](https://github.com/arthur-devv/rift/discussions).
+
