@@ -1,3 +1,4 @@
+#![cfg(unix)]
 //! Installing, updating and removing emulators on a pretend computer: an
 //! empty home, package managers that are shell scripts, and a network that
 //! only knows what a test puts on it.

@@ -500,13 +500,16 @@ mod tests {
         covers.remove_own(id).unwrap();
         assert!(!own.exists());
 
-        // Nor is a link followed.
-        let source = dir.path().join("mine.png");
-        fs::write(&source, &png).unwrap();
-        std::os::unix::fs::symlink(&source, &own).unwrap();
-        assert!(!covers.has_own(id));
-        assert!(covers.write_own(id, &png).is_err() && covers.remove_own(id).is_err());
-        assert_eq!(fs::read(&source).unwrap(), png);
+        #[cfg(unix)]
+        {
+            // Nor is a link followed.
+            let source = dir.path().join("mine.png");
+            fs::write(&source, &png).unwrap();
+            std::os::unix::fs::symlink(&source, &own).unwrap();
+            assert!(!covers.has_own(id));
+            assert!(covers.write_own(id, &png).is_err() && covers.remove_own(id).is_err());
+            assert_eq!(fs::read(&source).unwrap(), png);
+        }
     }
 
     #[test]

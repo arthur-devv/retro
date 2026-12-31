@@ -17,7 +17,7 @@ Usage: rift [options]
       --fullscreen         Start fullscreen
       --window-size <WIDTHxHEIGHT>
                            Set initial window dimensions
-      --shot <path>        Save a screenshot and quit
+      --shot <path>        Save a screenshot and quit (Linux only)
       --launch <game>      Launch a game by title or ID and quit when it exits
       --pad-test           Print controller input and quit on Ctrl-C
       --check              Check the folder configuration, emulators and artwork

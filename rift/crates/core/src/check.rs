@@ -78,7 +78,7 @@ pub fn check(config: &Path, host: &Host) -> (String, bool) {
                 .find(|g| g.console == console.short_name)
                 .map(|g| &g.command[1..]);
             for argument in command.unwrap_or_default() {
-                if argument.starts_with('/')
+                if Path::new(argument).is_absolute()
                     && !argument.contains("{file.")
                     && !Path::new(argument).exists()
                 {

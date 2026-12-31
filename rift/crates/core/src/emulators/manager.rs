@@ -3,6 +3,7 @@
 
 use std::collections::{HashSet, VecDeque};
 use std::fs;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -276,6 +277,13 @@ impl Item {
 
     /// The first place it can be installed from here, or why there is none.
     fn preferred_source(&self, host: &Host) -> Result<Source, String> {
+        if host.os == "windows" && self.player.methods.is_empty() {
+            return Err(format!(
+                "Put {} in {} or add its folder to PATH.",
+                self.player.executables[0],
+                host.store.join(&self.player.id).display()
+            ));
+        }
         let mut reasons = Vec::new();
         for method in &self.player.methods {
             match host.supports(method.source) {
@@ -338,8 +346,8 @@ impl Item {
         let mut add = |label: &str, places: &[Location]| {
             for path in places.iter().filter_map(|l| resolve(l, installation, host)) {
                 let note = match path.strip_prefix(&host.home) {
-                    Ok(rest) => format!("~/{}", rest.display()),
-                    Err(_) => path.display().to_string(),
+                    Ok(rest) if host.os != "windows" => format!("~/{}", rest.display()),
+                    _ => path.display().to_string(),
                 };
                 let view = FolderView {
                     label: label.into(),
@@ -1224,14 +1232,17 @@ impl Manager {
             return;
         };
         let command = launch::open_command(player, &installation, &self.host);
-        let child = tokio::process::Command::new(&command.program)
+        let mut process = tokio::process::Command::new(&command.program);
+        process
             .args(&command.arguments)
             .current_dir(&command.directory)
             .envs(command.environment)
-            .stdin(Stdio::null())
+            .stdin(Stdio::null());
+        #[cfg(unix)]
+        process
             // It goes on when Rift is closed from a terminal.
-            .process_group(0)
-            .spawn();
+            .process_group(0);
+        let child = process.spawn();
         match child {
             Err(e) => self.notice(format!("Could not start {}: {e}", player.name)),
             Ok(mut child) => {
@@ -1357,6 +1368,7 @@ fn copy_in(file: &Path, target: &Path) -> Result<(), String> {
     let copy = || {
         fs::create_dir_all(target.parent().unwrap_or(target))?;
         fs::copy(file, &partial)?;
+        #[cfg(unix)]
         fs::set_permissions(&partial, fs::Permissions::from_mode(0o600))?;
         fs::rename(&partial, target)
     };

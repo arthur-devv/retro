@@ -1,3 +1,4 @@
+#![cfg(unix)]
 //! Finding a project nobody told Rift about, setting it up the way its own
 //! file asks for, playing, updating and removing it. GitHub is pretended.
 

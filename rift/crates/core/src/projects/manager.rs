@@ -647,7 +647,7 @@ impl State {
             refusal: match refusal {
                 _ if !project.port.is_empty() => String::new(),
                 [Some(linux), Some(windows)] => {
-                    let better = if project.linux.is_some() {
+                    let better = if !cfg!(windows) && project.linux.is_some() {
                         linux
                     } else {
                         windows
@@ -1272,6 +1272,7 @@ impl Manager {
         let repository = project.repository.clone();
         let builds = [System::Linux, System::Windows]
             .into_iter()
+            .filter(|system| !cfg!(windows) || *system == System::Windows)
             .filter_map(|system| {
                 let file = project.file(system)?;
                 Some(BuildView {

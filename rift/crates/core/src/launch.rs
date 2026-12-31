@@ -74,7 +74,7 @@ pub fn tokenize(command: &str) -> Option<Vec<String>> {
     let (mut words, mut word, mut quote) = (Vec::new(), None::<String>, None);
     let mut chars = command.chars().peekable();
     while let Some(c) = chars.next() {
-        if c == '\\' && quote != Some('\'') {
+        if cfg!(unix) && c == '\\' && quote != Some('\'') {
             let next = *chars.peek()?;
             if quote.is_none() || "\\\"$`\n".contains(next) {
                 chars.next();
@@ -350,7 +350,15 @@ fn base_command(
         environment: appimage_environment(&installation.program, host),
         program: installation.program.clone(),
         arguments,
-        directory: file.map_or_else(|| host.home.clone(), folder_of),
+        directory: if host.os == "windows" {
+            installation
+                .program
+                .parent()
+                .unwrap_or(&host.home)
+                .to_owned()
+        } else {
+            file.map_or_else(|| host.home.clone(), folder_of)
+        },
         name: emulator.name.clone(),
         exits: vec![],
     }
@@ -388,7 +396,8 @@ pub fn emulator_command(
     fullscreen: bool,
     host: &Host,
 ) -> Command {
-    static TITLE: LazyLock<Regex> = LazyLock::new(|| Regex::new("/([A-Z]{4}[0-9]{5})/").unwrap());
+    static TITLE: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"[/\\]([A-Z]{4}[0-9]{5})[/\\]").unwrap());
     let path = file.to_string_lossy().into_owned();
     // Writable only when saves go beside the game.
     let writable = emulator.saves_beside_game;
@@ -435,11 +444,13 @@ mod tests {
             ok(r#"retroarch -L "a b.so" '{file.path}'"#),
             ["retroarch", "-L", "a b.so", "{file.path}"]
         );
+        #[cfg(unix)]
         assert_eq!(
             ok(r#"a\ b "c\"d" "\n" '' $(x);y"#),
             ["a b", "c\"d", "\\n", "", "$(x);y"]
         );
         assert_eq!(tokenize("a 'b"), None);
+        #[cfg(unix)]
         assert_eq!(tokenize("a\\"), None);
         assert_eq!(
             substitute(

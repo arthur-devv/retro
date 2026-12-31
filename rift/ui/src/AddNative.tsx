@@ -1,3 +1,4 @@
+import { windows } from "./platform";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Game, PortView, WindowsRunner } from "./bindings";
 import { PillButton, Sheet } from "./controls";
@@ -17,7 +18,7 @@ export function AddNative(props: { game: Game; ports: PortView[]; onClose: () =>
   const [runner, setRunner] = useState(0);
   const [error, setError] = useState("");
   const choosing = useRef(false);
-  const choices = [LINUX, ...runners];
+  const choices = windows ? runners : [LINUX, ...runners];
   useEffect(() => void ipc.windowsRunners().then(setRunners), []);
 
   const choose = async () => {
@@ -28,8 +29,9 @@ export function AddNative(props: { game: Game; ports: PortView[]; onClose: () =>
     if (!picked) return;
     setProgram(picked);
     setError("");
-    const windows = /\.(exe|bat|msi)$/i.test(picked);
-    if (windows !== (runner > 0)) setRunner(windows && runners.length ? 1 : 0);
+    if (windows) return;
+    const windowsFile = /\.(exe|bat|msi)$/i.test(picked);
+    if (windowsFile !== (runner > 0)) setRunner(windowsFile && runners.length ? 1 : 0);
   };
   const add = () => {
     const { runner: how, path } = choices[runner] ?? LINUX;
@@ -42,7 +44,7 @@ export function AddNative(props: { game: Game; ports: PortView[]; onClose: () =>
       onClose={onClose}
       actions={
         <>
-          <PillButton primary disabled={!program || !name.trim()} onClick={add}>
+          <PillButton primary disabled={!choices[runner] || !program || !name.trim()} onClick={add}>
             Add
           </PillButton>
           <PillButton onClick={onClose}>Cancel</PillButton>
@@ -97,7 +99,7 @@ export function AddNative(props: { game: Game; ports: PortView[]; onClose: () =>
               </button>
             ))}
           </div>
-          {runners.length === 0 && <div className="mt-6 text-small text-dim">Install Proton or Wine to run Windows versions.</div>}
+          {!windows && runners.length === 0 && <div className="mt-6 text-small text-dim">Install Proton or Wine to run Windows versions.</div>}
         </Field>
         <Field name="Options">
           <input data-nav value={args} onChange={(e) => setArgs(e.target.value)} placeholder="Optional, such as --fullscreen" className={input} spellCheck={false} />

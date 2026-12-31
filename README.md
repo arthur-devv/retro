@@ -39,6 +39,8 @@ Rift puts the games from all your ROM folders on one shelf. It installs the emul
 
 ## Install
 
+[Experimental Windows x64 builds and testing](docs/WINDOWS.md)
+
 Rift runs on **Linux x86-64** with glibc 2.39 or newer, such as Arch Linux or Debian 13.
 
 1. Install what it needs.

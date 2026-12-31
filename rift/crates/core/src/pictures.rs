@@ -99,6 +99,18 @@ impl Pictures {
     }
 
     fn folder(&self, place: Place) -> Option<PathBuf> {
+        #[cfg(windows)]
+        if dirs::home_dir().as_ref() == Some(&self.home)
+            && let Some(folder) = match place {
+                Place::Pictures => dirs::picture_dir(),
+                Place::Downloads => dirs::download_dir(),
+                Place::Desktop => dirs::desktop_dir(),
+                _ => None,
+            }
+        {
+            return Some(folder);
+        }
+
         match place {
             Place::Recent => None,
             Place::Pictures => Some(self.home.join("Pictures")),

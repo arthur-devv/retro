@@ -6,6 +6,7 @@
 //! both can live in one place later.
 
 use std::fs;
+#[cfg(unix)]
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
@@ -98,7 +99,9 @@ impl Root {
         let Some(name) = file.to_str() else {
             return false;
         };
-        self.patterns.iter().any(|p| p.is_match(name))
+        #[cfg(windows)]
+        let name = name.replace('\\', "/");
+        self.patterns.iter().any(|p| p.is_match(name.as_ref()))
     }
 
     fn files(&self) -> Vec<PathBuf> {
@@ -288,7 +291,9 @@ impl Saves {
         let (unfinished, folder) = (self.root.join(format!(".{name}")), self.root.join(&name));
         let write = || -> std::io::Result<()> {
             let mut private = fs::DirBuilder::new();
-            private.recursive(true).mode(0o700);
+            private.recursive(true);
+            #[cfg(unix)]
+            private.mode(0o700);
             private.create(&unfinished)?;
             for (entry, bytes) in &files {
                 let target = unfinished.join(&entry.stored);
@@ -585,8 +590,10 @@ mod tests {
         f.write("Save/1", "one");
         let backup = f.saves.back_up(&f.place(), Reason::Asked).unwrap().unwrap();
         let path = f.dir.path().join("backups").join(&backup.id).join(MANIFEST);
-        let text = fs::read_to_string(&path).unwrap();
-        fs::write(&path, text.replace("000/Save/1", "../../outside")).unwrap();
+        let mut manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        manifest["files"][0]["stored"] = "../../outside".into();
+        fs::write(&path, serde_json::to_vec(&manifest).unwrap()).unwrap();
         assert!(f.saves.backups("x").is_empty());
     }
 
@@ -606,6 +613,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn follows_a_linked_save_folder() {
         let f = Fixture::new();
         f.write("Save/1", "one");

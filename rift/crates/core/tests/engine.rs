@@ -1,3 +1,4 @@
+#![cfg(unix)]
 //! The whole core together, against a library in a temporary folder.
 
 use std::fs;

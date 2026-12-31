@@ -6,10 +6,12 @@
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
+#[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+#[cfg(unix)]
 use rustix::fs::{FlockOperation, flock};
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -76,14 +78,19 @@ pub fn update(path: &Path, edit: impl FnOnce(&mut Object)) -> io::Result<Object>
 pub fn write_atomic(path: &Path, bytes: &[u8], mode: u32) -> io::Result<()> {
     let temporary = with_suffix(path, &format!(".{}.tmp", std::process::id()));
     let result = (|| {
-        let mut file = OpenOptions::new()
+        let mut options = OpenOptions::new();
+        #[cfg(unix)]
+        options.mode(mode);
+        #[cfg(windows)]
+        let _ = mode;
+        let mut file = options
             .write(true)
             .create(true)
             .truncate(true)
-            .mode(mode)
             .open(&temporary)?;
         file.write_all(bytes)?;
         file.sync_all()?;
+        drop(file);
         fs::rename(&temporary, path)
     })();
     if result.is_err() {
@@ -106,10 +113,49 @@ pub fn is_locked(lock: &Path) -> bool {
 /// The protocol of `QLockFile`: whoever creates the file owns it, describes
 /// itself inside and holds an advisory lock on it until it is removed.
 pub struct Lock {
+    #[cfg(unix)]
     path: PathBuf,
     _file: File,
 }
 
+#[cfg(windows)]
+impl Lock {
+    // Exclusive sharing is atomic with open. Windows releases the lock
+    // and deletes the file even if the process exits unexpectedly.
+    pub fn acquire(path: &Path, wait: Duration) -> io::Result<Self> {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_DELETE_ON_CLOSE;
+        let start = Instant::now();
+        loop {
+            match OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(false)
+                .share_mode(0)
+                .custom_flags(FILE_FLAG_DELETE_ON_CLOSE)
+                .open(path)
+            {
+                Ok(file) => return Ok(Self { _file: file }),
+                Err(e) if e.raw_os_error() == Some(32) => {
+                    if start.elapsed() >= wait {
+                        return Err(io::Error::new(
+                            io::ErrorKind::WouldBlock,
+                            "the file is in use",
+                        ));
+                    }
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    fn abandoned(path: &Path) -> bool {
+        Self::acquire(path, Duration::ZERO).is_ok()
+    }
+}
+
+#[cfg(unix)]
 impl Lock {
     /// Take the lock, waiting at most this long for its owner.
     pub fn acquire(path: &Path, wait: Duration) -> io::Result<Self> {
@@ -193,6 +239,7 @@ impl Lock {
     }
 }
 
+#[cfg(unix)]
 impl Drop for Lock {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.path);
@@ -226,9 +273,12 @@ mod tests {
         assert!(update(&path, |_| ()).is_err());
         assert_eq!(fs::read_to_string(&path).unwrap(), "{ broken");
 
-        let link = dir.path().join("link.json");
-        std::os::unix::fs::symlink(&path, &link).unwrap();
-        assert!(update(&link, |_| ()).is_err());
+        #[cfg(unix)]
+        {
+            let link = dir.path().join("link.json");
+            std::os::unix::fs::symlink(&path, &link).unwrap();
+            assert!(update(&link, |_| ()).is_err());
+        }
     }
 
     #[test]

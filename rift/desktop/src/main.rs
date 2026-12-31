@@ -23,9 +23,16 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    #[cfg(windows)]
+    if options.shot.is_some() {
+        eprintln!("--shot is only available on Linux.");
+        return ExitCode::from(2);
+    }
     let host = Host::current();
     // Shared with the Qt application until that is retired.
-    let config = host.config_home.join("retro/retro");
+    let config = host
+        .config_home
+        .join(if cfg!(windows) { "rift" } else { "retro/retro" });
     match &options.action {
         Action::Help => print!("{}", cli::HELP),
         Action::Version => println!("rift {}", env!("CARGO_PKG_VERSION")),

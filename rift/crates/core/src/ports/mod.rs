@@ -96,7 +96,15 @@ impl Port {
 
 pub fn ports() -> &'static [Port] {
     static PORTS: LazyLock<Vec<Port>> = LazyLock::new(|| {
-        serde_json::from_str(include_str!("ports.json")).expect("the embedded list is valid")
+        let mut ports: Vec<Port> =
+            serde_json::from_str(include_str!("ports.json")).expect("the embedded list is valid");
+        // The curated installation recipes download Linux binaries.
+        if cfg!(windows) {
+            for port in &mut ports {
+                port.guide = None;
+            }
+        }
+        ports
     });
     &PORTS
 }

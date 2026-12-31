@@ -359,6 +359,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cmake"
+version = "0.1.58"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "color_quant"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3019,6 +3028,7 @@ dependencies = [
  "tokio",
  "ts-rs",
  "webkit2gtk",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3027,6 +3037,7 @@ version = "0.1.1"
 dependencies = [
  "chrono",
  "crc32fast",
+ "dirs",
  "image",
  "log",
  "md-5",
@@ -3044,6 +3055,7 @@ dependencies = [
  "unicode-normalization",
  "url",
  "walkdir",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3231,6 +3243,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7c6f83100927a1ac6c5b7be4b3c570570bde498ab9c1ac7bd389498d422967dd"
 dependencies = [
  "cfg-if",
+ "cmake",
  "libc",
  "version-compare 0.1.1",
 ]

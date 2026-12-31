@@ -3,6 +3,7 @@
 
 use std::fs::{self, File};
 use std::io::Read;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -116,7 +117,7 @@ pub fn own_glibc() -> Option<(u32, u32)> {
 pub fn runs_on(form: Form, system: System) -> bool {
     match system {
         System::Linux => matches!(form, Form::Linux | Form::Script),
-        System::Windows => matches!(form, Form::Windows | Form::Batch),
+        System::Windows => form == Form::Windows || (cfg!(unix) && form == Form::Batch),
     }
 }
 
@@ -198,24 +199,27 @@ pub fn tidy(folder: &Path, keep_links: bool) -> Result<(), String> {
                 fs::remove_file(entry.path()).map_err(|e| e.to_string())?;
             }
         } else if kind.is_file() || kind.is_dir() {
-            let mode = entry
-                .metadata()
-                .map_err(|e| e.to_string())?
-                .permissions()
-                .mode();
-            let mut wanted = (mode & 0o755) | if kind.is_dir() { 0o700 } else { 0o600 };
-            // An archive made on Windows does not say what is a program.
-            let head = if kind.is_file() {
-                start(entry.path(), 4)
-            } else {
-                vec![]
-            };
-            if head == b"\x7FELF" || head.starts_with(b"#!") {
-                wanted |= 0o111;
-            }
-            if wanted != mode & 0o7777 {
-                fs::set_permissions(entry.path(), fs::Permissions::from_mode(wanted))
-                    .map_err(|e| e.to_string())?;
+            #[cfg(unix)]
+            {
+                let mode = entry
+                    .metadata()
+                    .map_err(|e| e.to_string())?
+                    .permissions()
+                    .mode();
+                let mut wanted = (mode & 0o755) | if kind.is_dir() { 0o700 } else { 0o600 };
+                // An archive made on Windows does not say what is a program.
+                let head = if kind.is_file() {
+                    start(entry.path(), 4)
+                } else {
+                    vec![]
+                };
+                if head == b"\x7FELF" || head.starts_with(b"#!") {
+                    wanted |= 0o111;
+                }
+                if wanted != mode & 0o7777 {
+                    fs::set_permissions(entry.path(), fs::Permissions::from_mode(wanted))
+                        .map_err(|e| e.to_string())?;
+                }
             }
         } else {
             return Err("The download has files that are not plain files.".into());
@@ -292,6 +296,7 @@ pub mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn guesses_the_game_among_its_files() {
         let dir = tempfile::tempdir().unwrap();
         let app = dir.path().join("app");

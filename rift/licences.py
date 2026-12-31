@@ -12,11 +12,14 @@ NAMES = ("licen", "copying", "notice", "copyright", "unlicense")
 
 def texts(folder):
     found = [f for f in sorted(folder.iterdir()) if f.is_file() and f.name.lower().startswith(NAMES)]
-    return [f.read_text(errors="replace").strip() for f in found]
+    return [f.read_text(encoding="utf-8", errors="replace").strip() for f in found]
+
+
+TARGET = sys.argv[1] if len(sys.argv) > 1 else "x86_64-unknown-linux-gnu"
 
 
 def crates():
-    command = ["cargo", "metadata", "--locked", "--format-version=1", "--filter-platform=x86_64-unknown-linux-gnu"]
+    command = ["cargo", "metadata", "--locked", "--format-version=1", f"--filter-platform={TARGET}"]
     data = json.loads(subprocess.check_output(command, cwd=HERE))
     packages = {p["id"]: p for p in data["packages"]}
     nodes = {n["id"]: n for n in data["resolve"]["nodes"]}
@@ -32,6 +35,8 @@ def crates():
     seen |= {i for i in packages if packages[i]["name"] == "openssl-src"}
     for package in (packages[i] for i in seen if packages[i]["source"]):
         folder = pathlib.Path(package["manifest_path"]).parent
+        if package["name"] == "sdl2-sys" and "windows" in TARGET:
+            yield "SDL 2", "bundled", "Zlib", "https://libsdl.org", texts(folder / "SDL")
         if package["name"] == "openssl-src":
             folder /= "openssl"
         yield package["name"], package["version"], package["license"] or "", package["repository"] or "", texts(folder)
@@ -59,4 +64,8 @@ out = ["Rift contains the packages below. Each keeps its own licence."]
 if without:
     out.append("These packages name a licence but include no text of it:\n\n" + "\n".join(without))
 out += ["\n".join(lines) + "\n\n" + text for text, lines in groups.items()]
-sys.stdout.write(("\n\n" + "=" * 78 + "\n\n").join(out) + "\n")
+report = ("\n\n" + "=" * 78 + "\n\n").join(out) + "\n"
+if len(sys.argv) > 2:
+    pathlib.Path(sys.argv[2]).write_text(report, encoding="utf-8")
+else:
+    sys.stdout.write(report)

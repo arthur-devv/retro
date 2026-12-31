@@ -62,6 +62,43 @@ impl Summary {
 }
 
 /// Clock ticks a process has used.
+#[cfg(windows)]
+fn ticks(_: &Path, pid: u32) -> Option<u64> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::{Foundation::FILETIME, System::Threading::GetProcessTimes};
+    let process = crate::session::process(pid)?;
+    let [mut start, mut end, mut kernel, mut user] = [FILETIME::default(); 4];
+    let ok = unsafe {
+        GetProcessTimes(
+            process.as_raw_handle(),
+            &mut start,
+            &mut end,
+            &mut kernel,
+            &mut user,
+        )
+    };
+    let time = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
+    (ok != 0).then(|| time(kernel) + time(user))
+}
+
+#[cfg(windows)]
+fn memory(_: &Path, pid: u32) -> u64 {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::System::ProcessStatus::{
+        K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS,
+    };
+    let Some(process) = crate::session::process(pid) else {
+        return 0;
+    };
+    let mut counters = PROCESS_MEMORY_COUNTERS::default();
+    let size = size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+    unsafe {
+        K32GetProcessMemoryInfo(process.as_raw_handle(), &mut counters, size);
+    }
+    counters.WorkingSetSize as u64
+}
+
+#[cfg(unix)]
 fn ticks(proc: &Path, pid: u32) -> Option<u64> {
     let stat = fs::read_to_string(proc.join(format!("{pid}/stat"))).ok()?;
     // "pid (name) state …", and the name can hold anything.
@@ -70,6 +107,7 @@ fn ticks(proc: &Path, pid: u32) -> Option<u64> {
 }
 
 /// Bytes, where memory it shares is divided among all its users.
+#[cfg(unix)]
 fn memory(proc: &Path, pid: u32) -> u64 {
     let text = fs::read_to_string(proc.join(format!("{pid}/smaps_rollup"))).unwrap_or_default();
     let share = text.lines().find_map(|l| l.strip_prefix("Pss:"));
@@ -91,6 +129,9 @@ impl Processor {
         let threads = std::thread::available_parallelism().map_or(1, usize::from);
         Self {
             proc: proc.to_owned(),
+            #[cfg(windows)]
+            capacity: 10_000_000.0 * threads as f64,
+            #[cfg(unix)]
             capacity: rustix::param::clock_ticks_per_second() as f64 * threads as f64,
             at: Instant::now(),
             ticks: HashMap::new(),
@@ -148,6 +189,9 @@ fn number(path: &Path) -> Option<f32> {
 
 impl Card {
     fn find(host: &Host) -> Self {
+        if host.os == "windows" {
+            return Self::None;
+        }
         let cards = fs::read_dir(host.sys.join("class/drm")).into_iter();
         let mut cards: Vec<_> = cards
             .flatten()

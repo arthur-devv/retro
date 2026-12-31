@@ -1,3 +1,4 @@
+#![cfg(unix)]
 //! Setting up a native version, playing it and keeping its saves, on a
 //! pretend computer with a network that only knows one release.
 

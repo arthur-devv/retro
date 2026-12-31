@@ -413,7 +413,11 @@ pub fn matches(projects: &[Project], games: &[Owned]) -> HashMap<String, Vec<(us
             let p = &projects[*index];
             std::cmp::Reverse((
                 *evidence,
-                p.linux.is_some(),
+                if cfg!(windows) {
+                    p.windows.is_some()
+                } else {
+                    p.linux.is_some()
+                },
                 p.manifest.is_some(),
                 p.repository.stars,
             ))

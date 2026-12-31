@@ -477,6 +477,17 @@ fn rooted(path: &str) -> bool {
 pub fn may_set(name: &str) -> bool {
     let upper = name.to_uppercase();
     VARIABLE.is_match(name)
+        && !(cfg!(windows)
+            && matches!(
+                upper.as_str(),
+                "SYSTEMROOT"
+                    | "WINDIR"
+                    | "COMSPEC"
+                    | "PATHEXT"
+                    | "APPDATA"
+                    | "LOCALAPPDATA"
+                    | "USERPROFILE"
+            ))
         && !["LD_", "XDG_", "DBUS_", "BASH_", "PYTHON"]
             .iter()
             .any(|p| upper.starts_with(p))
@@ -656,6 +667,9 @@ pub struct Paths {
 
 /// How Wine names a path of this computer.
 pub fn windows_path(path: &Path) -> String {
+    #[cfg(windows)]
+    return path.to_string_lossy().replace('/', "\\");
+    #[cfg(unix)]
     format!("Z:{}", path.to_string_lossy().replace('/', "\\"))
 }
 
@@ -838,7 +852,14 @@ mod tests {
             ["--iso=/roms/A B.iso", "/d/x", "/roms/A B.iso", "{other}"]
         );
         paths.windows = true;
-        assert_eq!(paths.fill("{input:game}").unwrap(), r"Z:\roms\A B.iso");
+        assert_eq!(
+            paths.fill("{input:game}").unwrap(),
+            if cfg!(windows) {
+                r"\roms\A B.iso"
+            } else {
+                r"Z:\roms\A B.iso"
+            }
+        );
         assert_eq!(
             paths.resolve("{data}/saves/").unwrap(),
             Path::new("/d/saves")

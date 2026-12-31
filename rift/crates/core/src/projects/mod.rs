@@ -190,6 +190,9 @@ impl Project {
 
     /// Why Rift will not install the build for this system, or `None`.
     pub fn refusal(&self, system: System) -> Option<&str> {
+        if cfg!(windows) && system == System::Linux {
+            return Some("This build requires Linux.");
+        }
         match self.file(system) {
             None if builds::only_installers(&self.repository.releases) => {
                 Some("Its release is a Windows installer, which Rift does not run.")

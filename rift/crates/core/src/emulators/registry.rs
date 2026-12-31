@@ -191,7 +191,17 @@ struct Tables {
 }
 
 static TABLES: LazyLock<Tables> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("registry.json")).expect("the embedded registry is valid")
+    let tables: Tables = serde_json::from_str(include_str!("registry.json"))
+        .expect("the embedded registry is valid");
+    #[cfg(windows)]
+    let tables = {
+        let mut tables = tables;
+        for emulator in &mut tables.emulators {
+            super::windows::configure(emulator);
+        }
+        tables
+    };
+    tables
 });
 
 pub fn emulators() -> &'static [Emulator] {
@@ -244,7 +254,7 @@ mod tests {
             assert!(ids.insert(&e.id));
             assert!(
                 !e.executables.is_empty()
-                    && !e.methods.is_empty()
+                    && (cfg!(windows) || !e.methods.is_empty())
                     && consoles_of(&e.id).next().is_some()
             );
             assert!(

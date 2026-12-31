@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
+#[cfg(unix)]
 use rustix::process::{Pid, Signal, kill_process_group};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
@@ -282,21 +283,26 @@ async fn run_steps(steps: Vec<Step>, cancellable: bool, mut cancel: Cancel) -> O
         let start = || {
             output.set_len(0)?;
             (&output).seek(SeekFrom::Start(0))?;
-            tokio::process::Command::new(&program)
+            let mut process = tokio::process::Command::new(&program);
+            process
                 .args(&arguments)
                 .env("LC_ALL", "C.UTF-8")
                 .stdin(Stdio::null())
                 .stdout(output.try_clone()?)
-                .stderr(output.try_clone()?)
+                .stderr(output.try_clone()?);
+            #[cfg(unix)]
+            process
                 // Its own group, so cancelling reaches what it started.
-                .process_group(0)
-                .spawn()
+                .process_group(0);
+            process.spawn()
         };
         let mut child = match start() {
             Ok(child) => child,
             Err(e) => return Outcome::Failed(format!("Could not start {name}: {e}")),
         };
+        #[cfg(unix)]
         let group = child.id().and_then(|id| Pid::from_raw(id as i32));
+        #[cfg(unix)]
         let signal = |signal| {
             if let Some(group) = group {
                 let _ = kill_process_group(group, signal);
@@ -305,10 +311,15 @@ async fn run_steps(steps: Vec<Step>, cancellable: bool, mut cancel: Cancel) -> O
         let status = tokio::select! {
             status = child.wait() => status,
             () = cancelled(&mut cancel), if cancellable => {
-                signal(Signal::INT);
-                if tokio::time::timeout(Duration::from_secs(10), child.wait()).await.is_err() {
-                    signal(Signal::TERM);
-                    let _ = child.wait().await;
+                #[cfg(windows)]
+                let _ = child.kill().await;
+                #[cfg(unix)]
+                {
+                    signal(Signal::INT);
+                    if tokio::time::timeout(Duration::from_secs(10), child.wait()).await.is_err() {
+                        signal(Signal::TERM);
+                        let _ = child.wait().await;
+                    }
                 }
                 return Outcome::Cancelled;
             }
@@ -440,9 +451,7 @@ async fn stage(
     });
     let asset = latest_release(network, release).await?;
     // Room for the download and an unpacked copy of it.
-    if let Ok(disk) = rustix::fs::statvfs(folder)
-        && disk.f_bavail.saturating_mul(disk.f_frsize) < asset.size * 3
-    {
+    if crate::available_space(folder).is_some_and(|bytes| bytes < asset.size.saturating_mul(3)) {
         return Err(format!(
             "Not enough free space in {}.",
             host.store.display()
@@ -462,6 +471,16 @@ async fn stage(
     if !release.member.is_empty() {
         let app = folder.join("app");
         unpack(&path, &app, host).await?;
+        #[cfg(windows)]
+        {
+            crate::projects::program::flatten(&app).map_err(|e| e.to_string())?;
+            crate::projects::program::tidy(&app, false)?;
+            if crate::projects::program::form(&app.join(&release.member))
+                != crate::projects::program::Form::Windows
+            {
+                return Err("The release does not contain the expected Windows executable.".into());
+            }
+        }
         if !release.inner.is_empty() {
             let inner = app.join(&release.inner);
             unpack(&inner, &app, host).await?;
@@ -534,7 +553,7 @@ pub(crate) async fn unpack(archive: &Path, target: &Path, host: &Host) -> Result
     // GNU tar unpacks everything but zip.
     let tar = host
         .find("bsdtar")
-        .or_else(|| host.find("tar").filter(|_| !zip));
+        .or_else(|| host.find("tar").filter(|_| cfg!(windows) || !zip));
     let mut command = if let Some(tar) = tar {
         let mut command = tokio::process::Command::new(tar);
         command.arg("-xf").arg(archive).arg("-C").arg(target);

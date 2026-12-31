@@ -1,0 +1,103 @@
+# Rift on Windows x64
+
+This port is experimental. The published Linux beta does not include Windows.
+The GNU build has been cross-compiled on Linux and exercised under Wine.
+Native Windows verification is still required before merging or publishing.
+
+## Build and test on Windows
+
+Use x64 Windows 10 or 11 with WebView2, the Visual Studio C++ desktop tools
+and Windows SDK, stable Rust (MSVC), CMake, Perl, Python 3 and Node.js 22 or
+newer. Run from the repository root in a Developer PowerShell.
+
+```powershell
+.\rift\package-windows.ps1 -Test
+```
+
+The script installs locked frontend dependencies, builds the UI, runs the
+frontend, core, Windows integration and desktop tests, then creates an
+unsigned build. Omit `-Test` for packaging only. The first build needs
+internet access for dependencies and Tauri's NSIS tools.
+
+Look in `rift\target\x86_64-pc-windows-msvc\release` for `rift.exe` and
+in its `bundle\nsis` subdirectory for the per-user installer. The installer
+downloads the WebView2 bootstrapper if the runtime is missing. For a GNU
+build, keep `WebView2Loader.dll` beside the executable when running unpacked.
+
+## Library and saves
+
+Rift uses the Windows profile's known folders, including redirected Documents.
+The usual paths are below.
+
+| Contents | Location |
+| --- | --- |
+| Library and preferences | `%APPDATA%\rift` |
+| Play history and library database | `%LOCALAPPDATA%\rift\rift.db` |
+| Managed emulators and recompilations | `%LOCALAPPDATA%\rift\emulators` and `projects` |
+| Artwork cache and save backups | `%LOCALAPPDATA%\rift\cache` and `backups` |
+| ROMs | Existing folders selected in the library configuration |
+
+Create `%APPDATA%\rift\library.json` or use `--config` with a different file.
+For example, use an existing Dolphin installation and a GameCube folder.
+
+```json
+{
+  "systems": [{
+    "id": "gc",
+    "name": "GameCube",
+    "directory": "D:/My Games/GameCube",
+    "extensions": ["iso", "rvz"],
+    "emulator": {"id": "dolphin"}
+  }]
+}
+```
+
+Rift looks for Dolphin.exe in the emulator's folder under Program Files,
+local Programs, `%LOCALAPPDATA%\rift\emulators\dolphin` and on PATH.
+For a custom command replace the emulator object with
+`{"program":"D:/Tools/Dolphin.exe","arguments":["-e","{file.path}"]}`.
+Use the registered emulator when you want Rift to locate its saves.
+Check the detected folder before restoring. Portable modes and custom
+emulator settings can change save locations. Back up the original folder
+independently before trying this build.
+
+Add a Windows recompilation by linking its executable on the game page,
+or use Discover for supported Windows releases. Project manifests can refer
+to Documents, %APPDATA%, %LOCALAPPDATA% and %USERPROFILE%. A project's
+private data directory is the fallback backup location when it declares no
+save paths. External saves need an explicit mapping.
+
+## Platform audit
+
+| Area | Linux | Windows |
+| --- | --- | --- |
+| Desktop | GTK, WebKitGTK, Cairo screenshots, system SDL | WebView2, HTTP artwork host, bundled SDL, no `--shot` |
+| Configuration and storage | XDG and Retro paths | Known folders, exclusive file sharing and delete-on-close locks |
+| Launch and stop | Unix process groups, signals, /proc | Direct executable arguments, job objects, WM_CLOSE and forced job termination |
+| Metrics and disk space | Linux system files and filesystem calls | Windows process CPU and memory counters and free space API. GPU telemetry is unavailable |
+| Opening folders and project links | xdg-open | Windows shell open |
+| Emulator sources | Distribution packages, Flatpak and upstream builds | Local executables and checksum-verified ZIPs for DuckStation, melonDS and xemu. ZIP extraction needs Windows tar.exe or bsdtar |
+| Recompilations | Native, Wine and Proton | Native Windows executables. Linux guided port recipes and bubblewrap setup programs are unavailable |
+| Packaging | package.sh and Linux tarball | package-windows.ps1 and NSIS |
+
+Cemu can be linked locally. Its Windows archive lacked a published digest
+when checked. Projects requiring a sandboxed setup program must be prepared
+separately and linked manually. Rift does not run that step unsandboxed.
+
+## Native verification before merge
+
+Use a disposable Windows account and test copies of games and saves.
+Record the Windows version, CPU architecture, WebView2 version, build
+revision and installer hash with the results.
+
+- [ ] **Installation** — Extract the whole portable ZIP, keeping `WebView2Loader.dll` next to `rift.exe`. Separately, run the installer as a standard user and check the Start menu shortcut.
+- [ ] **Startup** — Open each build in turn. Change a preference, close Rift and confirm it persists after reopening.
+- [ ] **WebView2** — Check that the library, artwork and settings render. Try fullscreen, a folder dialog and an external link.
+- [ ] **ROM scanning** — Scan a folder on a second drive with spaces and non-ASCII names. Compare the library with `rift.exe --check` and rescan for duplicates.
+- [ ] **Emulators** — Launch a game with a local emulator and one installed by Rift. Stop and relaunch it. Check play time and that child processes close.
+- [ ] **Native recompilations** — Install a Windows release and link a separate local `.exe`. Launch each directly, exit and check that focus returns to Rift.
+- [ ] **Controllers** — Connect a gamepad, navigate, select, go back and launch a game. Disconnect and reconnect the pad.
+- [ ] **Saves** — Back up a disposable save, change it, restore it and load it in the game. Confirm an update and uninstall leave saves, ROMs and configuration intact.
+
+Wine tests use temporary files and a test executable. They do not verify
+native installation, WebView2 rendering, hardware input or real game compatibility.

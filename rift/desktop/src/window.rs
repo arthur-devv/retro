@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock};
 use std::thread;
+#[cfg(target_os = "linux")]
 use std::time::Duration;
 
 use percent_encoding::percent_decode_str;
@@ -160,6 +161,7 @@ pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Res
         .setup(move |handle| {
             // Without a resolution, as on a virtual display, WebKit scales
             // the page to nothing.
+            #[cfg(target_os = "linux")]
             if let Some(screen) = gtk::gdk::Screen::default().filter(|s| s.resolution() <= 0.0) {
                 screen.set_resolution(96.0);
             }
@@ -206,6 +208,9 @@ fn open(app: &AppHandle, options: &Options, engine: &Arc<Engine>) -> tauri::Resu
                 return;
             }
             if let Some(path) = shot.clone() {
+                #[cfg(windows)]
+                let _ = path;
+                #[cfg(target_os = "linux")]
                 capture(window, path);
             } else if fullscreen {
                 // Only now has the compositor put the window on a monitor.
@@ -302,6 +307,7 @@ fn watch_controller(app: &AppHandle, engine: Arc<Engine>, map: PathBuf) {
 }
 
 /// Save what the page shows, then quit.
+#[cfg(target_os = "linux")]
 fn capture(window: WebviewWindow, path: PathBuf) {
     use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt, gio::Cancellable};
     thread::spawn(move || {

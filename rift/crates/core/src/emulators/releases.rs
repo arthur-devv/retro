@@ -260,12 +260,15 @@ mod tests {
 
     #[test]
     fn accepts_only_a_release_it_can_verify() {
-        let release = emulator("mgba").unwrap().method(Source::Upstream).unwrap();
+        let release = emulator(if cfg!(windows) { "melonds" } else { "mgba" })
+            .unwrap()
+            .method(Source::Upstream)
+            .unwrap();
         let release = release.release.as_ref().unwrap();
         let good = json!({
             "tag_name": "v0.11.0", "name": "x", "published_at": "2026-01-01T00:00:00Z",
             "assets": [{
-                "name": "mGBA-0.11.0-appimage-x64.appimage", "size": 5,
+                "name": if cfg!(windows) { "melonDS-0.11.0-windows-x86_64.zip" } else { "mGBA-0.11.0-appimage-x64.appimage" }, "size": 5,
                 "browser_download_url": "https://github.com/mgba-emu/mgba/releases/download/0.11.0/a",
                 "digest": format!("sha256:{}", "a".repeat(64)),
             }],
@@ -276,7 +279,15 @@ mod tests {
         assert_eq!(parse(&good).unwrap().version, "0.11.0");
         for (from, to, why) in [
             ("sha256:", "md5:", "checksum"),
-            ("appimage-x64", "appimage-arm64", "no build"),
+            (
+                if cfg!(windows) {
+                    "windows-x86_64"
+                } else {
+                    "appimage-x64"
+                },
+                "other-arm64",
+                "no build",
+            ),
             ("https://github.com", "http://github.com", "expects"),
             ("https://github.com", "https://example.com", "expects"),
             ("\"size\":5", "\"size\":0", "expects"),

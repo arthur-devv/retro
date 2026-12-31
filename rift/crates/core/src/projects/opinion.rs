@@ -90,6 +90,12 @@ pub fn key(name: &str) -> String {
     name.to_lowercase()
 }
 
+const NATIVE: System = if cfg!(windows) {
+    System::Windows
+} else {
+    System::Linux
+};
+
 /// How well a project suits a game, only to compare it with the others.
 pub fn suits(project: &Project, evidence: Evidence, review: Option<&Review>) -> i32 {
     let guide = !project.port.is_empty();
@@ -107,7 +113,7 @@ pub fn suits(project: &Project, evidence: Evidence, review: Option<&Review>) -> 
         Maturity::Early => -15,
         Maturity::Archived => -30,
     };
-    if project.on(System::Linux) {
+    if project.on(NATIVE) {
         score += 15;
     }
     if guide || project.manifest.is_some() {
@@ -137,7 +143,14 @@ pub fn reason(project: &Project, evidence: Evidence, review: Option<&Review>) ->
         (guide, "Rift has a guide for it"),
         (evidence == Evidence::Id, "it takes your copy"),
         (project.repository.stars >= 100, "many people follow it"),
-        (project.on(System::Linux), "it runs on Linux"),
+        (
+            project.on(NATIVE),
+            if cfg!(windows) {
+                "it runs on Windows"
+            } else {
+                "it runs on Linux"
+            },
+        ),
         (
             project.maturity == Maturity::Released,
             "it has a full release",
@@ -166,7 +179,12 @@ mod tests {
             releases: vec![Release {
                 tag: tag.into(),
                 files: vec![File {
-                    name: "star-linux-x64.zip".into(),
+                    name: if cfg!(windows) {
+                        "star-windows-x64.zip"
+                    } else {
+                        "star-linux-x64.zip"
+                    }
+                    .into(),
                     size: 1,
                     sha256: sha.into(),
                     ..Default::default()

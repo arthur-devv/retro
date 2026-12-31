@@ -1,3 +1,4 @@
+import { system } from "./platform";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Making, Maturity, Offer, ProjectQuery, ProjectRow, ProjectSort, Scope, System } from "./bindings";
 import { Menu, Picker, PillButton, RoundButton, type Choice } from "./controls";
@@ -180,8 +181,8 @@ export function Catalogue(props: {
           onOrder={(next) => onQuery(next === "updated" ? { order: "", sort: "updated" } : { order: next, sort: updated ? "popular" : sort })}
           recommended={recommended}
           onRecommended={() => onQuery({ recommended: !recommended })}
-          linux={query.system === "linux"}
-          onLinux={() => onQuery({ system: query.system === "linux" ? null : "linux" })}
+          nativeOnly={query.system === system}
+          onNative={() => onQuery({ system: query.system === system ? null : system })}
         />
         <span className="mx-2 h-22 w-1 bg-stroke" />
         {pick("making", "Kind", "Any kind", labelled<Making>(MAKINGS))}
