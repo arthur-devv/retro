@@ -1,6 +1,6 @@
 # Rift roadmap
 
-Rift is in beta and focuses on reliable local libraries and launching games on Linux x86-64. These priorities are open for feedback. They are not release dates or promises.
+Rift is in beta and focuses on reliable local libraries and launching games on Linux and Windows x86-64. These priorities are open for feedback. They are not release dates or promises.
 
 ## Now · Out of beta
 

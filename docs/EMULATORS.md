@@ -35,7 +35,9 @@ Rift uses the first source that works on your computer. You can pick another in 
 
 Common alternative IDs such as `psx`, `gc`, `3ds` and `genesis` also work. None of these emulators needs Wine.
 
-Installation works on Linux x86-64. Arch packages and the AUR need Arch Linux or a distribution based on it, but not SteamOS, whose system partition is replaced on updates. On other systems the page lists every emulator as unsupported. Emulators you installed yourself are still found and used.
+On Windows, Rift can install DuckStation, melonDS and xemu; install the others yourself. [Windows limits](WINDOWS.md#platform-audit)
+
+On Linux, installation works on x86-64. Arch packages and the AUR need Arch Linux or a distribution based on it, but not SteamOS, whose system partition is replaced on updates. On other systems the page lists every emulator as unsupported. Emulators you installed yourself are still found and used.
 
 ## Install and update
 

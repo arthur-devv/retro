@@ -1,8 +1,6 @@
 # Rift on Windows x64
 
-This port is experimental. The published Linux beta does not include Windows.
-The GNU build has been cross-compiled on Linux and exercised under Wine.
-Native Windows verification is still required before merging or publishing.
+The Windows version is a beta. [Install it](INSTALL.md#windows) with the installer or the portable ZIP.
 
 ## Build and test on Windows
 
