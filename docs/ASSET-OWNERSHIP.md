@@ -20,6 +20,10 @@ The screenshots show the Rift beta with the maintainer's own library, without it
 
 - **Commercial covers and logos** appear as thumbnails in the interface. They come from community artwork databases such as [SteamGridDB](https://www.steamgriddb.com/) and [iiDB](https://iidb.iisu.network/). Copyright remains with the respective rights holders.
 
-Rift’s MIT licence excludes the emulator icons and third-party artwork visible in the screenshots. The screenshots do not imply publisher affiliation or endorsement. No standalone game artwork, ROMs, BIOS files or saves are included.
+### Website covers
+
+The [Discover page](https://arthur-devv.github.io/rift/discover/) identifies games by their covers, stored in `website/src/covers/`. They come from [IGDB](https://www.igdb.com/), whose API is free for non-commercial projects and [asks them to store and serve its data themselves](https://api-docs.igdb.com/#faq). Copyright remains with the respective rights holders. To have a cover removed, [open an issue](https://github.com/arthur-devv/rift/issues). The Linux and Apple marks on the page are from [Simple Icons](https://simpleicons.org/) (CC0) and remain trademarks of their owners.
+
+Rift’s MIT licence excludes the emulator icons, the website covers and third-party artwork visible in the screenshots. Neither implies publisher affiliation or endorsement. The apps include no standalone game artwork, ROMs, BIOS files or saves.
 
 Development included AI-assisted coding and design. The [MIT licence](../LICENSE) covers Rift’s original contributions. See [third-party notices](THIRD-PARTY-NOTICES.md) for dependency and data-source terms.

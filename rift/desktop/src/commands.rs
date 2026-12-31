@@ -1,6 +1,7 @@
 //! Everything the interface can ask for. `ui/src/ipc.ts` mirrors this list.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use rift_core::Engine;
@@ -22,6 +23,8 @@ use rift_core::store::Status;
 use serde_json::{Map, Value};
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
+
+use crate::gamepad::Buttons;
 
 type Rift<'a> = State<'a, Arc<Engine>>;
 
@@ -129,7 +132,11 @@ pub fn pick_program(app: AppHandle) -> Option<String> {
     Some(file.into_path().ok()?.to_string_lossy().into_owned())
 }
 
-const PAGES: [&str; 2] = [
+const PAGES: [&str; 6] = [
+    "https://arthur-devv.github.io/rift/submit/",
+    "https://github.com/arthur-devv/rift",
+    "https://github.com/arthur-devv/rift/releases",
+    "https://github.com/arthur-devv/rift/issues/new/choose",
     "https://www.steamgriddb.com/profile/preferences/api",
     "https://iidb.iisu.network/",
 ];
@@ -580,4 +587,22 @@ pub fn decide(rift: Rift, release: String, decision: Decision) {
 #[tauri::command(async)]
 pub fn key_map(rift: Rift) -> BTreeMap<String, String> {
     rift.key_map()
+}
+
+/// What the controller's buttons do in Rift, since it started.
+pub struct ButtonMap {
+    pub buttons: Buttons,
+    /// Where its file is.
+    pub folder: PathBuf,
+}
+
+/// Each button, and the key it stands for.
+#[tauri::command(async)]
+pub fn button_map(map: State<ButtonMap>) -> Buttons {
+    map.buttons.clone()
+}
+
+#[tauri::command(async)]
+pub fn open_button_map(map: State<ButtonMap>) -> Result<(), String> {
+    open_with_desktop(&map.folder)
 }

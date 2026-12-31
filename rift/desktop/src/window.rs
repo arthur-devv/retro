@@ -157,6 +157,8 @@ pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Res
             commands::releases,
             commands::decide,
             commands::key_map,
+            commands::button_map,
+            commands::open_button_map,
         ])
         .setup(move |handle| {
             // Without a resolution, as on a virtual display, WebKit scales
@@ -166,12 +168,18 @@ pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Res
                 screen.set_resolution(96.0);
             }
             app.set(handle.handle().clone()).expect("set up once");
+            // Read once, so what the settings show is what the buttons do.
+            let buttons = gamepad::load(&config.join("pad.json"));
+            handle.manage(commands::ButtonMap {
+                buttons: buttons.clone(),
+                folder: config,
+            });
             open(handle.handle(), &options, &engine)?;
             if options.shot.is_none() {
                 // Its work goes on in the background.
                 let begun = engine.clone();
                 tauri::async_runtime::block_on(async move { begun.begin() });
-                watch_controller(handle.handle(), engine, config.join("pad.json"));
+                watch_controller(handle.handle(), engine, buttons);
             }
             Ok(())
         })
@@ -278,7 +286,7 @@ fn shown(picture: Option<Picture>) -> Response<Vec<u8>> {
         .expect("a plain response")
 }
 
-fn watch_controller(app: &AppHandle, engine: Arc<Engine>, map: PathBuf) {
+fn watch_controller(app: &AppHandle, engine: Arc<Engine>, buttons: gamepad::Buttons) {
     static FOCUSED: AtomicBool = AtomicBool::new(false);
     if let Some(window) = app.get_webview_window("main") {
         window.on_window_event(|event| {
@@ -289,11 +297,11 @@ fn watch_controller(app: &AppHandle, engine: Arc<Engine>, map: PathBuf) {
     }
     let app = app.clone();
     thread::spawn(move || {
-        let buttons = gamepad::load(&map);
         let active = || FOCUSED.load(Relaxed) && !engine.is_playing();
         let watched = gamepad::watch(&buttons, active, |input| match input {
             gamepad::Input::Controller(pad) => {
-                engine.set_controller(pad.map(|(_, mapping)| mapping).unwrap_or_default())
+                let (name, mapping) = pad.unwrap_or_default();
+                engine.set_controller(name, mapping);
             }
             gamepad::Input::Key(key) => {
                 let _ = app.emit(EVENT, Event::Key { key });

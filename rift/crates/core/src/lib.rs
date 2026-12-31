@@ -26,6 +26,7 @@ pub mod session;
 pub mod state_file;
 pub mod store;
 pub mod titles;
+pub mod version;
 
 pub use emulators::host::Host;
 pub use engine::{Engine, Event};

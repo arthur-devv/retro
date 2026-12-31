@@ -1,0 +1,16 @@
+---
+interface Props {
+  systems: string[];
+}
+const { systems } = Astro.props;
+---
+
+{systems.length > 0 && (
+  <span class="os" role="img" aria-label={systems.join(', ')} title={systems.join(', ')}>
+    {systems.map((os) => (
+      <svg aria-hidden="true">
+        <use href={'#os-' + os} />
+      </svg>
+    ))}
+  </span>
+)}

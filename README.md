@@ -103,7 +103,7 @@ For your own games:
 1. On Linux, save [the example configuration](examples/library.json) as `~/.config/retro/retro/library.json`. On Windows, save the [Windows example](docs/WINDOWS.md#library-and-saves) as `%APPDATA%\rift\library.json`.
 2. Set each console's ID, ROM folder and [file extensions](docs/GUIDE.md#library-setup).
 3. Run `./bin/rift --check` on Linux or `.\rift.exe --check | Out-Host` in PowerShell from the Windows program folder to confirm each folder, then open Rift. Press **F5** after adding games.
-4. Open **Settings → Emulators** and check which emulators are available.
+4. Open **Settings → Emulation → Manage emulators** and check which emulators are available.
 5. Open **Discover** and choose **Refresh catalogue** to look for native versions. A GitHub account is optional, but makes this much faster.
 
 **Projects in Discover are made by other people, and nobody here has reviewed them.** Once installed, they run like any other program on your computer.
