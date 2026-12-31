@@ -1,17 +1,17 @@
 name: Feature request
-description: Propose an improvement to Retro
+description: Propose an improvement to Rift
 title: "[Feature] "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the idea. Check the [roadmap](https://github.com/arthur-devv/retro/blob/main/ROADMAP.md) and existing issues first. For open-ended ideas, start a [Discussion](https://github.com/arthur-devv/retro/discussions).
+        Thanks for the idea. Check the [roadmap](https://github.com/arthur-devv/rift/blob/main/ROADMAP.md) and existing issues first. For open-ended ideas, start a [Discussion](https://github.com/arthur-devv/rift/discussions).
   - type: textarea
     id: problem
     attributes:
       label: What are you trying to do?
-      description: Explain where in Retro you run into the problem.
+      description: Explain where in Rift you run into the problem.
     validations:
       required: true
   - type: textarea

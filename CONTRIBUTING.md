@@ -1,18 +1,45 @@
-# Contributing to Retro
+# Contributing to Rift
 
-[Starter tasks](https://github.com/arthur-devv/retro/labels/good%20first%20issue) · [Roadmap](ROADMAP.md) · [Discussions](https://github.com/arthur-devv/retro/discussions)
+[Starter tasks](https://github.com/arthur-devv/rift/labels/good%20first%20issue) · [Roadmap](ROADMAP.md) · [Discussions](https://github.com/arthur-devv/rift/discussions)
 
-Use Discussions for setup questions, proposals and hardware reports. [File a bug](https://github.com/arthur-devv/retro/issues/new/choose) with the package filename or commit, distribution, steps, expected result and actual result. For suspected vulnerabilities use [private reporting](SECURITY.md).
+Use Discussions for setup questions, proposals and hardware reports. [File a bug](https://github.com/arthur-devv/rift/issues/new/choose) with the package filename or commit, distribution, steps, expected result and actual result. For suspected vulnerabilities use [private reporting](SECURITY.md).
 
 ## Pick an issue
 
-New to Retro? Start with a [good first issue](https://github.com/arthur-devv/retro/labels/good%20first%20issue). Each one lists the relevant files and acceptance criteria. Larger tasks are labelled [help wanted](https://github.com/arthur-devv/retro/labels/help%20wanted).
+New to Rift? Start with a [good first issue](https://github.com/arthur-devv/rift/labels/good%20first%20issue). Each one lists the relevant files and acceptance criteria. Larger tasks are labelled [help wanted](https://github.com/arthur-devv/rift/labels/help%20wanted).
 
 Comment on the issue before you start so others know it is taken. Ask questions there too. The suggested approach in an issue is a starting point. If you see a simpler or better solution, describe it in the issue or your pull request.
 
 ## Build and test
 
-Fork the repository, clone your fork and create a topic branch. Install the [runtime and build dependencies](docs/INSTALL.md#build-from-source). Arch Linux and Debian 13 are tested in CI. Other distributions usually work with Qt 6.6+, SDL 2.24+ and CMake 3.21+. Run these commands from the checkout.
+Fork the repository, clone your fork and create a topic branch. New work belongs in [`rift/`](rift). Install [its build tools](docs/INSTALL.md#build-from-source), then run these commands from the checkout.
+
+```sh
+npm --prefix rift/ui ci
+npm --prefix rift/ui test
+npm --prefix rift/ui run build
+cd rift
+cargo fmt --check
+cargo test --workspace
+cargo build --release -p rift --features custom-protocol
+./target/release/rift --config ../examples/sample/library.json
+```
+
+The last command opens the bundled sample, which needs no emulator or game. To keep your own data out of it, set `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` to a temporary folder.
+
+## Where to work
+
+| Area | Starting point |
+| --- | --- |
+| Library, emulators, native versions, saves and artwork | `rift/crates/core/src/`, tests in `rift/crates/core/tests/` |
+| Window, controller and command line | `rift/desktop/src/` |
+| Interface | `rift/ui/src/` |
+
+The [architecture](docs/ARCHITECTURE.md) lists what each module does. After changing a type that the interface uses, run `RIFT_BINDINGS=write cargo test`.
+
+### The earlier Qt app
+
+Retro lives in `src/` and `qml/`. New features belong in Rift. To fix something in Retro, install [its dependencies](docs/INSTALL.md#build-it-from-source), then run:
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
@@ -32,13 +59,9 @@ XDG_CONFIG_HOME="$sample/config" XDG_DATA_HOME="$sample/data" XDG_CACHE_HOME="$s
   build/retro --config "$sample/library.json" --qml "$PWD/qml"
 ```
 
-`--qml` loads the interface from your checkout, so QML changes need only a restart, not a rebuild. `./run` rebuilds and then starts Retro this way, and passes any further options through. To capture the interface without opening a window, add `--window-size 960x540 --shot /tmp/retro.png` to the command above. Prefix it with `QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software` on a headless machine.
+`--qml` loads the interface from your checkout, so QML changes need only a restart, not a rebuild. `./run` rebuilds and then starts the app this way, and passes any further options through. To capture the interface without opening a window, add `--window-size 960x540 --shot /tmp/retro.png` to the command above. Prefix it with `QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software` on a headless machine.
 
 You can also try the bundled two-console sample with `build/retro --config examples/sample/library.json --qml "$PWD/qml"`.
-
-To work on the Rift beta in `rift/`, see [its build steps](docs/INSTALL.md#rift-beta) and [architecture](docs/ARCHITECTURE.md). Run `cargo fmt --check`, `cargo test --workspace` and `npm --prefix ui test` there before you open a pull request.
-
-## Where to work
 
 | Area | Starting point | Test |
 | --- | --- | --- |
@@ -64,11 +87,11 @@ Every open pull request carries one status label so anyone can see where it stan
 
 | Label | Meaning |
 | --- | --- |
-| [`in progress`](https://github.com/arthur-devv/retro/labels/in%20progress) | A draft, or the author is still working on it. Not ready for review. |
-| [`under review`](https://github.com/arthur-devv/retro/labels/under%20review) | Ready for review, waiting for or receiving a maintainer's review. |
-| [`changes requested`](https://github.com/arthur-devv/retro/labels/changes%20requested) | A maintainer submitted a GitHub review that requests changes. |
-| [`approved`](https://github.com/arthur-devv/retro/labels/approved) | A maintainer approved it in a GitHub review and all checks pass. |
-| [`on hold`](https://github.com/arthur-devv/retro/labels/on%20hold) | Paused by a maintainer. The reason is in a comment. |
+| [`in progress`](https://github.com/arthur-devv/rift/labels/in%20progress) | A draft, or the author is still working on it. Not ready for review. |
+| [`under review`](https://github.com/arthur-devv/rift/labels/under%20review) | Ready for review, waiting for or receiving a maintainer's review. |
+| [`changes requested`](https://github.com/arthur-devv/rift/labels/changes%20requested) | A maintainer submitted a GitHub review that requests changes. |
+| [`approved`](https://github.com/arthur-devv/rift/labels/approved) | A maintainer approved it in a GitHub review and all checks pass. |
+| [`on hold`](https://github.com/arthur-devv/rift/labels/on%20hold) | Paused by a maintainer. The reason is in a comment. |
 
 ### For contributors
 

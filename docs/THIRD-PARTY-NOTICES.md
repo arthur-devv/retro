@@ -2,11 +2,11 @@
 
 ## Runtime dependencies
 
-- **Qt 6**, copyright The Qt Company Ltd. and contributors. Retro uses system copies of Qt Core, Concurrent, GUI, Network, QML, Quick, FolderListModel, Qt 5 Compatibility graphical effects and Qt SVG image support. The open-source builds of these components are available under LGPL v3 among other options. See the [Qt licensing overview](https://doc.qt.io/qt-6/licensing.html), [LGPL v3](licenses/LGPL-3.0-only.txt), [GPL v3](licenses/GPL-3.0-only.txt) and [Qt source repositories](https://code.qt.io/cgit/qt/).
+- **Qt 6**, copyright The Qt Company Ltd. and contributors. Retro, the earlier app, uses system copies of Qt Core, Concurrent, GUI, Network, QML, Quick, FolderListModel, Qt 5 Compatibility graphical effects and Qt SVG image support. The open-source builds of these components are available under LGPL v3 among other options. See the [Qt licensing overview](https://doc.qt.io/qt-6/licensing.html), [LGPL v3](licenses/LGPL-3.0-only.txt), [GPL v3](licenses/GPL-3.0-only.txt) and [Qt source repositories](https://code.qt.io/cgit/qt/).
 - **SDL 2**, copyright Sam Lantinga and contributors, is used for controller input. System distributions may supply SDL 2 through SDL2-compat, backed by SDL 3. These libraries use the zlib license. See the [SDL 2 license](https://github.com/libsdl-org/SDL/blob/SDL2/LICENSE.txt), [SDL2-compat license](https://github.com/libsdl-org/sdl2-compat/blob/main/LICENSE.txt) and [SDL 3 license](https://github.com/libsdl-org/SDL/blob/main/LICENSE.txt).
 - **Inter and Inter Display** and **JetBrains Mono** are optional system fonts offered under SIL Open Font License 1.1. See the [Inter license](https://github.com/rsms/inter/blob/master/LICENSE.txt) and [JetBrains Mono license](https://github.com/JetBrains/JetBrainsMono/blob/master/OFL.txt).
 
-Retro links to shared system libraries. Users can replace Qt with a compatible build through their system package manager or run Retro with a compatible private copy of Qt on its library and plugin search paths. If a future distribution bundles Qt libraries or plugins, include the exact versions’ copyright and license notices and provide corresponding source under the applicable terms. [Qt’s LGPL obligations](https://www.qt.io/development/open-source-lgpl-obligations)
+Both apps link to shared system libraries. The archive of Rift also contains `THIRD-PARTY-LICENCES.txt`, with the licence of everything compiled into it. Users can replace Qt with a compatible build through their system package manager or run Retro with a compatible private copy of Qt on its library and plugin search paths. If a future distribution bundles Qt libraries or plugins, include the exact versions’ copyright and license notices and provide corresponding source under the applicable terms. [Qt’s LGPL obligations](https://www.qt.io/development/open-source-lgpl-obligations)
 
 ### Rift beta
 
@@ -15,7 +15,7 @@ Retro links to shared system libraries. Users can replace Qt with a compatible b
 
 ## Emulator icons
 
-The icons in `qml/ui/icons/emulators/` and `rift/ui/public/emulators/` identify the emulators Retro can install. They remain the work and trademarks of their projects, which have no connection with Retro and do not endorse it. Retro’s MIT licence does not cover them. The licence listed is the project’s own; where a project states no separate terms for its icon, the project licence is shown. Some of them forbid commercial use, so check them before selling a copy of Retro.
+The icons in `qml/ui/icons/emulators/` and `rift/ui/public/emulators/` identify the emulators Rift can install. They remain the work and trademarks of their projects, which have no connection with Rift and do not endorse it. Rift’s MIT licence does not cover them. The licence listed is the project’s own; where a project states no separate terms for its icon, the project licence is shown. Some of them forbid commercial use, so check them before selling a copy of Rift.
 
 | Emulator | Source | Licence | Changes |
 | --- | --- | --- | --- |

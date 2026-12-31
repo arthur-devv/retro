@@ -4,28 +4,28 @@
 
 On the project’s GitHub page, open **Security → Report a vulnerability**. If the form is unavailable, use an existing private channel to contact the maintainer. Keep vulnerability details out of public issues.
 
-Describe the Retro version, operating system and affected operation. Include a small synthetic fixture if it helps reproduce the issue. Remove credentials, personal file paths, ROMs and saves before submitting. Keep details private while a fix is being prepared.
+Describe the Rift version, operating system and affected operation. Include a small synthetic fixture if it helps reproduce the issue. Remove credentials, personal file paths, ROMs and saves before submitting. Keep details private while a fix is being prepared.
 
 ## Supported versions
 
-Security fixes target the current `main` branch and the 1.0.x release series. The Rift beta is fixed only on `main` and in its newest release.
+Security fixes target the current `main` branch and the newest Rift release. Retro 1.0.x, the earlier version, gets security fixes too.
 
 ## Trust boundaries
 
 Native library settings select local executables and arguments. Keep that file under your control. Use `--trust-legacy-launch` only with a legacy export you generated and inspected. Any executable selected by either configuration runs with your account permissions.
 
-Retro reads the configured ROM directories and artwork folders, and writes progress and cover selections under its XDG configuration directory. Emulators manage their own save locations. The iiDB cover picker sends your search queries and image requests to iiDB when you use it. The API key stays in memory for the current Retro session. If you add a SteamGridDB key, Retro sends SteamGridDB the names of games without portrait artwork and stores that key in its configuration directory, readable only by your user.
+Rift reads the configured ROM directories and artwork folders, and writes progress and cover selections under its XDG configuration directory. Emulators manage their own save locations. The iiDB cover picker sends your search queries and image requests to iiDB when you use it. The API key stays in memory for the current Rift session. If you add a SteamGridDB key, Rift sends SteamGridDB the names of games without portrait artwork and stores that key in its configuration directory, readable only by your user.
 
 ### Emulators
 
-Retro never runs as root. Package installs and removals go through `pkexec` after you confirm them, with package names that are fixed in Retro’s source. Official releases are downloaded over HTTPS and must match the SHA-256 that GitHub publishes for the file. That detects a damaged or replaced download, not a compromised project account. AUR packages run build scripts from other users, and Retro says so before using them. Installed emulators run with your account permissions.
+Rift never runs as root. Package installs and removals go through `pkexec` after you confirm them, with package names that are fixed in Rift’s source. Official releases are downloaded over HTTPS and must match the SHA-256 that GitHub publishes for the file. That detects a damaged or replaced download, not a compromised project account. AUR packages run build scripts from other users, and Rift says so before using them. Installed emulators run with your account permissions.
 
 A game is passed to an emulator as one argument, never through a shell. A Pegasus export can select a managed emulator only through its console ID. Its own launch commands stay disabled without `--trust-legacy-launch`.
 
 Update checks contact archlinux.org, aur.archlinux.org, flathub.org and api.github.com, at most once a day unless you ask. They contain package names only. You can turn them off.
 
-### Rift beta
+### Discover
 
 Discover installs programs that other people publish on GitHub, after you confirm it. Rift checks that the download is the file GitHub has. It does not review the program, which runs with your account permissions. Searching sends general words, or the title of one game when you look for its versions. A GitHub sign-in is optional and is stored in a file that only your user can read.
 
-External artwork previews and imports are limited to supported raster formats. Retro uses the distribution's Qt and SDL libraries. Apply security updates through your package manager. [Debian Qt Base security tracker](https://security-tracker.debian.org/tracker/source-package/qt6-base) · [Debian Qt SVG security tracker](https://security-tracker.debian.org/tracker/source-package/qt6-svg)
+External artwork previews and imports are limited to supported raster formats. Rift uses the distribution's WebKitGTK, GTK and SDL libraries, and Retro uses its Qt and SDL. Apply security updates through your package manager. [Debian Qt Base security tracker](https://security-tracker.debian.org/tracker/source-package/qt6-base) · [Debian Qt SVG security tracker](https://security-tracker.debian.org/tracker/source-package/qt6-svg)

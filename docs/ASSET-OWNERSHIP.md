@@ -1,26 +1,25 @@
-# Retro source and art credits
+# Rift source and art credits
 
 ## Interface and library tools
 
-Retro grew out of **Obsidian**, a custom interface developed locally for use with Pegasus Frontend. The project’s development records show individual creation of the QML components and JavaScript, followed by transfer of the local theme into the standalone application and migration to Qt 6. The layout takes visual inspiration from iiSU. Retro uses its own navigation glyphs.
+Rift, first released as Retro, grew out of **Obsidian**, a custom interface developed locally for use with Pegasus Frontend. The project’s development records show individual creation of the QML components and JavaScript, followed by transfer of the local theme into the standalone application and migration to Qt 6. The layout takes visual inspiration from iiSU. Rift uses its own navigation glyphs.
 
-The local tools **pegasus-library** and **pegasus-launchbox** were developed alongside that interface. Retro implements compatible title matching, data formats and display conventions. Neither script ships with Retro. Pegasus Frontend, its Grid theme and the separately installed Clean Covers Desktop theme are separate works. The source review found no code imported from those projects into this distribution.
+The local tools **pegasus-library** and **pegasus-launchbox** were developed alongside that interface. Rift implements compatible title matching, data formats and display conventions. Neither script ships with Rift. Pegasus Frontend, its Grid theme and the separately installed Clean Covers Desktop theme are separate works. The source review found no code imported from those projects into this distribution.
 
 ## Artwork
 
-- The **Retro logo** in [`desktop/retro.svg`](../desktop/retro.svg) is an original blue R with a play symbol cut out of the letter and a stepped leg. The application, desktop launcher and README share this SVG.
+- The **Retro logo** in [`desktop/retro.svg`](../desktop/retro.svg) is an original blue R with a play symbol cut out of the letter and a stepped leg. The earlier Qt app uses it.
 - The **Rift logo** in [`rift/ui/public/logo.svg`](../rift/ui/public/logo.svg) is an original drawing of a controller.
-- The **sample library** covers in `examples/sample/` are original drawings generated for Retro. The sample games are fictional placeholder files.
+- The **sample library** covers in `examples/sample/` are original drawings generated for Rift. The sample games are fictional placeholder files.
 - The **Games** glyph in `qml/ui/icons/` is a custom SVG drawing. The release contains no iiDB sidebar SVGs or Asset Tool drawables.
-- The **emulator icons** in `qml/ui/icons/emulators/` belong to their projects and are not covered by Retro’s licence. See [emulator icons](THIRD-PARTY-NOTICES.md#emulator-icons) for sources and terms.
+- The **emulator icons** in `qml/ui/icons/emulators/` belong to their projects and are not covered by Rift’s licence. See [emulator icons](THIRD-PARTY-NOTICES.md#emulator-icons) for sources and terms.
 
 ### README screenshots
 
-The screenshots show Retro running with an isolated sample catalogue and simulated play history, completion and wishlist data. The catalogue illustrates the interface and does not list every release in each series.
+The screenshots show the Rift beta with the maintainer's own library, without its Switch games.
 
-- **Commercial covers** appear as thumbnails in the interface. They come from locally cached [iiDB](https://iidb.iisu.network/) iiSU Box Art entries. These may include community artwork and platform frames. The [iiDB catalogue licence](https://iisu.network/license) does not cover these images. Copyright remains with the respective rights holders.
-- **Tobu Tobu Girl Deluxe** by Tangram Games uses graphics by Lukas Erritsø Hansen. The [title screen and gameplay images](https://tangramgames.dk/tobutobugirldx/press/) are shown scaled to fit Retro’s cover and media views. Tangram Games [licenses the game assets](https://tangramgames.itch.io/tobu-tobu-girl-deluxe) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Commercial covers and logos** appear as thumbnails in the interface. They come from community artwork databases such as [SteamGridDB](https://www.steamgriddb.com/) and [iiDB](https://iidb.iisu.network/). Copyright remains with the respective rights holders.
 
-Retro’s MIT licence excludes the emulator icons and third-party artwork visible in the screenshots. The screenshots do not imply publisher affiliation or endorsement. No standalone game artwork, ROMs, BIOS files or saves are included.
+Rift’s MIT licence excludes the emulator icons and third-party artwork visible in the screenshots. The screenshots do not imply publisher affiliation or endorsement. No standalone game artwork, ROMs, BIOS files or saves are included.
 
-Development included AI-assisted coding and design. The [MIT licence](../LICENSE) covers Retro’s original contributions. See [third-party notices](THIRD-PARTY-NOTICES.md) for dependency and data-source terms.
+Development included AI-assisted coding and design. The [MIT licence](../LICENSE) covers Rift’s original contributions. See [third-party notices](THIRD-PARTY-NOTICES.md) for dependency and data-source terms.

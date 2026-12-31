@@ -1,6 +1,6 @@
-# Rift architecture and migration
+# Rift architecture
 
-Rift is moving from C++/Qt to a Rust core with a TypeScript interface in Tauri 2. The new app lives in [`rift/`](../rift). The Qt app in `src/` and `qml/` stays the default until the new one can do everything it does.
+Rift is a Rust core with a TypeScript interface in Tauri 2, in [`rift/`](../rift). It replaces Retro, the Qt app in `src/` and `qml/`, which stays in the repository until Rift can do everything it needs to ([what is missing](#audit)).
 
 ## Rules
 

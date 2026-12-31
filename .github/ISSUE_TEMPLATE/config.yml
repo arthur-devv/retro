@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Setup questions and ideas
-    url: https://github.com/arthur-devv/retro/discussions
+    url: https://github.com/arthur-devv/rift/discussions
     about: Ask for help with configuration, emulators or controllers, and discuss proposals.
   - name: Security vulnerability
-    url: https://github.com/arthur-devv/retro/security/advisories/new
+    url: https://github.com/arthur-devv/rift/security/advisories/new
     about: Report a vulnerability privately. Do not open a public issue.

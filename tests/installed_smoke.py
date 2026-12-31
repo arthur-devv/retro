@@ -73,7 +73,8 @@ def check(args, root):
     required = ["README.md", "docs/GUIDE.md", "docs/EMULATORS.md", "docs/INSTALL.md", "ROADMAP.md", "docs/THIRD-PARTY-NOTICES.md", "docs/ASSET-OWNERSHIP.md",
                 "docs/licenses/GPL-3.0-only.txt", "docs/licenses/LGPL-3.0-only.txt",
                 "desktop/retro.svg", "docs/images/home.png", "docs/images/library.png",
-                "docs/images/collections.png", "docs/images/missing.png", "docs/images/details.png"]
+                "docs/images/collections.png", "docs/images/discover.png", "docs/images/game-page.png",
+                "docs/images/emulators.png", "rift/ui/public/logo.svg"]
     if (source / "LICENSE").exists():
         required.append("LICENSE")
     for name in required:

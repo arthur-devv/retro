@@ -69,11 +69,12 @@ endif()
 install(FILES README.md ROADMAP.md CHANGELOG.md CONTRIBUTING.md SECURITY.md
     DESTINATION "${CMAKE_INSTALL_DOCDIR}")
 install(FILES desktop/retro.svg DESTINATION "${CMAKE_INSTALL_DOCDIR}/desktop")
+install(FILES rift/ui/public/logo.svg DESTINATION "${CMAKE_INSTALL_DOCDIR}/rift/ui/public")
 install(FILES docs/INSTALL.md docs/GUIDE.md docs/EMULATORS.md docs/ASSET-OWNERSHIP.md docs/THIRD-PARTY-NOTICES.md
     DESTINATION "${CMAKE_INSTALL_DOCDIR}/docs")
 install(DIRECTORY docs/licenses/ DESTINATION "${CMAKE_INSTALL_DOCDIR}/docs/licenses")
 install(FILES docs/images/home.png docs/images/library.png
-    docs/images/collections.png docs/images/missing.png docs/images/details.png
+    docs/images/collections.png docs/images/discover.png docs/images/game-page.png docs/images/emulators.png
     DESTINATION "${CMAKE_INSTALL_DOCDIR}/docs/images")
 install(FILES examples/library.json examples/catalogue.json
     DESTINATION "${CMAKE_INSTALL_DOCDIR}/examples")

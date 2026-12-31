@@ -1,98 +1,108 @@
 <p align="center">
-  <img src="desktop/retro.svg" width="80" height="80" alt="Retro logo">
+  <img src="rift/ui/public/logo.svg" width="96" height="96" alt="Rift logo">
 </p>
 
-<h1 align="center">Retro</h1>
+<h1 align="center">Rift</h1>
 
-<p align="center">A controller-friendly game library and emulator launcher for Linux.</p>
-
-<p align="center">The app is called <strong>Rift</strong> for now. The <code>retro</code> command, settings and downloads keep their names.</p>
+<p align="center">A controller-friendly game launcher for Linux.<br>One library for your emulated games and their native PC versions.</p>
 
 <p align="center">
-  <strong><a href="https://github.com/arthur-devv/retro/releases/tag/v1.0.0">Download</a></strong> ·
+  <strong><a href="https://github.com/arthur-devv/rift/releases/tag/rift-v0.1.0">Download the beta</a></strong> ·
   <a href="docs/GUIDE.md">Docs</a> ·
-  <a href="https://github.com/arthur-devv/retro/issues/new/choose">Report an issue</a>
+  <a href="https://github.com/arthur-devv/rift/discussions">Discussions</a> ·
+  <a href="https://github.com/arthur-devv/rift/issues/new/choose">Report a bug</a>
 </p>
 
-![Retro’s game library with console filters, favourites and completion marks across 40 games.](docs/images/library.png)
+![Rift's library: four rows of game covers from many consoles.](docs/images/library.png)
 
-Browse games from all your ROM folders in one place. Retro installs the emulators they need, opens each game and returns to your library when you quit.
+Rift puts the games from all your ROM folders on one shelf. It installs the emulators they need, finds recompilations, decompilations and ports of the games you have, and lets you choose how to play each one.
 
-## Rift beta
-
-Rift is the next version of this app, rewritten in Rust and Tauri. It reads the same library, progress and covers, and both can be installed side by side. It adds:
-
-- **Native versions.** Find recompilations, decompilations and ports on GitHub, matched to your games, and play them from the same page as emulation.
-- **Side-by-side comparison.** See downloads, supported systems, maturity and a recommendation with its reason. Add your own score.
-- **Save backups** for native versions, before and after you play.
-
-[Download the beta](https://github.com/arthur-devv/retro/releases/tag/rift-v0.1.0) · [Install or build it](docs/INSTALL.md#rift-beta) · [How it works](docs/ARCHITECTURE.md)
-
-It is an early beta: expect bugs, and back up `~/.config/retro` and your saves first. Projects in Discover are programs by other people that nobody here has reviewed. Rift includes no games: you need your own copy.
-
-The rest of this page is about the stable app.
+> [!WARNING]
+> **Rift is in beta.** Expect bugs and changes. Back up `~/.config/retro` and your saves before you try it.
 
 ## Features
 
-- **Browse by console.** Search, filter and favourite games across systems.
-- **Emulators taken care of.** Install, update and start standalone emulators for 22 consoles without leaving Retro. [What has been tested](docs/EMULATORS.md#what-has-been-tested)
-- **Readable titles and automatic covers.** Retro tidies dump-set file names and finds artwork already in your ROM folders.
-- **Track progress.** Find recent titles on Home and track play time and completion.
-- **Complete a series.** Compare your games with a local catalogue and keep a wishlist.
-- **Choose your covers.** Use local images or try optional iiDB search.
-- **Controller support.** Browse and launch games with a gamepad, keyboard or mouse.
+- **Every way to play, on one page.** A game's page shows emulation next to its native versions, with downloads, supported systems and maturity. Rift recommends one and says why.
+- **Discover native versions.** Search GitHub for recompilations, decompilations and ports, matched to the games you have.
+- **Emulators taken care of.** Install, update and start standalone emulators for 22 consoles without leaving Rift. [What has been tested](docs/EMULATORS.md#what-has-been-tested)
+- **Made for a controller.** Browse and launch with a gamepad, keyboard or mouse.
+- **Tidy by itself.** Rift cleans up dump-set file names and uses the artwork already in your ROM folders.
+- **Track your progress.** Play time, and a status for each game from not started to mastered.
+- **Complete a series.** See which releases you are missing and keep a wishlist.
+- **Save backups** for native versions, before and after you play.
 
-## Installation
-
-**v1.0.0 · Linux x86-64.**
-
-| Platform | Installation method |
+| Choose how to play | Discover native versions |
 | --- | --- |
-| Arch Linux | [Download for Arch](https://github.com/arthur-devv/retro/releases/download/v1.0.0/retro-1.0.0-arch-linux-x86_64.tar.gz) |
-| Debian 13 | [Download for Debian 13](https://github.com/arthur-devv/retro/releases/download/v1.0.0/retro-1.0.0-debian13-x86_64.tar.gz) |
-| Other Linux distributions | [Build from source](docs/INSTALL.md#build-from-source) (untested) |
+| ![Ocarina of Time's page, with emulation and two native versions to choose from.](docs/images/game-page.png) | ![Discover, showing native versions matched to games in the library.](docs/images/discover.png) |
+| **Pick up where you left off** | **Complete your collections** |
+| ![Home, with recent games, new games and play time.](docs/images/home.png) | ![Collections, showing progress across 25 series.](docs/images/collections.png) |
 
-Install the [runtime dependencies](docs/INSTALL.md#runtime-dependencies), verify the [checksum](docs/INSTALL.md#verify-and-extract) and extract the archive. Run `./bin/retro` inside the extracted folder.
+## Install
 
-Other CPU architectures, Windows and macOS are untested and have no official builds.
+Rift runs on **Linux x86-64** with glibc 2.39 or newer, such as Arch Linux or Debian 13. The beta has been tried on Arch Linux; Debian 13 should work, so please [tell us](https://github.com/arthur-devv/rift/issues/new/choose) how it goes.
+
+1. Install what it needs.
+
+   ```sh
+   # Arch Linux
+   sudo pacman -S --needed webkit2gtk-4.1 gtk3 sdl2-compat bubblewrap
+   # Debian 13
+   sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0 bubblewrap
+   ```
+
+2. Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.1.0) into one folder.
+3. Check it, unpack it and start Rift.
+
+   ```sh
+   sha256sum -c SHA256SUMS
+   tar -xzf rift-0.1.0-linux-x86_64.tar.gz
+   ./rift-0.1.0-linux-x86_64/bin/rift
+   ```
+
+There are no builds for Windows, macOS or other processors. [Build from source, update or remove](docs/INSTALL.md)
 
 ## Getting started
 
-Bring your own games and any required firmware. Retro can install the emulators.
+Rift includes no games. Bring your own, and any firmware an emulator asks for.
 
 To look around first, open the bundled sample. It needs no emulator.
 
 ```sh
-./bin/retro --config share/doc/Retro/examples/sample/library.json
+cd rift-0.1.0-linux-x86_64
+./bin/rift --config share/doc/rift/examples/sample/library.json
 ```
 
-1. Copy [the example configuration](examples/library.json) to `~/.config/retro/retro/library.json`.
-2. Set each console’s ID, ROM folder and [file extensions](docs/GUIDE.md#library-setup).
-3. Run `retro --check` to confirm each folder, then open Retro. Press **F5** to rescan after adding games.
-4. Open **Emulators** and select **Install … your library needs**.
+For your own games:
 
-**iiDB cover search is experimental.** Live authenticated search, previews and downloads are unverified. Local covers work without an account.
+1. Save [the example configuration](examples/library.json) as `~/.config/retro/retro/library.json`.
+2. Set each console's ID, ROM folder and [file extensions](docs/GUIDE.md#library-setup).
+3. Run `./bin/rift --check` to confirm each folder, then open Rift. Press **F5** after adding games.
+4. Open **Settings → Emulators** and install the ones your library needs.
+5. Open **Discover** and choose **Refresh catalogue** to look for native versions. A GitHub account is optional, but makes this much faster.
+
+**Projects in Discover are made by other people, and nobody here has reviewed them.** Once installed, they run like any other program on your computer.
+
+## Coming from Retro?
+
+Rift is the new name and the new version of Retro, rewritten in Rust and Tauri. It uses the same library, progress and covers, so there is nothing to import. That is also why your settings are still in folders called `retro`.
+
+[Retro v1.0.0](https://github.com/arthur-devv/rift/releases/tag/v1.0.0) stays available, and both can be installed side by side.
 
 ## Documentation
 
 - [Installation, updates and removal](docs/INSTALL.md)
 - [Library setup, controls and Pegasus imports](docs/GUIDE.md)
 - [Emulators, firmware and updates](docs/EMULATORS.md)
-- [Collections, artwork and screenshots](docs/GUIDE.md#collections-and-covers)
-- [Troubleshooting](docs/GUIDE.md#troubleshooting) · [Changelog](CHANGELOG.md)
+- [Troubleshooting](docs/GUIDE.md#troubleshooting) · [Known limits](docs/ARCHITECTURE.md#known-limits) · [Changelog](CHANGELOG.md)
 
 ## Contributing
 
-Explore the [roadmap](ROADMAP.md), [starter issues](https://github.com/arthur-devv/retro/labels/good%20first%20issue) and [Discussions](https://github.com/arthur-devv/retro/discussions).
+Rift is looking for people to test it, report what breaks and help build it. Start with the [roadmap](ROADMAP.md), a [good first issue](https://github.com/arthur-devv/rift/labels/good%20first%20issue) or [Discussions](https://github.com/arthur-devv/rift/discussions).
 
-Read the [contribution guide](CONTRIBUTING.md) before submitting a pull request. [Report security vulnerabilities privately](SECURITY.md).
+Read the [contribution guide](CONTRIBUTING.md) before you open a pull request, and [how Rift works](docs/ARCHITECTURE.md) before you change the code. [Report security problems privately](SECURITY.md).
 
-## Licence, artwork and branding
+## Licence and artwork
 
-Retro’s original code, documentation and artwork, including the blue R logo, are [MIT licensed](LICENSE). Dependencies retain their [own licences](docs/THIRD-PARTY-NOTICES.md).
+Rift's own code, documentation and artwork are [MIT licensed](LICENSE). Dependencies keep their [own licences](docs/THIRD-PARTY-NOTICES.md).
 
-Screenshots show a sample library. Game titles, trademarks and artwork belong to their respective owners. **Third-party artwork is excluded from Retro’s MIT licence.**
-
-Retro is independent and is neither affiliated with nor endorsed by the featured publishers. No games or standalone game artwork are bundled.
-
-[Logo, screenshot credits and artwork licences](docs/ASSET-OWNERSHIP.md#artwork)
+Game titles, trademarks and cover art in the screenshots belong to their owners and are **not covered by Rift's licence**. Rift is independent, and is not affiliated with or endorsed by any of them. [Artwork credits](docs/ASSET-OWNERSHIP.md#artwork)

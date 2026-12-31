@@ -30,7 +30,7 @@ The first public build of the new app, in Rust and Tauri. It installs beside Ret
 
 ### Changed
 
-- **The app is called Rift for now.** The `retro` command, your settings and your library stay where they are.
+- **The app is now called Rift**, and so is its repository. The `retro` command of the Qt app, your settings and your library stay where they are.
 - **A new look.** Matching icons throughout, soft shadows, smoother menus and pages, and the cover’s own colours behind each game page. Home fills the window with larger covers. The original box is now with the screenshots.
 - A game page no longer has buttons for favourites and covers. Press `F` in the library for a favourite, and right-click the cover or press `C` on the page to change it.
 - **Refresh library** is a button in the top bar, and the bottom bar is gone.
@@ -72,7 +72,7 @@ Back up your configuration directory, then extract the new archive to a separate
 
 - Fixed the favourite shortcut changing a hidden game on Home. Removing the last favourite now returns input to Home, and refreshing the library preserves the Favourites view.
 - Updated the application and launcher icon, screenshot gallery, installation guide and [contributor roadmap](ROADMAP.md).
-- Added Arch Linux and Debian 13 package checks in clean containers. Use the [revision 2 downloads](https://github.com/arthur-devv/retro/releases/tag/v0.1.0) and `SHA256SUMS-r2`. The original tag is unchanged.
+- Added Arch Linux and Debian 13 package checks in clean containers. Use the [revision 2 downloads](https://github.com/arthur-devv/rift/releases/tag/v0.1.0) and `SHA256SUMS-r2`. The original tag is unchanged.
 
 ## v0.1.0 · original publication
 
@@ -87,7 +87,7 @@ Retro’s first release targets Linux x86-64. The project’s original work is a
 
 ### Installation and migration
 
-Use the [original installation guide](https://github.com/arthur-devv/retro/blob/v0.1.0/README.md#build-and-install) or unpack the matching Arch Linux or Debian 13 archive. Check the package with `sha256sum --ignore-missing -c SHA256SUMS` in its own directory. The executable embeds the matching QML interface and uses shared system libraries.
+Use the [original installation guide](https://github.com/arthur-devv/rift/blob/v0.1.0/README.md#build-and-install) or unpack the matching Arch Linux or Debian 13 archive. Check the package with `sha256sum --ignore-missing -c SHA256SUMS` in its own directory. The executable embeds the matching QML interface and uses shared system libraries.
 
 Back up your Retro configuration before upgrading. Existing Pegasus exports open in browsing mode. Use `--library` with `--trust-legacy-launch` only for a reviewed export. Preserve the original IDs to keep progress. Native folder scanning uses separate IDs.
 

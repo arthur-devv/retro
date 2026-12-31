@@ -2,11 +2,13 @@
 
 [Install and update](#install-and-update) · [Firmware](#firmware) · [Launching](#launching) · [What has been tested](#what-has-been-tested) · [Where files live](#where-files-live) · [For contributors](#for-contributors)
 
-Retro installs, updates and starts one standalone emulator per console. Open **Emulators** on Home. You can still [use your own command](GUIDE.md#library-setup) for any console.
+Rift installs, updates and starts one standalone emulator per console. Open **Emulators** on Home. You can still [use your own command](GUIDE.md#library-setup) for any console.
+
+![Emulators, listing which ones are installed, missing or have an update.](images/emulators.png)
 
 ## Consoles and sources
 
-Retro uses the first source that works on your computer. You can pick another in the emulator's details.
+Rift uses the first source that works on your computer. You can pick another in the emulator's details.
 
 | Console (ID) | Emulator | Sources, in order |
 | --- | --- | --- |
@@ -37,48 +39,48 @@ Installation works on Linux x86-64. Arch packages and the AUR need Arch Linux or
 
 ## Install and update
 
-| Source | What Retro does |
+| Source | What Rift does |
 | --- | --- |
 | Arch package | Runs `pacman -S` through `pkexec`, so your system asks for permission. Several packages share one request. |
 | Official release | Downloads from the project's GitHub releases over HTTPS and compares the file with the SHA-256 GitHub publishes. A release without a checksum is refused. The emulator goes into `~/.local/share/retro/retro/emulators`. |
 | Flathub | Installs for your user account only. The first one also downloads a shared runtime. |
-| AUR | Runs `paru` or `yay`. AUR packages are build scripts written by other users and are built without being shown to you first, so Retro only uses the AUR when you choose it or nothing else works. |
+| AUR | Runs `paru` or `yay`. AUR packages are build scripts written by other users and are built without being shown to you first, so Rift only uses the AUR when you choose it or nothing else works. |
 
-Retro itself never runs as root. It asks before anything that needs administrator rights, installs several emulators or removes one.
+Rift itself never runs as root. It asks before anything that needs administrator rights, installs several emulators or removes one.
 
-- **Cancel** stops a download and deletes the unfinished file. A running pacman transaction cannot be cancelled, and if you quit Retro it finishes first.
+- **Cancel** stops a download and deletes the unfinished file. A running pacman transaction cannot be cancelled, and if you quit Rift it finishes first.
 - **Retry** repeats a failed change. A failed update leaves the previous version in place.
-- **Updates** use the source the emulator came from. Retro refuses to update or remove an emulator that is running.
-- **Arch packages** are updated with your system. Arch does not support updating a single package, so Retro shows the new version and leaves `sudo pacman -Syu` to you.
+- **Updates** use the source the emulator came from. Rift refuses to update or remove an emulator that is running.
+- **Arch packages** are updated with your system. Arch does not support updating a single package, so Rift shows the new version and leaves `sudo pacman -Syu` to you.
 - **AUR packages ending in `-git`** cannot be checked for updates.
-- **Installed outside Retro** means no package manager owns the program. Retro starts it and never changes it.
+- **Installed outside Rift** means no package manager owns the program. Rift starts it and never changes it.
 
-Retro looks for updates once a day while it starts, only for installed emulators. Turn this off with **Check daily**. It asks archlinux.org, aur.archlinux.org, flathub.org or api.github.com for package names, and sends nothing about your library. GitHub allows 60 anonymous requests an hour. After that, Retro asks you to try again later.
+Rift looks for updates once a day while it starts, only for installed emulators. Turn this off with **Check daily**. It asks archlinux.org, aur.archlinux.org, flathub.org or api.github.com for package names, and sends nothing about your library. GitHub allows 60 anonymous requests an hour. After that, Rift asks you to try again later.
 
 **Uninstall** keeps saves, save states, settings, controller profiles and firmware. Files an emulator wrote beside its own program are kept too.
 
 ## Firmware
 
-Some emulators need files from your own console. Retro does not download firmware, BIOS images or keys, and does not link to them. Select an item under **Firmware** in the emulator's details to import a file you have.
+Some emulators need files from your own console. Rift does not download firmware, BIOS images or keys, and does not link to them. Select an item under **Firmware** in the emulator's details to import a file you have.
 
 | Emulator | Needs | Import |
 | --- | --- | --- |
-| DuckStation | PlayStation BIOS | Copied by Retro |
-| PCSX2 | PlayStation 2 BIOS | Copied by Retro |
+| DuckStation | PlayStation BIOS | Copied by Rift |
+| PCSX2 | PlayStation 2 BIOS | Copied by Rift |
 | xemu | MCPX boot ROM, flash ROM, hard disk image | Chosen in xemu |
 | RPCS3 | System software (`PS3UPDAT.PUP`) | Installed by RPCS3 |
 | Vita3K | System software (`PSVUPDAT.PUP`) | Installed by Vita3K |
-| Eden | `prod.keys` | Copied by Retro |
-| Cemu | `keys.txt`, only for encrypted disc images | Copied by Retro |
+| Eden | `prod.keys` | Copied by Rift |
+| Cemu | `keys.txt`, only for encrypted disc images | Copied by Rift |
 | shadPS4 | System modules, for some games | Placed by you |
 
-An import never replaces an existing file. Retro checks that files are there and, for BIOS images, their size. It cannot tell whether they are genuine.
+An import never replaces an existing file. Rift checks that files are there and, for BIOS images, their size. It cannot tell whether they are genuine.
 
 ## Launching
 
-Retro starts the emulator with the game and stays open behind it. One game runs at a time, and the controller goes to the emulator until it closes. If you close Retro during a game, it finishes recording your play time in the background and then quits. **Play fullscreen** applies to every emulator except Snes9x, which has no such option.
+Rift starts the emulator with the game and stays open behind it. One game runs at a time, and the controller goes to the emulator until it closes. If you close Rift during a game, it finishes recording your play time in the background and then quits. **Play fullscreen** applies to every emulator except Snes9x, which has no such option.
 
-If the emulator is missing, Retro offers to install it and then to start the game. If firmware is missing, you can import it or play anyway.
+If the emulator is missing, Rift offers to install it and then to start the game. If firmware is missing, you can import it or play anyway.
 
 Several emulators show their own setup or welcome window the first time. Finish it once and later launches go straight to the game.
 
@@ -90,23 +92,23 @@ PS3 and Vita PKG files and 3DS CIA files are installers. Starting one explains w
 
 | File | Install it | It also needs |
 | --- | --- | --- |
-| PS3 PKG | **Install in RPCS3** hands over the file | For bought games, the `.rap` licence from your console. Retro shows its exact name |
-| 3DS CIA | **Install in Azahar** hands over the file | A decrypted file. Azahar refuses encrypted ones, and Retro says so beforehand |
+| PS3 PKG | **Install in RPCS3** hands over the file | For bought games, the `.rap` licence from your console. Rift shows its exact name |
+| 3DS CIA | **Install in Azahar** hands over the file | A decrypted file. Azahar refuses encrypted ones, and Rift says so beforehand |
 | Vita PKG | Open Vita3K and choose File, then Install .pkg | The zRIF licence of your copy, which Vita3K asks for |
 
-Keep the file in your library. Retro reads the title from it, finds the installed copy and starts that from the same entry, so there is nothing to register.
+Keep the file in your library. Rift reads the title from it, finds the installed copy and starts that from the same entry, so there is nothing to register.
 
-You can also add an installed game directly. Installed PS3, PS4 and Vita games are all called `eboot.bin`, so Retro takes the title from their folder.
+You can also add an installed game directly. Installed PS3, PS4 and Vita games are all called `eboot.bin`, so Rift takes the title from their folder.
 
 ### Arcade
 
-MAME finds a game by its file name, so a ZIP has to keep the short name MAME uses, such as `dkong.zip`, and hold a complete set for your version of MAME. Clones may also need their parent set in the same folder. Retro says when MAME reports an unknown or incomplete set. `mame -rompath FOLDER -verifyroms NAME` lists what is missing.
+MAME finds a game by its file name, so a ZIP has to keep the short name MAME uses, such as `dkong.zip`, and hold a complete set for your version of MAME. Clones may also need their parent set in the same folder. Rift says when MAME reports an unknown or incomplete set. `mame -rompath FOLDER -verifyroms NAME` lists what is missing.
 
 ## What has been tested
 
-Checked on 28 December 2026 on Arch Linux with an NVIDIA GPU, in an isolated profile under a headless X11 compositor. Most were tried with small programs written for the test, and those marked † with games from a contributor's own library. No BIOS images, keys or licences were used, and no controller was connected. Nobody has played a game through: **Plays** covers starting, title screens and simple keyboard input, not performance, sound or controllers.
+Checked on 28 December 2026 with Retro, the earlier app, whose emulator list and launch arguments Rift uses. The tests ran on Arch Linux with an NVIDIA GPU, in an isolated profile under a headless X11 compositor. Most were tried with small programs written for the test, and those marked † with games from a contributor's own library. No BIOS images, keys or licences were used, and no controller was connected. Nobody has played a game through: **Plays** covers starting, title screens and simple keyboard input, not performance, sound or controllers.
 
-**Plays** means Retro started a test program in the emulator, the emulator ran it, and closing it returned to Retro. **Starts** means the published build started from Retro with these arguments, but no program ran in it.
+**Plays** means Rift started a test program in the emulator, the emulator ran it, and closing it returned to Rift. **Starts** means the published build started from Rift with these arguments, but no program ran in it.
 
 | Emulator | Version and source | Result |
 | --- | --- | --- |
@@ -125,7 +127,7 @@ Checked on 28 December 2026 on Arch Linux with an NVIDIA GPU, in an isolated pro
 | PCSX2 | 2.8.2, official release | Starts. Stops at its setup wizard |
 | xemu | 0.8.141, official release | Starts, with blank files in place of firmware |
 | Xenia Canary | 2026-12-24, official release | Starts. The test file is not a valid game |
-| RPCS3 | 0.0.44-20787, official release | Starts. Installed a PKG handed over by Retro, which then found the copy. Not run without system software |
+| RPCS3 | 0.0.44-20787, official release | Starts. Installed a PKG handed over by Rift, which then found the copy. Not run without system software |
 | Vita3K | 4806, official release | Starts. Stops at its welcome window |
 | Cemu | 2.6, official release | Starts †. After its setup a game reached its logo, but no further in 90 seconds, and Cemu had to be stopped |
 | shadPS4 | 0.22.0, official release | Starts. The test file is not a valid game |
@@ -135,13 +137,13 @@ Installing from official releases was run for every emulator that offers one exc
 
 ### Known issues
 
-- **Mesen** closes and opens again after its first-run setup, without the game. Retro returns; start the game again.
-- **melonDS** starts with no controls assigned, so Retro adds defaults when you start a game: your controller, with the d-pad and left stick both steering, and the keyboard (arrows, `X` A, `Z` B, `S` X, `A` Y, `Q` L, `W` R, `Enter` Start, `Backspace` Select). It fills in the controller only if it was connected when you started the game, and never changes a device that already has a DS button assigned. Change them in melonDS under Config, Input and hotkeys. A few controllers cannot be matched to the official release and have to be set there.
+- **Mesen** closes and opens again after its first-run setup, without the game. Rift returns; start the game again.
+- **melonDS** starts with no controls assigned, so Rift adds defaults when you start a game: your controller, with the d-pad and left stick both steering, and the keyboard (arrows, `X` A, `Z` B, `S` X, `A` Y, `Q` L, `W` R, `Enter` Start, `Backspace` Select). It fills in the controller only if it was connected when you started the game, and never changes a device that already has a DS button assigned. Change them in melonDS under Config, Input and hotkeys. A few controllers cannot be matched to the official release and have to be set there.
 - **Snes9x** from Flathub starts with no controls assigned. Set them once under Options, Preferences.
 - **Dolphin** asks for confirmation before it runs an NKit image. The dialog has a box to turn that off.
-- **MAME from Flathub** has not been tried, and neither has installing the MAME package from Retro.
+- **MAME from Flathub** has not been tried, and neither has installing the MAME package from Rift.
 - **Vita PKG files** have not been installed in a test. Azahar was only tested with encrypted CIA files, which it refused.
-- A library entry counts as playable when Retro has an emulator for it. Missing firmware, licences and damaged files are reported when you start it.
+- A library entry counts as playable when Rift has an emulator for it. Missing firmware, licences and damaged files are reported when you start it.
 
 ## Where files live
 
@@ -155,11 +157,13 @@ Each emulator keeps its own files. The details page lists the exact folders for 
 | Saves of SameBoy, Snes9x, mGBA and melonDS | Beside each game |
 | MAME settings, scores and states | `~/.mame` |
 | BlastEm saves | `blastem` in the data folder, one folder per game |
-| Retro's own emulator preferences | `~/.config/retro/retro/emulators.json` |
+| Rift's own emulator preferences | `~/.config/retro/retro/emulators.json` |
 
 An emulator from Flathub does not see the settings and saves of one from another source. Move them yourself if you switch.
 
 ## For contributors
+
+Rift's emulator code is in `rift/crates/core/src/emulators`, and the [architecture](ARCHITECTURE.md#emulators) lists its modules. The rest of this section is about the Qt code of Retro.
 
 | File in `src/emulators` | Purpose |
 | --- | --- |
@@ -172,6 +176,6 @@ An emulator from Flathub does not see the settings and saves of one from another
 | `Manager` | What the interface uses |
 | `Provider`, `StandaloneProvider`, `ProcessSession` | Checking and starting a game |
 
-`Provider` separates playing a game from how it is played. A native Libretro provider would implement `suits`, `check` and `createSession`, and return a `GameSession` that draws in Retro's window. The launcher, the library and the interface would not change. No Libretro code is included.
+`Provider` separates playing a game from how it is played. A native Libretro provider would implement `suits`, `check` and `createSession`, and return a `GameSession` that draws in Rift's window. The launcher, the library and the interface would not change. No Libretro code is included.
 
-To change an emulator, edit its entry in `Registry.cpp`, add its arguments to `launchArguments` in `tests/emulator_tests.cpp`, and update this page. Check package names, release file names and arguments against the project itself. Raise its evidence level only after starting it from Retro.
+To change an emulator, edit its entry in `Registry.cpp`, add its arguments to `launchArguments` in `tests/emulator_tests.cpp`, and update this page. Check package names, release file names and arguments against the project itself. Raise its evidence level only after starting it from Rift.

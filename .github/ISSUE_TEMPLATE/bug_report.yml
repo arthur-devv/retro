@@ -1,17 +1,17 @@
 name: Bug report
-description: Report a reproducible problem with Retro
+description: Report a reproducible problem with Rift
 title: "[Bug] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to report a problem. Please use synthetic data: leave out ROMs, BIOS files, credentials, personal paths and saves. For a suspected vulnerability, use [private reporting](https://github.com/arthur-devv/retro/blob/main/SECURITY.md) instead.
+        Thanks for taking the time to report a problem. Please use synthetic data: leave out ROMs, BIOS files, credentials, personal paths and saves. For a suspected vulnerability, use [private reporting](https://github.com/arthur-devv/rift/blob/main/SECURITY.md) instead.
   - type: input
     id: version
     attributes:
-      label: Retro version
-      description: Paste the output of `retro --version`, or the commit if you built from source.
+      label: Rift version
+      description: Paste the output of `rift --version`, or the commit if you built from source.
     validations:
       required: true
   - type: dropdown
@@ -19,9 +19,9 @@ body:
     attributes:
       label: Installation
       options:
-        - Arch Linux archive
-        - Debian 13 archive
-        - Built from source
+        - Rift beta archive
+        - Rift, built from source
+        - Retro v1.0.0 (the earlier version)
         - Other
     validations:
       required: true
@@ -36,7 +36,7 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Numbered steps from starting Retro. The bundled sample (`retro --config share/doc/Retro/examples/sample/library.json`) is a good way to share a reproduction.
+      description: Numbered steps from starting Rift. The bundled sample (`rift --config share/doc/rift/examples/sample/library.json`) is a good way to share a reproduction.
     validations:
       required: true
   - type: textarea
