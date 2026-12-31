@@ -1,6 +1,6 @@
 # Rift on Windows x64
 
-**This is an experimental beta.** Every release is built, installed and
+**This is an experimental beta.** [Install it](INSTALL.md#windows) with the installer or the portable ZIP. Every release is built, installed and
 started automatically on a GitHub Windows machine, with a made-up game.
 It has not been tested on real Windows PCs yet, and it is not signed.
 Back up your saves first, and [report what you find](https://github.com/arthur-devv/rift/issues/new/choose).

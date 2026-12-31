@@ -1,8 +1,8 @@
 # Installing Rift
 
-See [Windows x64](WINDOWS.md) for the experimental Windows build.
+[Linux](#linux) · [Windows](#windows) · [Build from source](#build-from-source)
 
-## Install the beta
+## Linux
 
 The archive is for Linux x86-64 with glibc 2.39 or newer, such as Arch Linux or Debian 13. It needs WebKitGTK 4.1, GTK 3, SDL 2 and bubblewrap:
 
@@ -13,27 +13,56 @@ sudo pacman -S --needed webkit2gtk-4.1 gtk3 sdl2-compat bubblewrap
 sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0 bubblewrap
 ```
 
-Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.1.1) into one folder, then:
+Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.2.0) into one folder, then:
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf rift-0.1.1-linux-x86_64.tar.gz
-./rift-0.1.1-linux-x86_64/bin/rift
+tar -xzf rift-0.2.0-linux-x86_64.tar.gz
+./rift-0.2.0-linux-x86_64/bin/rift
 ```
 
-[Configure your library](GUIDE.md#library-setup) before playing. Rift reads `~/.config/retro/retro/library.json`, the same file as Retro. To look around without games of your own, add `--config rift-0.1.1-linux-x86_64/share/doc/rift/examples/sample/library.json`.
+[Configure your library](GUIDE.md#library-setup) before playing. Rift reads `~/.config/retro/retro/library.json`, the same file as Retro. To look around without games of your own, add `--config rift-0.2.0-linux-x86_64/share/doc/rift/examples/sample/library.json`.
 
 Discover starts empty. Choose **Refresh catalogue** to look on GitHub. A GitHub account is optional; without one, the search is slow and downloads are counted only for projects you open.
 
-## Update or uninstall
+### Update or uninstall
 
 Back up [your configuration](GUIDE.md#backups) first. To update, unpack the new archive beside the old one, check `./bin/rift --version`, then delete the old folder.
 
 To remove Rift, delete its folder. Its own data is in `~/.local/share/rift`, including native versions you installed and backups of their saves. Your configuration, covers, ROMs and emulator saves are kept elsewhere, and so are the emulators Rift installed: uninstall those under **Emulators** first if you no longer want them.
 
+## Windows
+
+The Windows version is experimental and has not been tested on real PCs yet. You need 64-bit Windows 10 or 11 on an x86-64 PC. Download one of these from [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true), with `SHA256SUMS-windows` from the same release:
+
+| File | Use it to |
+| --- | --- |
+| `Rift_VERSION_x64-setup.exe` | Install Rift for your user account, with a Start menu entry |
+| `Rift_VERSION_x64-portable.zip` | Run Rift from a folder, without installing it |
+
+The files are not signed, so Windows may warn you before opening them. To check a download first, run this in PowerShell in its folder and compare the result with the line for that file in `SHA256SUMS-windows`:
+
+```powershell
+Get-FileHash .\Rift_*_x64-*
+```
+
+- **Installer.** Run it, then open Rift from the Start menu. It downloads Microsoft's [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if it is missing.
+- **Portable.** Right-click the ZIP, choose **Extract All**, then open `rift.exe` in the `portable` folder. Keep its files together. Install WebView2 yourself if it is missing.
+
+Both keep your settings and data in AppData. [Set up your library on Windows](WINDOWS.md#library-and-saves) before playing.
+
+### Update or uninstall on Windows
+
+Close Rift and back up `%APPDATA%\rift` and `%LOCALAPPDATA%\rift` first.
+
+- **Installer.** Run the newer installer to update. To remove Rift, use **Settings → Apps** in Windows.
+- **Portable.** Extract the newer ZIP to a new folder, then delete the old one. To remove Rift, delete its folder.
+
+Your ROMs are never removed. Native versions and emulators that Rift installed are in `%LOCALAPPDATA%\rift`.
+
 ## Build from source
 
-You need a current stable Rust, Node.js 22 or newer, a C compiler, Perl, pkg-config, and the development files of WebKitGTK 4.1 and SDL 2.
+On Windows, follow the [Windows guide](WINDOWS.md#build-and-test-on-windows). On Linux, you need a current stable Rust, Node.js 22 or newer, a C compiler, Perl, pkg-config, and the development files of WebKitGTK 4.1 and SDL 2.
 
 ```sh
 # Arch Linux

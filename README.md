@@ -4,11 +4,11 @@
 
 <h1 align="center">Rift</h1>
 
-<p align="center">A controller-friendly game launcher for Linux, with Windows coming soon.<br>One library for your emulated games and their native PC versions.</p>
+<p align="center">A controller-friendly game launcher for Linux and Windows.<br>One library for your emulated games and their native PC versions.</p>
 
 <p align="center">
   <a href="https://github.com/arthur-devv/rift/releases?q=Rift&amp;expanded=true"><img src="docs/images/download-linux.svg" width="392" alt="Download for Linux. Beta, x86-64"></a>
-  <a href="#windows"><img src="docs/images/download-windows.svg" width="392" alt="Download for Windows. Beta, coming soon"></a>
+  <a href="https://github.com/arthur-devv/rift/releases?q=Rift&amp;expanded=true"><img src="docs/images/download-windows.svg" width="392" alt="Download for Windows. Beta, x86-64"></a>
 </p>
 
 <p align="center">
@@ -76,14 +76,14 @@ Rift runs on **Linux x86-64** with glibc 2.39 or newer, such as Arch Linux or De
 
 ### Windows
 
-**Coming soon, as a beta.** There is no public Windows download yet. The Windows version passes automated tests, but still has to be tested on real Windows PCs. After that it will appear on [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true), in two forms. Until then, you can [build it yourself](docs/WINDOWS.md#build-and-test-on-windows).
+Rift runs on **64-bit Windows 10 and 11** (x86-64). Open [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true). Under **Assets** of the newest one with Windows files, choose a download:
 
-You need 64-bit Windows 10 or 11, and Microsoft's [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), which most Windows PCs already have.
+- **Installer.** Run the file ending in `x64-setup.exe`, then open Rift from the Start menu. It installs for your user account only, and downloads Microsoft's [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if it is missing.
+- **Portable.** Right-click the file ending in `x64-portable.zip`, choose **Extract All**, then open `rift.exe` in the `portable` folder. Keep its files together. If Rift does not open, install WebView2 first. Settings and data are still stored in AppData.
 
-- **Installer.** Run the file ending in `x64-setup.exe`, then open Rift from the Start menu. If WebView2 is missing, the installer downloads it.
-- **Portable.** Install WebView2 first if it is missing. Right-click the file ending in `x64-portable.zip`, choose **Extract All**, then open `portable\rift.exe`. Keep its files together. Settings and data are still stored in AppData.
+**The Windows version is experimental.** It has only been tested automatically, not on real PCs, so back up your saves first. The files are not signed, so Windows may warn you before opening them. [Check the download, update or remove Rift on Windows](docs/INSTALL.md#windows)
 
-**Current limits.** Automatic emulator downloads are limited to DuckStation, melonDS and xemu. For other emulators, use an existing Windows installation. Linux guided ports, sandboxed setup programs, GPU telemetry and `--shot` are unavailable. You can link a separately prepared Windows recompilation by selecting its `.exe`. Use copies of your saves for the [hardware testing checklist](docs/WINDOWS.md#testing-on-a-real-pc).
+**Current limits.** Automatic emulator downloads are limited to DuckStation, melonDS and xemu. For other emulators, use an existing Windows installation. Linux guided ports, sandboxed setup programs, GPU telemetry and `--shot` are unavailable. You can link a separately prepared Windows recompilation by selecting its `.exe`. [Windows guide](docs/WINDOWS.md)
 
 There are no builds for macOS or other processors.
 
