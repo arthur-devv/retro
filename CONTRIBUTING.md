@@ -16,16 +16,41 @@ Fork the repository, clone your fork and create a topic branch. New work belongs
 
 ```sh
 npm --prefix rift/ui ci
-npm --prefix rift/ui test
 npm --prefix rift/ui run build
 cd rift
-cargo fmt --check
-cargo test --workspace
 cargo build --release -p rift --features custom-protocol
 ./target/release/rift --config ../examples/sample/library.json
 ```
 
-The last command opens the bundled sample, which needs no emulator or game. To keep your own data out of it, set `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` to a temporary folder.
+The first build takes several minutes, later ones about one. The last command opens the bundled sample, which needs no emulator or game. To keep your own data out of it, set `XDG_CONFIG_HOME`, `XDG_DATA_HOME` and `XDG_CACHE_HOME` to a temporary folder.
+
+While you work, run `rift/check.sh`. It tests only what you changed since `main`, usually in under 10 seconds.
+
+| Command | Tests |
+| --- | --- |
+| `rift/check.sh` | What you changed |
+| `rift/check.sh artwork` | One group: a file in `rift/crates/core/tests/`, or `ui` |
+| `rift/check.sh all` | Everything in `rift/`. You rarely need it, because GitHub does this |
+
+If you run Cargo yourself, use `--workspace --test NAME` and not `-p rift-core`, which builds the dependencies a second time.
+
+### What GitHub checks
+
+| Change | Checks |
+| --- | --- |
+| Documentation | Links, headings and installed files |
+| Interface, core or window of Rift | The tests of those parts |
+| Dependencies or packaging | Those, plus a package that is started on clean Debian 13 and Arch Linux systems |
+| The Qt app | Its tests on both systems |
+| Anything merged to `main` | Every app that changed is also packaged and started on both systems |
+
+[`changes.py`](.github/scripts/changes.py) holds these rules. A file it does not know runs everything. A failing test is a bug in the test or in Rift: fix it, do not rerun it until it passes. Tests wait for something to happen, never for time to pass.
+
+### Releasing Rift
+
+1. Raise the version in `rift/Cargo.toml`, update `CHANGELOG.md` and merge.
+2. Wait for **All checks passed** on that commit on `main`.
+3. Publish the archive that run built and tested, not a local build: `gh run download RUN -n rift-linux-x86_64`. Tag the same commit `rift-vVERSION`.
 
 ## Where to work
 
