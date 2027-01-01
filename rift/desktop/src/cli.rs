@@ -48,6 +48,17 @@ pub struct Options {
 }
 
 impl Options {
+    /// Keeps the paths you gave right when Rift changes its own folder.
+    pub fn from_here(&mut self) {
+        for path in [&mut self.library, &mut self.config, &mut self.shot] {
+            if let Some(path) = path
+                && let Ok(whole) = std::path::absolute(&*path)
+            {
+                *path = whole;
+            }
+        }
+    }
+
     /// What to start Rift with again for the same library.
     pub fn library_arguments(&self) -> Vec<String> {
         let mut arguments = Vec::new();

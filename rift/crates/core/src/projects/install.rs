@@ -23,6 +23,7 @@ use super::sandbox::MISSING;
 use super::setup::{Installed, NO_RUNNER, Setup, place_of, read_manifest, root, slug};
 use super::{Project, store};
 use crate::Quiet;
+use crate::appimage::Outside;
 use crate::emulators::host::Host;
 use crate::emulators::jobs::{BUSY, Cancel, Progress, cancelled, receive, unpack};
 use crate::emulators::payload::{self, Origin};
@@ -574,6 +575,7 @@ async fn get_proton_ready(proton: &str, prefix: &Path, host: &Host) -> Result<()
     let command = proton_command(nothing, "waitforexitandrun", proton, prefix, host)?;
     let mut process = tokio::process::Command::new(&command.program);
     process
+        .outside()
         .args(&command.arguments)
         .envs(command.environment)
         .stdin(Stdio::null())
@@ -862,6 +864,7 @@ fn extract(input: &Input, own: &Path, place: &Path, cancel: &Cancel) -> Result<(
         return Ok(());
     }
     let mut child = std::process::Command::new(if cfg!(windows) { "tar.exe" } else { "bsdtar" })
+        .outside()
         .arg("-xf")
         .arg(own)
         .arg("-C")

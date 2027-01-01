@@ -9,6 +9,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rustix::process::{Pid, Signal, kill_process};
 
+use crate::appimage::Outside;
 use crate::launch::Command;
 use crate::output::Output;
 
@@ -58,6 +59,7 @@ pub fn start(
     let marker = format!("{MARKER}={}-{stamp}", std::process::id());
     let mut process = tokio::process::Command::new(&command.program);
     process
+        .outside()
         .args(&command.arguments)
         .current_dir(&command.directory)
         .envs(command.environment.iter().map(|(k, v)| (k, v)))

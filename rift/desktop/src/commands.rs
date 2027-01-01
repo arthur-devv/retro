@@ -9,6 +9,8 @@ use rift_core::account::{
     CommunityRating, Profile, ProjectOpinion, Provider, PublishedReview, ReviewDraft, ReviewPage,
     ReviewsOf, SignInWays,
 };
+#[cfg(unix)]
+use rift_core::appimage::Outside;
 use rift_core::catalogue::{Collections, Decision, ReleaseQuery, Releases};
 use rift_core::emulators::manager::{Action, Plan, Wish};
 use rift_core::emulators::registry::Source;
@@ -359,7 +361,10 @@ fn open_with_desktop(target: impl AsRef<std::ffi::OsStr>) -> Result<(), String> 
     } else {
         "xdg-open"
     };
-    let opened = tokio::process::Command::new(program).arg(target).spawn();
+    let opened = tokio::process::Command::new(program)
+        .outside()
+        .arg(target)
+        .spawn();
     opened
         .map(drop)
         .map_err(|e| format!("Could not run {program}: {e}"))

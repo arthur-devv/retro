@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detect, latest, installers, published, platform } from '../src/releases.ts';
+import { detect, latest, installers, method, published, platform } from '../src/releases.ts';
 test('desktop detection excludes phones', () => {
   for (const [ua, expected] of [
     ['X11; Linux x86_64', 'Linux'],
@@ -83,17 +83,24 @@ test('only official platform packages are offered', () => {
   assert.deepEqual(installers({ assets }, 'macOS'), [assets[4]]);
 });
 
-test('a Windows release offers the installer and the portable ZIP', () => {
+test('the recommended file of each system comes first', () => {
   const names = [
-    'rift-0.2.0-linux-x86_64.tar.gz',
+    'rift-0.8.0-linux-x86_64.tar.gz',
+    'rift-0.8.0-linux-x86_64.update',
+    'Rift-x86_64.AppImage',
+    'rift-0.8.0-linux-x86_64-appimage.update',
     'SHA256SUMS',
-    'Rift_0.2.0_x64-setup.exe',
-    'Rift_0.2.0_x64-portable.zip',
+    'Rift_0.8.0_x64-portable.zip',
+    'Rift_0.8.0_x64-setup.exe',
+    'rift-0.8.0-windows-x86_64.update',
     'SHA256SUMS-windows',
   ];
   const assets = names.map((name) => release(name, '2027-01-01').assets[0]);
   const found = { ...release('', '2027-01-01'), assets };
-  assert.equal(latest([found], 'Windows'), found);
-  assert.deepEqual(installers(found, 'Windows'), assets.slice(2, 4));
-  assert.deepEqual(installers(found, 'Linux'), [assets[0]]);
+  const offered = (os) => installers(found, os).map((a) => a.name);
+  assert.deepEqual(offered('Linux'), [names[2], names[0]]);
+  assert.deepEqual(offered('Windows'), [names[6], names[5]]);
+  assert.deepEqual(offered('macOS'), []);
+  assert.equal(method(names[2]).name, 'AppImage');
+  assert.equal(method(names[5]).name, 'Portable ZIP');
 });

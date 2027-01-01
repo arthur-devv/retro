@@ -42,7 +42,7 @@ If you run Cargo yourself, use `--workspace --test NAME` and not `-p rift-core`,
 | --- | --- |
 | Documentation | Links, headings and installed files |
 | Interface, core or window of Rift | The tests of those parts |
-| Dependencies or packaging | Those, plus a package that is started on clean Debian 13 and Arch Linux systems |
+| Dependencies or packaging | Those, plus packages that are started on clean systems: the archive on Debian 13 and Arch Linux, the AppImage also on Ubuntu and Fedora |
 | The Qt app | Its tests on both systems |
 | Anything merged to `main` | Every app that changed is also packaged and started on both systems |
 
@@ -52,7 +52,7 @@ If you run Cargo yourself, use `--workspace --test NAME` and not `-p rift-core`,
 
 1. Raise the version in `rift/Cargo.toml` and set `channel` there to `beta` or `stable`, update `CHANGELOG.md` and merge.
 2. Wait for **All checks passed** on that commit on `main`.
-3. Publish the archive that run built and tested, not a local build: `gh run download RUN -n rift-linux-x86_64`. Tag the same commit `rift-vVERSION`.
+3. Publish the archive, AppImage and `SHA256SUMS` that run built and tested, not local builds: `gh run download RUN -n rift-linux-x86_64`. Tag the same commit `rift-vVERSION`.
 4. Attach the [Windows files](docs/WINDOWS.md#release-assets) to the draft before you publish it. GitHub then puts a **Download Rift** section with links to the files at the top of the notes, so don't write one yourself. It fails if a file is missing. Attach the file, then run **Release notes** again with the tag.
 
 ## Where to work

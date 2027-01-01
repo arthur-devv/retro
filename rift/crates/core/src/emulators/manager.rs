@@ -25,6 +25,7 @@ use super::jobs::{Job, Outcome, Progress, describe};
 use super::registry::{self, Emulator, Location, Source};
 use super::releases::{self, Latest, Query};
 use super::{package, payload, version};
+use crate::appimage::Outside;
 use crate::engine::{Event, Sink};
 use crate::launch::{self, Command};
 use crate::network::Network;
@@ -1270,6 +1271,7 @@ impl Manager {
         let command = launch::open_command(player, &installation, &self.host);
         let mut process = tokio::process::Command::new(&command.program);
         process
+            .outside()
             .args(&command.arguments)
             .current_dir(&command.directory)
             .envs(command.environment)

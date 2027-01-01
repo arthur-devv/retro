@@ -7,7 +7,12 @@ from release_notes import START, section, with_downloads
 
 
 def files(version):
-    return {f"Rift_{version}_x64-setup.exe", f"Rift_{version}_x64-portable.zip", f"rift-{version}-linux-x86_64.tar.gz"}
+    return {
+        f"Rift_{version}_x64-setup.exe",
+        f"Rift_{version}_x64-portable.zip",
+        f"rift-{version}-linux-x86_64.tar.gz",
+        "Rift-x86_64.AppImage",
+    }
 
 
 class Downloads(unittest.TestCase):

@@ -11,6 +11,7 @@ use serde::Serialize;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use ts_rs::TS;
 
+use crate::appimage::Outside;
 use crate::emulators::host::Host;
 use crate::session::Handle;
 
@@ -221,6 +222,7 @@ impl Card {
     fn tool(program: &Path) -> Self {
         let mut command = tokio::process::Command::new(program);
         command
+            .outside()
             .args([
                 "--query-gpu=utilization.gpu,temperature.gpu",
                 "--format=csv,noheader,nounits",

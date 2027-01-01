@@ -1,5 +1,10 @@
 # Release notes
 
+## Unreleased
+
+- **One download for Linux.** Rift now comes as an AppImage with everything it needs, for Ubuntu 24.04, Debian 12, Fedora, Arch Linux and others. It updates itself. Your library, saves and settings stay where they are when you switch from the archive, which is still available. [Install it](docs/INSTALL.md#linux)
+- **A simpler download page.** The website shows one button for your system and keeps other formats out of the way.
+
 ## Rift v0.7.0 (public beta)
 
 - **Automatic Rift updates.** Official Linux and Windows packages check for signed updates at startup and hourly while open. The new version runs the next time you open Rift. Change this under **Settings → Downloads**. Users on 0.6.0 or earlier need one manual upgrade.

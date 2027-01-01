@@ -26,7 +26,7 @@ use crate::{choose, commands, gamepad};
 pub const EVENT: &str = "rift";
 
 pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Result<(), String> {
-    let program = std::env::current_exe().unwrap_or_default();
+    let program = rift_core::appimage::program().unwrap_or_default();
     let menu = AppMenu::new(&host, program, options.library_arguments());
     menu.follow();
     let app = Arc::new(OnceLock::<AppHandle>::new());

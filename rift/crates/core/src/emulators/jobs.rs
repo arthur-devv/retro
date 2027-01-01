@@ -13,6 +13,7 @@ use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
 use crate::Quiet;
+use crate::appimage::Outside;
 
 use super::host::Host;
 use super::installation::Installation;
@@ -287,6 +288,7 @@ async fn run_steps(steps: Vec<Step>, cancellable: bool, mut cancel: Cancel) -> O
             (&output).seek(SeekFrom::Start(0))?;
             let mut process = tokio::process::Command::new(&program);
             process
+                .outside()
                 .args(&arguments)
                 .env("LC_ALL", "C.UTF-8")
                 .stdin(Stdio::null())
@@ -569,6 +571,7 @@ pub(crate) async fn unpack(archive: &Path, target: &Path, host: &Host) -> Result
         return Err("Install bsdtar to unpack this download, then retry.".into());
     };
     let status = command
+        .outside()
         .stdin(Stdio::null())
         .kill_on_drop(true)
         .quiet()

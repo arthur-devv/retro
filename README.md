@@ -9,8 +9,8 @@
 <p align="center">Use the buttons below for Rift betas. Retro v1.0.0 is the older app, even when GitHub labels it “Latest”.</p>
 
 <p align="center">
-  <a href="https://github.com/arthur-devv/rift/releases?q=Rift&amp;expanded=true"><img src="docs/images/download-linux.svg" width="392" alt="Download for Linux. Beta, x86-64"></a>
-  <a href="https://github.com/arthur-devv/rift/releases?q=Rift&amp;expanded=true"><img src="docs/images/download-windows.svg" width="392" alt="Download for Windows. Beta, x86-64"></a>
+  <a href="https://arthur-devv.github.io/rift/?os=linux#download"><img src="docs/images/download-linux.svg" width="392" alt="Download for Linux. Beta, x86-64"></a>
+  <a href="https://arthur-devv.github.io/rift/?os=windows#download"><img src="docs/images/download-windows.svg" width="392" alt="Download for Windows. Beta, x86-64"></a>
 </p>
 
 <p align="center">
@@ -56,25 +56,13 @@ Rift puts the games from all your ROM folders on one shelf. It installs the emul
 
 ### Linux
 
-Rift runs on **Linux x86-64** with glibc 2.39 or newer, such as Arch Linux or Debian 13.
+Rift runs on **Linux x86-64** distributions with glibc 2.36 or newer, such as Ubuntu 24.04, Debian 12, Fedora and Arch Linux.
 
-1. Install what it needs.
+1. [Download the AppImage](https://arthur-devv.github.io/rift/?os=linux#download). Releases after 0.7.0 have one.
+2. Allow it to run. In most file managers, open its **Properties** and turn on **Executable as Program**. In a terminal, use `chmod +x Rift-x86_64.AppImage`.
+3. Open it. To find Rift in your application menu, turn on **Settings → General → Show Rift in the application menu**.
 
-   ```sh
-   # Arch Linux
-   sudo pacman -S --needed webkit2gtk-4.1 gtk3 sdl2-compat bubblewrap
-   # Debian 13
-   sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0 bubblewrap
-   ```
-
-2. Open [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true). Under **Assets** of the first one, download the `linux-x86_64.tar.gz` file and `SHA256SUMS` into a new folder.
-3. In that folder, check the download, unpack it and start Rift.
-
-   ```sh
-   sha256sum -c SHA256SUMS
-   tar -xzf rift-*-linux-x86_64.tar.gz
-   ./rift-*-linux-x86_64/bin/rift
-   ```
+It brings what it needs and updates itself. Your library, saves and settings are kept outside it. [Other installation methods](docs/INSTALL.md#archive)
 
 [Build from source, update or remove Rift on Linux](docs/INSTALL.md)
 
@@ -95,7 +83,7 @@ There are no builds for macOS or other processors.
 
 Rift includes no games. Bring your own, and any firmware an emulator asks for.
 
-On Linux, open the bundled sample to look around first. It needs no emulator.
+On Linux, the [archive](docs/INSTALL.md#archive) has a sample to look around in first. It needs no emulator.
 
 ```sh
 cd rift-*-linux-x86_64

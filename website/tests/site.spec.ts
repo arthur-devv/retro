@@ -1,36 +1,103 @@
 import { donations } from '../src/support';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import { test, expect } from '@playwright/test';
-const url =
-  'https://github.com/arthur-devv/rift/releases/download/rift-test/rift-test-linux-x86_64.tar.gz';
-test('release, screenshot and platform selection', async ({ page }) => {
-  await page.route('https://api.github.com/**', (route) =>
-    route.fulfill({
-      json: [
-        {
-          tag_name: 'rift-test',
-          published_at: '2026-01-01',
-          assets: [{ name: url.split('/').pop(), browser_download_url: url }],
-          prerelease: true,
-          body: '<b>Changelog</b>',
-        },
-      ],
-    }),
+import { test, expect, type Page } from '@playwright/test';
+const files = (tag: string, ...names: string[]) => ({
+  tag_name: tag,
+  published_at: '2027-01-0' + (names.length % 9 || 1),
+  prerelease: true,
+  body: '## Changes\n<b>Changelog</b>',
+  assets: names.map((name) => ({
+    name,
+    browser_download_url: `https://github.com/arthur-devv/rift/releases/download/${tag}/${name}`,
+  })),
+});
+const everything = files(
+  'rift-v1.2.3',
+  'rift-1.2.3-linux-x86_64.tar.gz',
+  'Rift-x86_64.AppImage',
+  'rift-1.2.3-linux-x86_64-appimage.update',
+  'Rift_1.2.3_x64-portable.zip',
+  'Rift_1.2.3_x64-setup.exe',
+  'SHA256SUMS',
+);
+const address = (name: string) =>
+  everything.assets.find((a) => a.name === name)!.browser_download_url;
+const offering = (page: Page, ...releases: object[]) =>
+  page.route('https://api.github.com/**', (route) => route.fulfill({ json: releases }));
+
+for (const [ua, os, file, kind, other] of [
+  [
+    'X11; Linux x86_64',
+    'Linux',
+    'Rift-x86_64.AppImage',
+    'AppImage',
+    'rift-1.2.3-linux-x86_64.tar.gz',
+  ],
+  [
+    'Windows NT 10.0',
+    'Windows',
+    'Rift_1.2.3_x64-setup.exe',
+    'Installer',
+    'Rift_1.2.3_x64-portable.zip',
+  ],
+])
+  test('one recommended download on ' + os, async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ userAgent: ua, baseURL });
+    await offering(page, everything);
+    await page.goto('./');
+    await expect(page.locator('.platforms [aria-pressed="true"]')).toHaveText(os);
+    await expect(page.locator('#primary')).toHaveText('Download for ' + os);
+    await expect(page.locator('#primary')).toHaveAttribute('href', address(file));
+    await expect(page.locator('#version')).toHaveText('v1.2.3 beta · ' + kind);
+    // Other formats are out of the way until asked for.
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeHidden();
+    await page.getByRole('button', { name: 'Other installation methods' }).click();
+    await expect(dialog.locator('#files a')).toHaveCount(1);
+    await expect(dialog.locator('#files a')).toHaveAttribute('href', address(other));
+    await dialog.getByText('Release notes').click();
+    await expect(dialog.locator('#notes')).toContainText('<b>Changelog</b>');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await page.close();
+  });
+test('the tabs switch the download', async ({ page }) => {
+  await offering(page, everything);
+  await page.goto('./?os=windows');
+  const tabs = page.getByRole('group', { name: 'Operating system' });
+  await expect(page.locator('#primary')).toHaveText('Download for Windows');
+  await expect(page.locator('#hint')).toContainText('unsigned');
+  await tabs.getByRole('button', { name: 'Linux' }).click();
+  await expect(page.locator('#primary')).toHaveAttribute('href', address('Rift-x86_64.AppImage'));
+  await expect(page.locator('#hint')).toContainText('run as a program');
+  await tabs.getByRole('button', { name: 'macOS' }).click();
+  await expect(page.locator('#primary')).toHaveText('Coming soon');
+  await expect(page.locator('#primary')).not.toHaveAttribute('href');
+  await expect(page.locator('#others')).toBeHidden();
+});
+test('a release without an AppImage still offers its archive', async ({ page }) => {
+  const old = files('rift-v0.7.0', 'rift-0.7.0-linux-x86_64.tar.gz');
+  await offering(page, old);
+  await page.goto('./?os=linux');
+  await expect(page.locator('#primary')).toHaveAttribute(
+    'href',
+    old.assets[0].browser_download_url,
   );
+  await expect(page.locator('#version')).toHaveText('v0.7.0 beta · Archive (.tar.gz)');
+});
+test('macOS gets its disk image once there is one', async ({ page }) => {
+  await offering(page, files('rift-v2.0.0', 'Rift.dmg'));
+  await page.goto('./?os=macos');
+  await expect(page.locator('#primary')).toHaveText('Download for macOS');
+});
+test('a phone is asked to choose', async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ userAgent: 'Linux; Android 16', baseURL });
+  await offering(page, everything);
   await page.goto('./');
-  await expect(page.locator('#version')).toContainText('test beta');
-  await page.locator('.platforms').getByText('Windows').click();
-  await expect(page.locator('#notes')).toBeHidden();
-  await expect(page.locator('#files')).toHaveText('Windows · Coming Soon');
-  await page.getByRole('dialog').getByRole('button', { name: 'Linux' }).click();
-  await expect(page.locator('#files a')).toHaveAttribute('href', url);
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#primary')).toHaveAttribute('href', url);
-  await page.getByRole('button', { name: 'Next screenshot' }).click();
-  await expect(page.locator('.frame img:visible')).toHaveAttribute('alt', /shelf/);
-  await page.locator('#version').click();
-  await expect(page.locator('#notes')).toHaveText('<b>Changelog</b>');
+  await expect(page.locator('#version')).toHaveText('Choose your system above.');
+  await expect(page.locator('#primary')).not.toHaveAttribute('href');
+  await page.close();
 });
 test('the hero links to GitHub and Discord', async ({ page }) => {
   await page.goto('./');
@@ -46,11 +113,14 @@ test('the hero links to GitHub and Discord', async ({ page }) => {
 });
 test('rate limit keeps a link to releases', async ({ page }) => {
   await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 403 }));
-  await page.goto('./#download');
-  await expect(page.locator('#status')).toContainText('Couldn’t');
-  const rift = 'https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true';
-  await expect(page.locator('#primary')).toHaveAttribute('href', rift);
-  await expect(page.getByRole('link', { name: /GitHub releases/ })).toHaveAttribute('href', rift);
+  await page.goto('./?os=linux');
+  await expect(page.locator('#version')).toContainText('Couldn’t');
+  await expect(page.locator('#primary')).toHaveAttribute(
+    'href',
+    'https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true',
+  );
+  await page.locator('.platforms').getByText('macOS').click();
+  await expect(page.locator('#primary')).toHaveText('Coming soon');
 });
 test('discover search, combined filters and shareable state', async ({ page }) => {
   await page.goto('discover/');
@@ -200,50 +270,9 @@ test('production navigation respects the deployment base', async ({ page, baseUR
     new URL(baseURL!).pathname,
   );
   await page.getByRole('link', { name: 'Download', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.locator('#primary')).toBeInViewport();
   await expect(page.locator('.brand img').first()).toHaveJSProperty('complete', true);
 });
-for (const [ua, os, tag] of [
-  ['Linux x86_64', 'Linux', 'new beta'],
-  ['Windows NT 10.0', 'Windows', 'previous'],
-  ['Macintosh', 'macOS', 'older'],
-]) {
-  test('automatic selection and switching from ' + os, async ({ browser, baseURL }) => {
-    const page = await browser.newPage({ userAgent: ua, baseURL });
-    const releases = ['rift-linux.AppImage', 'rift-win64.zip', 'Rift.dmg'].map((name, i) => ({
-      tag_name: 'rift-' + ['new', 'previous', 'older'][i],
-      published_at: '2026-01-0' + (3 - i),
-      prerelease: i === 0,
-      body: 'Notes ' + i,
-      assets: [
-        {
-          name,
-          browser_download_url: 'https://github.com/arthur-devv/rift/releases/download/tag/' + name,
-        },
-      ],
-    }));
-    await page.route('https://api.github.com/**', (route) => route.fulfill({ json: releases }));
-    await page.goto('./');
-    await expect(page.locator('#primary')).toHaveText('Download for ' + os);
-    if (os === 'Windows')
-      await expect(page.locator('#primary')).toHaveAttribute('href', '#download');
-    await expect(page.locator('#version')).toHaveText(tag + ' · Release notes');
-    await page.locator('#version').click();
-    const dialog = page.getByRole('dialog');
-    for (const [i, system] of ['macOS', 'Windows', 'Linux'].entries()) {
-      await dialog.getByRole('button', { name: system }).click();
-      await expect(dialog.locator('#status')).toHaveText(
-        system + ' · ' + ['older', 'previous', 'new beta'][i],
-      );
-      await expect(dialog.locator('#notes')).toHaveText('Notes ' + (2 - i));
-      await expect(dialog.locator('#files a')).toHaveAttribute(
-        'href',
-        releases[2 - i].assets[0].browser_download_url,
-      );
-    }
-    await page.close();
-  });
-}
 test('mobile navigation and free support links', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.route('https://api.github.com/**', (r) => r.fulfill({ json: [] }));
@@ -257,8 +286,8 @@ test('mobile navigation and free support links', async ({ page }) => {
     donations.length,
   );
   await page.locator('.platforms').getByText('macOS').click();
-  await expect(page.locator('#files')).toHaveText('macOS · Coming Soon');
-  await expect(page.locator('dialog')).toBeInViewport();
+  await expect(page.locator('#primary')).toHaveText('Coming soon');
+  await expect(page.locator('#primary')).toBeInViewport();
 });
 test('game pages separate installer support from upstream project builds', async ({ page }) => {
   await page.goto('discover/');
@@ -288,27 +317,9 @@ test('game pages separate installer support from upstream project builds', async
   }
 });
 
-test('Windows shows the warning and recommends setup even when ZIP is first', async ({ page }) => {
-  const assets = ['Rift_0.4.0_x64-portable.zip', 'Rift_0.4.0_x64-setup.exe'].map((name) => ({
-    name,
-    browser_download_url:
-      'https://github.com/arthur-devv/rift/releases/download/rift-v0.4.0/' + name,
-  }));
-  await page.route('https://api.github.com/**', (route) =>
-    route.fulfill({ json: [{ tag_name: 'rift-v0.4.0', published_at: '2026-12-01', assets }] }),
-  );
+test('the emulation section names the limits on Windows', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByText(/On Linux, Rift installs emulators for 22 consoles/)).toContainText(
     'On Windows, it installs only DuckStation, melonDS and xemu automatically',
   );
-  await page.locator('.platforms').getByText('Windows').click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText(/experimental and unsigned/)).toBeVisible();
-  const links = dialog.locator('#files a');
-  await expect(links.first()).toContainText('Installer (recommended)');
-  await expect(links.first()).toHaveAttribute('href', assets[1].browser_download_url);
-  await expect(links.last()).toContainText('Portable ZIP');
-  await expect(links.last()).toHaveAttribute('href', assets[0].browser_download_url);
-  await dialog.getByRole('button', { name: 'Linux' }).click();
-  await expect(dialog.getByText(/experimental and unsigned/)).toBeHidden();
 });

@@ -21,7 +21,7 @@ RULES = [
     (r"rift/ui/src/bindings\.ts$", ("ui", "desktop")),
     (r"rift/ui/package(-lock)?\.json$", ("ui", "package")),
     (r"rift/ui/", ("ui",)),
-    (r"rift/(package\.sh|licences\.py|(?:test_)?sign_updates\.py)$", ("package",)),
+    (r"rift/(package\.sh|appimage\.sh|licences\.py|(?:test_)?sign_updates\.py)$", ("package",)),
     (r"rift/\.gitignore$", ()),
     (r"supabase/", ("accounts",)),
     (r"(CMakeLists\.txt$|cmake/|desktop/|tests/installed_smoke\.py$)", ("qt", "qt_package")),

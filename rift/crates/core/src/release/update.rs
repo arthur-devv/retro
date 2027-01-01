@@ -1,4 +1,4 @@
-//! Only official packages opt in. No paths, commands or download URLs from IPC.
+//! Only official packages opt in. An AppImage is replaced as a whole. No paths, commands or download URLs from IPC.
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -10,6 +10,7 @@ use sha2::{Digest, Sha256};
 use tempfile::NamedTempFile;
 use url::Url;
 
+use crate::appimage;
 use crate::emulators::releases::fetch;
 use crate::network::Network;
 #[cfg(windows)]
@@ -23,7 +24,11 @@ const PLATFORM: &str = if cfg!(windows) {
     "linux-x86_64"
 };
 
+/// An AppImage has updates of its own, because it brings its libraries.
+const IMAGE: &str = "linux-x86_64-appimage";
+
 pub(super) struct Target {
+    platform: &'static str,
     path: PathBuf,
     original: Handle,
     key: [u8; 32],
@@ -39,11 +44,12 @@ impl Target {
         )) {
             return None;
         }
-        let path = std::env::current_exe().ok()?;
+        let path = appimage::program().ok()?;
         if path.starts_with("/usr") || path.starts_with("/app") || path.starts_with("/nix/store") {
             return None;
         }
         Some(Self {
+            platform: if appimage::inside() { IMAGE } else { PLATFORM },
             original: Handle::from_path(&path).ok()?,
             path,
             key: public_key(),
@@ -55,11 +61,17 @@ fn public_key() -> [u8; 32] {
     std::array::from_fn(|i| u8::from_str_radix(&KEY[2 * i..2 * i + 2], 16).expect("release key"))
 }
 
-fn verify<'a>(data: &'a [u8], key: &[u8], version: &str, beta: bool) -> Result<&'a [u8], String> {
+fn verify<'a>(
+    data: &'a [u8],
+    key: &[u8],
+    platform: &str,
+    version: &str,
+    beta: bool,
+) -> Result<&'a [u8], String> {
     let (signature, program) = data.split_at_checked(64).ok_or("Incomplete Rift update.")?;
     let channel = if beta { "beta" } else { "stable" };
     let message = format!(
-        "rift-update-v1\n{version}\n{channel}\n{PLATFORM}\n{:x}\n",
+        "rift-update-v1\n{version}\n{channel}\n{platform}\n{:x}\n",
         Sha256::digest(program)
     );
     UnparsedPublicKey::new(&ED25519, key)
@@ -80,8 +92,9 @@ impl Target {
     ) -> Result<NamedTempFile, String> {
         let target = self.path.clone();
         let key = self.key;
+        let platform = self.platform;
         let url = format!(
-            "https://github.com/arthur-devv/rift/releases/download/rift-v{version}/rift-{version}-{PLATFORM}.update"
+            "https://github.com/arthur-devv/rift/releases/download/rift-v{version}/rift-{version}-{platform}.update"
         );
         let transfer = async {
             let mut reply = fetch(
@@ -99,12 +112,12 @@ impl Target {
             }
             Ok(data)
         };
-        let data = tokio::time::timeout(Duration::from_secs(300), transfer)
+        let data = tokio::time::timeout(Duration::from_secs(1200), transfer)
             .await
             .map_err(|_| "Rift update timed out.")??;
         let version = version.to_owned();
         tokio::task::spawn_blocking(move || {
-            let program = verify(&data, &key, &version, beta)?;
+            let program = verify(&data, &key, platform, &version, beta)?;
             stage(&target, program).map_err(|e| format!("Cannot write the Rift update: {e}"))
         })
         .await
@@ -190,15 +203,16 @@ mod tests {
     fn rejects_corruption_wrong_key_version_and_channel() {
         let (key, mut data) = signed();
         assert_eq!(
-            verify(&data, &key, "999.0.0", false).unwrap(),
+            verify(&data, &key, PLATFORM, "999.0.0", false).unwrap(),
             b"next build"
         );
-        assert!(verify(&data, &public_key(), "999.0.0", false).is_err());
-        assert!(verify(&data, &key, "999.0.1", false).is_err());
-        assert!(verify(&data, &key, "999.0.0", true).is_err());
-        assert!(verify(&data[..12], &key, "999.0.0", false).is_err());
+        assert!(verify(&data, &public_key(), PLATFORM, "999.0.0", false).is_err());
+        assert!(verify(&data, &key, PLATFORM, "999.0.1", false).is_err());
+        assert!(verify(&data, &key, PLATFORM, "999.0.0", true).is_err());
+        assert!(verify(&data, &key, IMAGE, "999.0.0", false).is_err());
+        assert!(verify(&data[..12], &key, PLATFORM, "999.0.0", false).is_err());
         data[64] ^= 1;
-        assert!(verify(&data, &key, "999.0.0", false).is_err());
+        assert!(verify(&data, &key, PLATFORM, "999.0.0", false).is_err());
     }
 
     #[cfg(any(windows, target_os = "linux"))]
@@ -274,6 +288,7 @@ mod tests {
                 Box::new(move |text| tx.send(text).unwrap()),
             );
             Arc::get_mut(&mut releases).unwrap().target = Some(Target {
+                platform: PLATFORM,
                 original: Handle::from_path(&path).unwrap(),
                 path: path.clone(),
                 key,

@@ -12,6 +12,7 @@ use regex::Regex;
 use regex::bytes::Regex as Bytes;
 
 use super::builds::System;
+use crate::appimage::Outside;
 use crate::titles::folded;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,7 +109,7 @@ pub fn parse_glibc(text: &str) -> Option<(u32, u32)> {
 pub fn own_glibc() -> Option<(u32, u32)> {
     static OWN: LazyLock<Option<(u32, u32)>> = LazyLock::new(|| {
         let mut command = std::process::Command::new("getconf");
-        let output = command.arg("GNU_LIBC_VERSION").output().ok()?;
+        let output = command.outside().arg("GNU_LIBC_VERSION").output().ok()?;
         parse_glibc(&String::from_utf8_lossy(&output.stdout))
     });
     *OWN
