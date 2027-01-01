@@ -16,7 +16,7 @@ Releases of Rift and the catalogue do not wait for each other. Without the servi
 You need a Debian 12 or 13 server, x86-64 or ARM64, with systemd. The service only calls out, over HTTPS, to `api.github.com`, `raw.githubusercontent.com` and the Supabase project. **Forward no port for it.** systemd forbids it to open one.
 
 1. **Create the tables.** Run [`20270104000000_catalogue.sql`](../supabase/migrations/20270104000000_catalogue.sql) in Supabase's SQL editor, or `supabase db push --remote`.
-2. **Make a GitHub token** for the service alone: a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with **Public repositories** and no permissions.
+2. **Make a GitHub token** for the service alone: a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with **Public repositories** and no permissions. Note when it expires: after that the log says that GitHub does not accept the token, and the list stays as it is.
 3. **Download the service** from the newest run of [Catalogue service](https://github.com/arthur-devv/rift/actions/workflows/catalogue-service.yml) on `main`, and install it. It asks for the GitHub token and makes the key for the database itself.
 
    ```sh
@@ -34,7 +34,7 @@ You need a Debian 12 or 13 server, x86-64 or ARM64, with systemd. The service on
 
 5. When the first search is done, set the repository variable `CATALOGUE_SOURCE` to `supabase`. The workflow then takes the list from the database and searches only when the service is away.
 
-To update, do step 3 again. It goes on where it was. To remove it:
+To update, do step 3 again. It goes on where it was. For a new GitHub token, first run `sudo rm /etc/rift-catalogue/github-token`. To remove the service:
 
 ```sh
 sudo systemctl disable --now rift-catalogue
@@ -46,7 +46,7 @@ To take its right to write away, run `delete from private.catalogue_writer;`.
 ## Watch it
 
 ```sh
-journalctl -fu rift-catalogue
+sudo journalctl -fu rift-catalogue
 sudo STATE_DIRECTORY=/var/lib/private/rift-catalogue rift-catalogue status
 ```
 
