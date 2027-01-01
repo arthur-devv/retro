@@ -27,7 +27,7 @@ const links = [
     <meta name="description" content={description} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta name="theme-color" content="#080912" />
+    <meta name="theme-color" content="#090b13" />
     <link rel="icon" href={base + 'logo.svg'} />
     {Astro.site && <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />}
   </head>
@@ -38,7 +38,7 @@ const links = [
     <header>
       <div class="wrap top">
         <a class="brand" href={base}>
-          <img src={base + 'logo.svg'} width="42" height="42" alt="" />
+          <img src={base + 'logo.svg'} width="34" height="34" alt="" />
           Rift
         </a>
         <nav id="nav">
@@ -77,15 +77,20 @@ const links = [
       <slot />
     </main>
     <footer class="wrap">
-      <a class="brand" href={base}>
-        <img src={base + 'logo.svg'} width="32" height="32" alt="" />
-        Rift
-      </a>
-      <a href={base + '#support'}>Support Rift</a>
-      <a href={repo}>GitHub</a>
-      {discord && <a href={discord}>Discord</a>}
-      <a href={docs}>Documentation</a>
-      <a href={repo + '/blob/main/docs/ASSET-OWNERSHIP.md'}>Artwork credits</a>
+      <div>
+        <a class="brand" href={base}>
+          <img src={base + 'logo.svg'} width="28" height="28" alt="" />
+          Rift
+        </a>
+        <p>Rift includes no games. Bring your own copies and any required firmware.</p>
+      </div>
+      <div class="foot-links">
+        <a href={base + '#support'}>Support Rift</a>
+        <a href={repo}>GitHub</a>
+        <a href={discord}>Discord</a>
+        <a href={docs}>Documentation</a>
+        <a href={repo + '/blob/main/docs/ASSET-OWNERSHIP.md'}>Artwork credits</a>
+      </div>
     </footer>
     <script>
       const toggle = document.querySelector<HTMLButtonElement>('.toggle')!;
