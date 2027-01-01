@@ -202,7 +202,11 @@ Open a project in **Discover** and choose **Write a review**. Say how it runs: *
 
 ### New versions of Rift
 
-With **Check for updates daily** on, Rift also asks GitHub once a day whether there is a newer Rift, and says so once. **Settings → About Rift** then opens its release page. Rift never replaces itself: [install the new version](INSTALL.md) when it suits you. An installed beta is also told about new betas.
+**Settings → Downloads → Update Rift automatically** checks GitHub when Rift starts and once an hour while it stays open. Official Linux and Windows packages enable this by default unless you previously turned off daily checks. A beta receives newer betas and stable versions. A stable version only receives stable releases.
+
+Rift verifies the update signature and replaces its executable in the same folder. Keep playing and reopen Rift when convenient. **About Rift** shows the running version and whether an update is ready. This does not install games or emulators. If you turn automatic updates off, **Check for updates daily** can still tell you about releases. **Check for updates** checks immediately and installs a newer Rift only if automatic updates are enabled.
+
+If the update is unavailable, fails verification or cannot be written, use the [manual installation steps](INSTALL.md). A system package should be updated through its package manager.
 
 ## Command line
 

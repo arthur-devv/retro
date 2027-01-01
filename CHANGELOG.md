@@ -1,5 +1,9 @@
 # Release notes
 
+## Rift v0.7.0 (public beta)
+
+- **Automatic Rift updates.** Official Linux and Windows packages check for signed updates at startup and hourly while open. The new version runs the next time you open Rift. Change this under **Settings → Downloads**. Users on 0.6.0 or earlier need one manual upgrade.
+
 ## Rift v0.6.0 (public beta)
 
 - **Refresh emulator detection.** Select **Check for updates** to find emulators you installed while Rift was open. On Windows, select **Installation folder** under a missing manual emulator to create and open the folder Rift checks.
@@ -66,7 +70,7 @@ The first public build of the new app, in Rust and Tauri. It installs beside Ret
 - **Guided installs** of native versions, with checked downloads and save backups.
 - **It is a beta.** Expect bugs, and back up your settings and saves first. Backing up emulator saves is not there yet. [Known limits](docs/ARCHITECTURE.md#known-limits)
 
-## Unreleased
+## Rift v0.7.0 (public beta)
 
 ### New
 

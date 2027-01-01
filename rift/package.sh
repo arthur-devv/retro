@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 # Made-up ratings are for working on the design only.
 unset VITE_SAMPLES
 npm --prefix ui run build
-cargo build --locked --release -p rift --features custom-protocol
+cargo build --locked --release -p rift --features custom-protocol,self-update
 
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
 name="rift-$version-linux-x86_64"

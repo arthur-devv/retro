@@ -22,7 +22,7 @@ try {
         Invoke-Checked cargo @('test','--locked','--target',$target,'-p','rift-core','--lib','--test','windows')
         Invoke-Checked cargo @('test','--locked','--target',$target,'-p','rift')
     }
-    Invoke-Checked cargo @('build','--locked','--release','--target',$target,'-p','rift','--features','custom-protocol')
+    Invoke-Checked cargo @('build','--locked','--release','--target',$target,'-p','rift','--features','custom-protocol,self-update')
     Invoke-Checked python @('-X','utf8','licences.py',$target,'target/THIRD-PARTY-LICENCES.txt')
     Push-Location desktop
     try {

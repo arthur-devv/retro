@@ -1,0 +1,61 @@
+"""Make signed Rift update assets from the two verified release archives."""
+import argparse
+import hashlib
+from pathlib import Path
+import subprocess
+import tarfile
+import tempfile
+import tomllib
+import zipfile
+
+ROOT = Path(__file__).resolve().parent
+PUBLIC_KEY = ROOT / "crates/core/src/release/public-key.hex"
+LIMIT = 128 * 1024 * 1024 - 64
+
+
+def sign(key, version, channel, platform, program):
+    if not 0 < len(program) <= LIMIT:
+        raise ValueError("Invalid executable size")
+    digest = hashlib.sha256(program).hexdigest()
+    message = f"rift-update-v1\n{version}\n{channel}\n{platform}\n{digest}\n".encode()
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "message"
+        path.write_bytes(message)
+        signature = subprocess.check_output([
+            "openssl", "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", path,
+        ])
+    if len(signature) != 64:
+        raise ValueError("Expected an Ed25519 signature")
+    return signature + program
+
+
+def package(folder, key):
+    workspace = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]
+    version = workspace["package"]["version"]
+    channel = workspace["metadata"]["release"]["channel"]
+    public = subprocess.check_output(["openssl", "pkey", "-in", key, "-pubout", "-outform", "DER"])
+    if public != bytes.fromhex("302a300506032b6570032100" + PUBLIC_KEY.read_text().strip()):
+        raise ValueError("The key does not match Rift's pinned update key")
+    stem = f"rift-{version}-linux-x86_64"
+    with tarfile.open(folder / f"{stem}.tar.gz", "r:gz") as archive:
+        member = archive.getmember(f"{stem}/bin/rift")
+        if not member.isfile():
+            raise ValueError("Expected a regular Linux executable")
+        linux = archive.extractfile(member).read(LIMIT + 1)
+    with zipfile.ZipFile(folder / f"Rift_{version}_x64-portable.zip") as archive:
+        with archive.open("portable/rift.exe") as stream:
+            windows = stream.read(LIMIT + 1)
+    if not linux.startswith(b"\x7fELF") or not windows.startswith(b"MZ"):
+        raise ValueError("Unexpected program format")
+    for platform, program in (("linux-x86_64", linux), ("windows-x86_64", windows)):
+        asset = folder / f"rift-{version}-{platform}.update"
+        asset.write_bytes(sign(key, version, channel, platform, program))
+        print(asset)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path, help="directory of verified release archives")
+    parser.add_argument("--key", type=Path, required=True, help="private Ed25519 PEM file")
+    args = parser.parse_args()
+    package(args.folder, args.key)

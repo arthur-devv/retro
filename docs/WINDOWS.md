@@ -137,5 +137,6 @@ on `main`. The workflow runs tests on a Windows runner and stages the
    gh release upload rift-vVERSION Rift_VERSION_x64-setup.exe Rift_VERSION_x64-portable.zip SHA256SUMS-windows --repo arthur-devv/rift
    ```
 
-4. Check both Windows downloads against the recorded hashes, then update
+4. [Sign and attach the automatic updates](ARCHITECTURE.md#signing-automatic-updates) before publishing.
+5. Check both Windows downloads against the recorded hashes, then update
    the README and the release notes with any remaining limitations. Keep the tested binaries unchanged.

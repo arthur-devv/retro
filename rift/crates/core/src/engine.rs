@@ -834,7 +834,7 @@ impl Engine {
     /// runtime.
     pub fn begin(&self) {
         self.emulators.begin();
-        if self.emulators.auto_check() {
+        if self.emulators.auto_check() || self.releases.view().automatic {
             self.releases.begin();
         }
         self.ports.begin(self.emulators.auto_check());
@@ -848,6 +848,7 @@ impl Engine {
 
     /// Rift is quitting. Blocks until nothing is left half done.
     pub fn shut_down(&self) {
+        self.releases.shut_down();
         self.projects.shut_down();
         self.ports.shut_down();
         self.emulators.shut_down();

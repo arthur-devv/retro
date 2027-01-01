@@ -555,6 +555,11 @@ pub async fn restore_game(rift: Rift<'_>, game: String, backup: String) -> Resul
     rift.restore_game(&game, &backup).await
 }
 
+#[tauri::command]
+pub async fn set_automatic_rift(rift: Rift<'_>, on: bool) -> Result<(), String> {
+    rift.releases_of_rift().set_automatic(on)
+}
+
 /// Look for a newer Rift.
 #[tauri::command]
 pub async fn check_release(rift: Rift<'_>) -> Result<(), String> {
