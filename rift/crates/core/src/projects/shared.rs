@@ -104,6 +104,8 @@ pub fn pack(index: &Index, before: Option<Catalogue>) -> Result<Vec<u8>, String>
     let seen = index.seen().map_err(|e| e.to_string())?;
     let projects = entries(index)?.into_iter();
     let mut projects: BTreeMap<u64, Entry> = projects.map(|e| (e.repository.id, e)).collect();
+    // Who starts with this still hears of later changes in the database.
+    let revision = before.as_ref().map_or(0, |c| c.revision);
     for old in before.into_iter().flat_map(|c| c.projects) {
         let id = old.repository.id;
         match projects.get_mut(&id) {
@@ -115,7 +117,7 @@ pub fn pack(index: &Index, before: Option<Catalogue>) -> Result<Vec<u8>, String>
     }
     write(&Catalogue {
         format: FORMAT,
-        revision: 0,
+        revision,
         projects: projects.into_values().collect(),
     })
 }
@@ -245,6 +247,24 @@ fn read_changes(bytes: &[u8], revision: u64) -> Result<Changes, String> {
         }
     }
     Ok(changes)
+}
+
+/// How many seconds ago the service said that it is there.
+pub async fn last_heard(network: &dyn Network, project: &Project) -> Result<i64, String> {
+    let url = format!("{}/rest/v1/catalogue_status?select=updated_at", project.url);
+    let url = Url::parse(&url).map_err(|e| e.to_string())?;
+    let headers = vec![("apikey", project.key.clone())];
+    let wait = Duration::from_secs(30);
+    let bytes = match ask(network, url, headers, 10_000, wait).await {
+        Ok((200, bytes)) => bytes,
+        Ok((status, _)) => return Err(format!("The catalogue's database answered {status}.")),
+        Err(why) => return Err(crate::emulators::releases::explain(why, "Supabase")),
+    };
+    let rows: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
+    let last = rows[0]["updated_at"].as_str().unwrap_or_default();
+    let last = chrono::DateTime::parse_from_rfc3339(last)
+        .map_err(|_| "The service has never been there.".to_owned())?;
+    Ok(chrono::Utc::now().timestamp() - last.timestamp())
 }
 
 /// The whole database as the file that Rift starts with.

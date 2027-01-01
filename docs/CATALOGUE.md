@@ -13,12 +13,11 @@ Releases of Rift and the catalogue do not wait for each other. Without the servi
 
 ## Set it up
 
-You need a Debian 12 or 13 server, x86-64 or ARM64, that can reach the internet. It needs no open port.
+You need a Debian 12 or 13 server, x86-64 or ARM64, with systemd. The service only calls out, over HTTPS, to `api.github.com`, `raw.githubusercontent.com` and the Supabase project. **Forward no port for it.** systemd forbids it to open one.
 
-1. **Create the tables.** Run [`20270104000000_catalogue.sql`](../supabase/migrations/20270104000000_catalogue.sql) in Supabase's SQL editor, or `supabase db push`.
+1. **Create the tables.** Run [`20270104000000_catalogue.sql`](../supabase/migrations/20270104000000_catalogue.sql) in Supabase's SQL editor, or `supabase db push --remote`.
 2. **Make a GitHub token** for the service alone: a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with **Public repositories** and no permissions.
-3. **Make a secret key** for the service alone under **Project Settings → API Keys** in Supabase. It can change everything in the project, so it belongs on the server only.
-4. **Download the service** from the newest run of [Catalogue service](https://github.com/arthur-devv/rift/actions/workflows/catalogue-service.yml) on `main`, and install it. It asks for the two secrets.
+3. **Download the service** from the newest run of [Catalogue service](https://github.com/arthur-devv/rift/actions/workflows/catalogue-service.yml) on `main`, and install it. It asks for the GitHub token and makes the key for the database itself.
 
    ```sh
    sha256sum -c SHA256SUMS
@@ -26,9 +25,23 @@ You need a Debian 12 or 13 server, x86-64 or ARM64, that can reach the internet.
    sudo ./rift-catalogue-x86_64/install.sh
    ```
 
-5. When the first search is done, set the repository variable `CATALOGUE_SOURCE` to `supabase`. The workflow then takes the list from the database and no longer searches.
+4. **Let it write.** The installer ends with the fingerprint of its key. Run this in the SQL editor with that fingerprint:
 
-To update, do step 4 again. It goes on where it was.
+   ```sql
+   insert into private.catalogue_writer (key_hash) values ('FINGERPRINT')
+   on conflict (only_one) do update set key_hash = excluded.key_hash;
+   ```
+
+5. When the first search is done, set the repository variable `CATALOGUE_SOURCE` to `supabase`. The workflow then takes the list from the database and searches only when the service is away.
+
+To update, do step 3 again. It goes on where it was. To remove it:
+
+```sh
+sudo systemctl disable --now rift-catalogue
+sudo rm -r /etc/systemd/system/rift-catalogue.service /usr/local/bin/rift-catalogue /etc/rift-catalogue /var/lib/private/rift-catalogue
+```
+
+To take its right to write away, run `delete from private.catalogue_writer;`.
 
 ## Watch it
 
@@ -37,14 +50,21 @@ journalctl -fu rift-catalogue
 sudo STATE_DIRECTORY=/var/lib/private/rift-catalogue rift-catalogue status
 ```
 
-Anyone can read the progress from the table `catalogue_status`. When `updated_at` is old while `state` is `searching`, the service has stopped.
+`status` ends with 0 when all is well and with 1 otherwise, for a monitor of your own.
+
+- **On the server:** systemd starts it with the system, and again ten seconds after a crash. When it hangs, its watchdog restarts it.
+- **From outside:** it writes to the table `catalogue_status` at least every five minutes, which anyone can read. When that is two hours old, the workflow searches instead and its scheduled run fails, so GitHub sends an email.
+
+## When the server is off
+
+Rift and the website never ask it for anything. Rift reads from Supabase and from the published file, and the website is made of files. The list only stops growing until the workflow takes over, within six hours.
 
 ## How it works
 
-- **Nothing is lost.** Everything is in `/var/lib/rift-catalogue`: what was found, which searches are done and what the database has. Stopped at any point, it goes on there. What is sent twice changes nothing. If that folder is lost, it starts from the published file.
+- **Nothing is lost.** A change reaches the database whole or not at all, and rows are never deleted. When more than a tenth of the projects would go at once, nothing is sent. Its place is in `/var/lib/rift-catalogue`: what was found, which searches are done and what the database has. Stopped at any point, it goes on there. What is sent twice changes nothing. If that folder is lost, it starts from the published file.
 - **Only what changed.** Each known project is asked about in groups of 100. Only those with a new release, a push or another name are read in full.
 - **GitHub's limits.** Searches, code searches and everything else have allowances of their own, and using up one does not hold back the others. When GitHub asks for a pause, everything pauses for that long. After trouble it tries again after one to five minutes.
 - **What is listed.** A project has to be about a game and have a build for Linux or Windows. Forks without work of their own are skipped. A project that is deleted, or no longer fits, stays as an empty row, so that Rift hears of it. Archived projects stay and are hidden until you filter for them.
-- **Who may write.** Only the secret key. The list decides nothing about installs: Rift asks GitHub for the release and checksum each time.
+- **Who may write.** Only who has the key of the service. It opens two functions that change the catalogue, and nothing else: no accounts, no reviews. Supabase's secret key is not needed, and the service refuses it. The list decides nothing about installs: Rift asks GitHub for the release and checksum each time.
 
 `REST_SECONDS` sets the pause after a whole search, 1800 by default.

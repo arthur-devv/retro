@@ -208,16 +208,21 @@ test("every table in public has Row Level Security, and no function is open to s
   const open = await db.query("select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity");
   assert.deepEqual(open.rows, []);
   const callable = await db.query(`select p.proname from pg_proc p where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
-    and has_function_privilege('anon', p.oid, 'execute')`);
-  assert.deepEqual(callable.rows, []);
+    and has_function_privilege('anon', p.oid, 'execute') order by 1`);
+  // These two want the key of the service.
+  assert.deepEqual(callable.rows.map((r) => r.proname), ["catalogue_progress", "catalogue_put"]);
 });
 
-/** Ask with the secret key. */
-const service = (sql, values = []) =>
+/** Ask as the service does: with the publishable key and its own. */
+const KEY = "a-long-random-key";
+const service = (sql, values = [], key = KEY) =>
   db.transaction(async (tx) => {
-    await tx.exec("set local role service_role");
+    await tx.query("select set_config('request.headers', $1, true)", [JSON.stringify(key ? { "x-catalogue-key": key } : {})]);
+    await tx.exec("set local role anon");
     return (await tx.query(sql, values)).rows;
   });
+const allow = () =>
+  db.query("insert into private.catalogue_writer (key_hash) values (encode(sha256(convert_to($1, 'UTF8')), 'hex'))", [KEY]);
 const project = (id, more = {}, checked = 10) => ({
   id, node: `R_${id}`, released: "2027", checked, repository: { id, name: `someone/star-${id}`, about: "Star", ...more },
 });
@@ -227,20 +232,29 @@ const since = (revision) =>
   as(null, "select id, repository, revision from catalogue where revision > $1 order by revision", [revision]);
 
 test("only the service writes the catalogue, and everyone reads it", async () => {
+  const closed = /not_the_catalogue_service/;
+  await assert.rejects(put(project(1)), closed, "nobody writes before a key is set");
+  await allow();
+  for (const wrong of [null, "", "another-key", KEY + " "])
+    for (const call of ["catalogue_put('[]')", "catalogue_progress('{}')"])
+      await assert.rejects(service(`select ${call}`, [], wrong), closed);
   assert.equal(await put(project(1), project(2)), 2);
   assert.deepEqual((await since(0)).map((r) => Number(r.id)), [1, 2]);
   for (const who of [null, ANN]) {
-    await refused(who, "select catalogue_put('[]')", [], DENIED);
-    await refused(who, "select catalogue_progress('{}')", [], DENIED);
-    await refused(who, "select nextval('catalogue_revision')", [], DENIED);
+    await refused(who, "select catalogue_put('[]')", [], who ? DENIED : closed);
+    await refused(who, "select nextval('private.catalogue_revision')", [], DENIED);
+    await refused(who, "select * from private.catalogue_writer", [], DENIED);
     await refused(who, "update catalogue set released = ''", [], DENIED);
     await refused(who, "delete from catalogue", [], DENIED);
     await refused(who, "insert into catalogue_status (state) values ('waiting')", [], DENIED);
   }
-  await assert.rejects(service("delete from catalogue"), DENIED, "nothing is ever deleted");
+  // The key opens nothing else.
+  for (const sql of ["delete from catalogue", "update catalogue set node = ''", "delete from reviews", "update profiles set bio = 'x'", "delete from profiles"])
+    await assert.rejects(service(sql), DENIED);
 });
 
 test("only what changed gets a new revision", async () => {
+  await allow();
   await put(project(1), project(2), project(3));
   const last = Number((await since(0)).at(-1).revision);
   assert.equal(await put(project(1), project(2, { about: "New" }, 20), project(3, {}, 20)), 1);
@@ -255,6 +269,7 @@ test("only what changed gets a new revision", async () => {
 });
 
 test("a wrong project is refused with everything sent beside it", async () => {
+  await allow();
   for (const wrong of [
     { ...project(5), repository: { id: 6, name: "a/b" } },
     { ...project(5), repository: { id: 5, name: "a/b/c" } },
@@ -266,6 +281,7 @@ test("a wrong project is refused with everything sent beside it", async () => {
 });
 
 test("the progress is one row that everyone can read", async () => {
+  await allow();
   const say = (found) =>
     service("select catalogue_progress($1)", [
       JSON.stringify({ state: "searching", note: "", searches: 40, done: 2, looked_at: 9, found, published: 3, began: 100 }),

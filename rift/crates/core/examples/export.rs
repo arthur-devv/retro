@@ -1,10 +1,11 @@
 //! Writes the central catalogue as the file Rift starts with:
 //! `export <projects.json.gz> [published]`. Needs only the public key. Fails
-//! when a fifth of the published projects would be lost.
+//! when a fifth of the published projects would be lost, or when the service
+//! that fills it was not heard of for two hours.
 
 use rift_core::account::Project;
 use rift_core::network::Https;
-use rift_core::projects::shared::{export, unpack};
+use rift_core::projects::shared::{export, last_heard, unpack};
 
 #[tokio::main]
 async fn main() {
@@ -16,6 +17,13 @@ async fn main() {
         known.projects.len()
     });
     let project = Project::current().expect("there is a database");
+    let age = last_heard(&Https::default(), &project)
+        .await
+        .expect("the database answers");
+    assert!(
+        age < 2 * 60 * 60,
+        "the service was last heard of {age} s ago"
+    );
     let packed = export(&Https::default(), &project)
         .await
         .expect("the database answers");

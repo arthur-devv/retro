@@ -929,8 +929,9 @@ impl Manager {
     async fn take_catalogue(&self, age: i64) -> Result<bool, String> {
         let _turn = self.fetching.lock().await;
         let old = (Utc::now().timestamp() - self.state().known.fetched).abs();
-        // Now and then the whole of it, should a change have been missed.
-        if self.state().known.revision > 0 && old < 7 * DAY {
+        // Once a day the whole file, which also has what was found while the
+        // service was away.
+        if self.state().known.revision > 0 && old < DAY {
             match self.take_changes().await {
                 Ok(some) => return Ok(some),
                 Err(why) => log::warn!("{why}"),

@@ -18,10 +18,13 @@ use url::Url;
 
 use super::index::Index;
 use super::shared;
+use crate::account::Project;
 use crate::network::{Network, Request, Sent};
 
 /// How many projects are sent at once.
 const BATCH: usize = 100;
+/// As many may always go at once.
+const FEW: usize = 50;
 const PATIENCE: Duration = Duration::from_secs(60);
 
 /// How far the search is, for everyone to read.
@@ -38,36 +41,35 @@ pub struct Progress {
     pub began: i64,
 }
 
-/// The database, with the key that may write.
+/// The database, with the key that may write the catalogue and nothing else.
 pub struct Central {
     network: Arc<dyn Network>,
-    url: String,
+    project: Project,
     key: String,
 }
 
 impl Central {
-    pub fn new(network: Arc<dyn Network>, url: &str, key: String) -> Result<Self, String> {
-        let parsed = Url::parse(url).map_err(|e| e.to_string())?;
-        if parsed.scheme() != "https" || parsed.path() != "/" {
-            return Err("The address has to be like https://name.supabase.co".into());
+    pub fn new(network: Arc<dyn Network>, project: Project, key: String) -> Result<Self, String> {
+        // One of Supabase's own could do far more than this needs.
+        if key.starts_with("sb_") || key.starts_with("eyJ") {
+            return Err("This is a key of Supabase. The service has one of its own.".into());
         }
-        if key.is_empty() || key.starts_with("sb_publishable_") {
-            return Err("This needs the secret key, not the publishable one.".into());
+        if key.len() < 32 {
+            return Err("The key of the service is too short.".into());
         }
         Ok(Self {
             network,
-            url: url.trim_end_matches('/').into(),
+            project,
             key,
         })
     }
 
     async fn call(&self, function: &str, body: Value) -> Result<(), String> {
-        let url = format!("{}/rest/v1/rpc/{function}", self.url);
-        let mut headers = vec![("apikey", self.key.clone())];
-        // Older keys are tokens, which are wanted here as well.
-        if self.key.starts_with("eyJ") {
-            headers.push(("authorization", format!("Bearer {}", self.key)));
-        }
+        let url = format!("{}/rest/v1/rpc/{function}", self.project.url);
+        let headers = vec![
+            ("apikey", self.project.key.clone()),
+            ("x-catalogue-key", self.key.clone()),
+        ];
         let request = Request {
             url: Url::parse(&url).map_err(|e| e.to_string())?,
             headers,
@@ -175,6 +177,14 @@ impl Ledger {
                 changes.push((*id, String::new(), body));
             }
         }
+        // A few go every day. Many at once are a mistake, here or at GitHub.
+        let gone = changes.iter().filter(|c| c.1.is_empty()).count();
+        let listed = sent.values().filter(|print| !print.is_empty()).count();
+        if gone > FEW && gone > listed / 10 {
+            return Err(format!(
+                "{gone} of {listed} projects would go at once. Nothing was sent."
+            ));
+        }
         Ok(changes)
     }
 }
@@ -208,6 +218,8 @@ mod tests {
     use super::*;
     use crate::network::{Answer, Reply};
 
+    const KEY: &str = "0123456789abcdef0123456789abcdef";
+
     /// Keeps what it is sent, unless it is told to refuse.
     #[derive(Default)]
     struct Database {
@@ -219,7 +231,7 @@ mod tests {
     impl Network for Database {
         fn get(&self, request: Request) -> Answer<'_> {
             assert_eq!(request.url.path(), "/rest/v1/rpc/catalogue_put");
-            assert!(request.headers.contains(&("apikey", "sb_secret_x".into())));
+            assert!(request.headers.contains(&("x-catalogue-key", KEY.into())));
             let body: Value = serde_json::from_slice(&request.send.unwrap().body).unwrap();
             let entries = body["entries"].as_array().unwrap().iter();
             let entries = entries.map(|e| (e["id"].as_u64().unwrap(), e["repository"].is_object()));
@@ -278,9 +290,14 @@ mod tests {
             keep(&mut index, id, "Star recomp", true);
         }
         let database = Arc::new(Database::default());
-        let new = |key: &str| Central::new(database.clone(), "https://x.supabase.co", key.into());
-        assert!(new("sb_publishable_x").is_err() && new("").is_err());
-        let central = new("sb_secret_x").unwrap();
+        let project = Project {
+            url: "https://x.supabase.co".into(),
+            key: "sb_publishable_x".into(),
+        };
+        let new = |key: &str| Central::new(database.clone(), project.clone(), key.into());
+        let supabase = format!("sb_secret_{KEY}");
+        assert!(new(&supabase).is_err() && new("").is_err());
+        let central = new(KEY).unwrap();
         let open = || Ledger::open(&dir.path().join("sent.db")).unwrap();
         let sizes = || -> Vec<usize> {
             let got = std::mem::take(&mut *database.got.lock().unwrap());
@@ -303,6 +320,14 @@ mod tests {
         let got = std::mem::take(&mut *database.got.lock().unwrap());
         assert_eq!(got, [[(1, true), (2, false)]]);
         assert_eq!(publish(&central, &path, &mut open()).await, Ok(0));
+        assert_eq!(open().published(), 249);
+
+        // Nor does a search that went wrong.
+        for id in 10..=70 {
+            keep(&mut index, id, "", false);
+        }
+        let why = publish(&central, &path, &mut open()).await.unwrap_err();
+        assert!(why.contains("61 of 249"), "{why}");
         assert_eq!(open().published(), 249);
 
         // A lost search does not empty the catalogue.

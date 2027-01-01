@@ -39,6 +39,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       finished: ${{ steps.search.outputs.finished }}
+      copied: ${{ steps.copy.outputs.done }}
     steps:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
@@ -72,14 +73,24 @@ jobs:
         run: |
           mkdir -p index
           cargo build --locked --manifest-path rift/Cargo.toml -p rift-core --example discover --example catalogue --example export
-      # Once the service in `docs/CATALOGUE.md` runs, this only copies.
+      # Once the service in `docs/CATALOGUE.md` runs, this only copies. When
+      # the service was not heard of for a while, this searches instead.
       - name: Take it from the database
+        id: copy
         if: vars.CATALOGUE_SOURCE == 'supabase'
+        shell: bash # Fails when the first of two piped programs does.
         run: |
           mkdir -p out
-          rift/target/debug/examples/export out/projects.json.gz published.json.gz | tee -a "$GITHUB_STEP_SUMMARY"
+          code=0
+          rift/target/debug/examples/export out/projects.json.gz published.json.gz | tee -a "$GITHUB_STEP_SUMMARY" || code=$?
+          if [ "$code" = 0 ]; then
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          else
+            rm -f out/projects.json.gz
+            echo "::warning::The catalogue service or its database is away, so this searches"
+          fi
       - name: Search GitHub
-        if: vars.CATALOGUE_SOURCE != 'supabase'
+        if: steps.copy.outputs.done != 'true'
         id: search
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -93,13 +104,14 @@ jobs:
             *) exit "$code" ;;
           esac
       - name: Keep the place
-        if: always() && vars.CATALOGUE_SOURCE != 'supabase'
+        if: always() && steps.copy.outputs.done != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: index
           key: catalogue-index-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Pack
-        if: vars.CATALOGUE_SOURCE != 'supabase'
+        if: steps.copy.outputs.done != 'true'
+        shell: bash # Fails when the first of two piped programs does.
         run: |
           mkdir -p out
           rift/target/debug/examples/catalogue index/index.db out/projects.json.gz published.json.gz | tee -a "$GITHUB_STEP_SUMMARY"
@@ -108,6 +120,19 @@ jobs:
           name: catalogue
           path: out/projects.json.gz
           retention-days: 7
+
+  # Fails on purpose, so that GitHub writes an email to whoever set this up.
+  health:
+    name: Is the service there?
+    if: vars.CATALOGUE_SOURCE == 'supabase' && github.event_name == 'schedule'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - if: needs.build.outputs.copied != 'true'
+        run: |
+          echo "::error::The catalogue service was not heard of for two hours. See docs/CATALOGUE.md"
+          exit 1
 
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

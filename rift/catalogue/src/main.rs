@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use rift_core::account::Project;
 use rift_core::network::Https;
 use rift_core::projects::discover::{Run, Tally};
 use rift_core::projects::github::{GitHub, Trouble};
@@ -18,6 +19,10 @@ use rift_core::projects::shared;
 const SEND: Duration = Duration::from_secs(10);
 /// How long to rest after everything was looked at, unless told otherwise.
 const REST: u64 = 30 * 60;
+/// The database hears at least this often that the service is there.
+const HEARTBEAT: Duration = Duration::from_secs(5 * 60);
+/// A search that says nothing for this long hangs. GitHub may ask for an hour.
+const HANGS: Duration = Duration::from_secs(90 * 60);
 
 struct Log;
 
@@ -67,7 +72,15 @@ async fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("run") => run(&folder).await,
         Some("status") => match std::fs::read_to_string(folder.join("status.json")) {
-            Ok(text) => println!("{text}"),
+            Ok(text) => {
+                println!("{text}");
+                let file = folder.join("status.json").metadata();
+                let age = file.and_then(|m| m.modified()).ok();
+                let age = age.and_then(|t| t.elapsed().ok()).unwrap_or_default();
+                // For a monitor: 0 is well, 1 is not.
+                let well = age < HEARTBEAT * 2 && !text.contains("\"trouble\"");
+                std::process::exit(i32::from(!well))
+            }
             Err(why) => {
                 eprintln!("{}: {why}", folder.display());
                 std::process::exit(1)
@@ -83,11 +96,8 @@ async fn main() {
 async fn run(folder: &Path) {
     let network = Arc::new(Https::default());
     let github = GitHub::new(network.clone(), needed("GITHUB_TOKEN"));
-    let central = Central::new(
-        network.clone(),
-        &needed("SUPABASE_URL"),
-        needed("SUPABASE_SECRET_KEY"),
-    );
+    let project = Project::current().expect("Rift is built with a database");
+    let central = Central::new(network.clone(), project, needed("CATALOGUE_KEY"));
     let central = central.unwrap_or_else(|why| {
         eprintln!("{why}");
         std::process::exit(2)
@@ -99,7 +109,7 @@ async fn run(folder: &Path) {
     let progress = Shared::default();
 
     let searching = search(&github, &network, &path, rest, &progress);
-    let sending = send(&central, folder, &path, &progress);
+    let sending = send(&central, folder, &path, rest, &progress);
     tokio::select! {
         () = searching => {}
         () = sending => {}
@@ -186,6 +196,18 @@ async fn search(github: &GitHub, network: &Https, path: &Path, rest: Duration, p
     }
 }
 
+/// Without systemd this does nothing.
+fn tell_systemd(what: &str) {
+    #[cfg(unix)]
+    if let Some(path) = std::env::var_os("NOTIFY_SOCKET")
+        && let Ok(socket) = std::os::unix::net::UnixDatagram::unbound()
+    {
+        let _ = socket.send_to(what.as_bytes(), path);
+    }
+    #[cfg(not(unix))]
+    let _ = what;
+}
+
 fn trouble(progress: &mut Progress, why: String) {
     eprintln!("{why}");
     progress.state = "trouble".into();
@@ -193,11 +215,14 @@ fn trouble(progress: &mut Progress, why: String) {
 }
 
 /// Send what was found since the last time, while the search goes on.
-async fn send(central: &Central, folder: &Path, index: &Path, progress: &Shared) {
+async fn send(central: &Central, folder: &Path, index: &Path, rest: Duration, progress: &Shared) {
     let mut ledger = Ledger::open(&folder.join("sent.db")).expect("the state can be written");
     let mut last = Progress::default();
     let mut failed = 0;
     let mut seen = Default::default();
+    let mut told_at = Instant::now();
+    let mut moved = Instant::now();
+    tell_systemd("READY=1");
     loop {
         // After trouble a little longer each time, up to five minutes.
         tokio::time::sleep(SEND * 2u32.pow(failed)).await;
@@ -218,14 +243,25 @@ async fn send(central: &Central, folder: &Path, index: &Path, progress: &Shared)
             p.published = ledger.published();
             p.clone()
         });
+        if now != last {
+            moved = Instant::now();
+        }
+        // Without this for a while, systemd starts the service again.
+        if moved.elapsed() < HANGS.max(rest * 2) {
+            tell_systemd("WATCHDOG=1");
+        }
+        let quiet = now == last && told_at.elapsed() < HEARTBEAT;
         let told = match &sent {
-            Ok(_) if now.state.is_empty() || now == last => Ok(()),
+            Ok(_) if now.state.is_empty() || quiet => Ok(()),
             Ok(_) => central.progress(&now).await,
             Err(why) => Err(why.clone()),
         };
         match told {
             Ok(()) => {
                 failed = 0;
+                if !quiet {
+                    told_at = Instant::now();
+                }
                 last = now.clone();
             }
             Err(why) => {
