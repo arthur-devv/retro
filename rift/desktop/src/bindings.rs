@@ -1,6 +1,7 @@
 //! Keeps `ui/src/bindings.ts` in step with the types that cross to the
 //! interface. After changing one, run `RIFT_BINDINGS=write cargo test`.
 
+use rift_core::account::{AccountStage, Keeping, Profile, Provider, RiftAccount, SignInWays};
 use rift_core::catalogue::*;
 use rift_core::emulators::manager::*;
 use rift_core::emulators::registry::Source;
@@ -113,6 +114,12 @@ fn the_interface_has_the_current_types() {
         FileMatch,
         LostGame,
         LibraryKind,
+        Provider,
+        SignInWays,
+        Keeping,
+        Profile,
+        AccountStage,
+        RiftAccount,
         Snapshot,
         GamesPlace,
         FoundConsole,

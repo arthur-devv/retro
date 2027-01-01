@@ -1,6 +1,7 @@
 //! Rift without a window: the library, progress, emulators, native versions
 //! and running games. The desktop application only adds an interface.
 
+pub mod account;
 pub mod artwork;
 pub mod catalogue;
 pub mod check;

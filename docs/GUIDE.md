@@ -158,6 +158,7 @@ Select the gear at the top right or press the comma key. In Settings, **Q** / **
 | Category | What is there |
 | --- | --- |
 | General | Fullscreen, the application menu, quitting, frame rate over games, and what this computer has |
+| Account | Signing in, your profile and picture, signing out, deleting the account |
 | Appearance | Cover size and portrait covers |
 | Game Library | Sorting, refreshing, adding games, consoles and their emulators, unavailable consoles, moved or renamed games, filters, collections and missing games |
 | Emulation | Fullscreen play, save backups and your emulators |
@@ -165,6 +166,16 @@ Select the gear at the top right or press the comma key. In Settings, **Q** / **
 | Controllers | The connected controller and its buttons |
 | Downloads | Daily update checks, available updates, a new version of Rift and running installs |
 | About Rift | Version, a newer one if there is, release notes and problem reports |
+
+### Rift account
+
+You need no account to find, install and play games. With one you have a public profile, and later a place for your ratings and reviews. Reviews cannot be shared yet, and nothing of your library, saves or progress is sent.
+
+Select the person at the top right, or **Settings → Account**. Sign in with Google or with a code sent to your email address; GitHub is there too when it is switched on. The first time, choose a username. A display name, a picture and a short text are up to you.
+
+- **Everyone can see** your username, display name, picture, text and the day you joined. Your email address is never shown.
+- **Sign out** affects only this computer.
+- **Delete account** removes the profile, picture and sign-in from the server for good. Your games, saves and progress stay.
 
 ### New versions of Rift
 

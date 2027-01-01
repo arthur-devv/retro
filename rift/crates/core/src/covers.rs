@@ -381,6 +381,12 @@ pub fn preview(bytes: &[u8]) -> Option<Picture> {
     })
 }
 
+/// The middle of a picture as a square, for a profile. It is drawn again, so
+/// nothing of the file is left, such as where a photo was taken.
+pub(crate) fn square(bytes: &[u8], side: u32) -> Option<Vec<u8>> {
+    jpeg(&fill(&flatten(&decode_outside(bytes)?), side, side), 88)
+}
+
 /// Art with transparency gets the surface colour behind it.
 fn flatten(art: &DynamicImage) -> RgbImage {
     if !art.color().has_alpha() {

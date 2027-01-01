@@ -493,6 +493,46 @@ matches: Array<FileMatch>, };
 
 export type LibraryKind = "new" | "folders" | "export";
 
+export type Provider = "google" | "github";
+
+export type SignInWays = { google: boolean, github: boolean, email: boolean, };
+
+export type Keeping = "system" | "file" | "memory";
+
+export type Profile = { id: string, username: string, displayName: string, bio: string, 
+/**
+ * Changes with the picture; empty when there is none.
+ */
+picture: string, 
+/**
+ * It belongs to the people who make Rift.
+ */
+official: boolean, 
+/**
+ * When the profile was made.
+ */
+created: string, };
+
+export type AccountStage = "off" | "out" | "waiting" | "loading" | "new" | "in";
+
+export type RiftAccount = { stage: AccountStage, 
+/**
+ * The page the browser should show, while waiting for it.
+ */
+page: string, 
+/**
+ * Only when the stage is `in`.
+ */
+profile: Profile | null, email: string, 
+/**
+ * `google`, `github` or `email`.
+ */
+provider: string, keeping: Keeping, 
+/**
+ * Why the latest state could not be loaded, or empty.
+ */
+problem: string, };
+
 export type Snapshot = { version: string, 
 /**
  * This release is not a final one.
@@ -505,7 +545,7 @@ controller: string, controllerFamily: ControllerFamily, library: LibraryKind, ga
 /**
  * How many games you did something with are no longer where they were.
  */
-lost: number, release: NewRelease, emulators: Emulators, portraits: Portraits, iidb: Iidb, ports: Ports, projects: Projects, };
+lost: number, release: NewRelease, emulators: Emulators, portraits: Portraits, iidb: Iidb, ports: Ports, projects: Projects, account: RiftAccount, };
 
 export type GamesPlace = { folder: string, games: number, consoles: Array<string>, };
 
@@ -543,7 +583,7 @@ command: string,
  */
 output: string, };
 
-export type Event = { "type": "libraryChanged" } | { "type": "gamesChanged", games: Array<Game>, } | { "type": "runningChanged", running: Running | null, } | { "type": "refreshingChanged", refreshing: boolean, } | { "type": "emulatorsChanged", emulators: Emulators, } | { "type": "releaseChanged", release: NewRelease, } | { "type": "portsChanged", ports: Ports, } | { "type": "projectsChanged", projects: Projects, } | { "type": "performanceChanged", performance: Performance, } | { "type": "portraitsChanged", portraits: Portraits, } | { "type": "iidbChanged", iidb: Iidb, } | { "type": "controllerChanged", name: string, family: ControllerFamily, } | { "type": "fileAsked", list: FileList, } | { "type": "collectionsChanged" } | { "type": "launchProblem", game: string, option: string, 
+export type Event = { "type": "libraryChanged" } | { "type": "gamesChanged", games: Array<Game>, } | { "type": "runningChanged", running: Running | null, } | { "type": "refreshingChanged", refreshing: boolean, } | { "type": "emulatorsChanged", emulators: Emulators, } | { "type": "releaseChanged", release: NewRelease, } | { "type": "portsChanged", ports: Ports, } | { "type": "projectsChanged", projects: Projects, } | { "type": "accountChanged", account: RiftAccount, } | { "type": "performanceChanged", performance: Performance, } | { "type": "portraitsChanged", portraits: Portraits, } | { "type": "iidbChanged", iidb: Iidb, } | { "type": "controllerChanged", name: string, family: ControllerFamily, } | { "type": "fileAsked", list: FileList, } | { "type": "collectionsChanged" } | { "type": "launchProblem", game: string, option: string, 
 /**
  * The emulator it is about, or empty.
  */

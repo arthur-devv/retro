@@ -24,13 +24,16 @@ import type {
   Place,
   Plan,
   PortDetails,
+  Profile,
   ProjectChange,
   ProjectDetails,
   ProjectList,
   ProjectQuery,
+  Provider,
   ReleaseQuery,
   Releases,
   Runner,
+  SignInWays,
   Snapshot,
   Source,
   Status,
@@ -147,6 +150,24 @@ export const actOnProject = (id: string, action: string) => invoke<void>("act_on
 export const openProjectFolder = (id: string) => invoke<void>("open_project_folder", { id });
 /** With an option, the page with its licence. */
 export const openProjectPage = (id: string, option = "") => invoke<void>("open_project_page", { id, option });
+
+/** Waits until you are back from the browser. False when you stopped. */
+export const signIn = (provider: Provider) => invoke<boolean>("sign_in", { provider });
+export const cancelSignIn = () => invoke<void>("cancel_sign_in");
+export const signInWays = () => invoke<SignInWays>("sign_in_ways");
+export const sendSignInCode = (email: string) => invoke<void>("send_sign_in_code", { email });
+export const enterSignInCode = (email: string, code: string) => invoke<boolean>("enter_sign_in_code", { email, code });
+export const usernameState = (username: string) => invoke<"free" | "taken" | "reserved" | "invalid">("username_state", { username });
+export const saveProfile = (username: string, displayName: string, bio: string) =>
+  invoke<void>("save_profile", { username, displayName, bio });
+/** Asks for the file itself. False when none was chosen. */
+export const chooseProfilePicture = () => invoke<boolean>("choose_profile_picture", { pad: byPad() });
+export const removeProfilePicture = () => invoke<void>("remove_profile_picture");
+export const reloadAccount = () => invoke<void>("reload_account");
+export const signOut = () => invoke<void>("sign_out");
+export const deleteAccount = (username: string) => invoke<void>("delete_account", { username });
+/** What everyone sees of someone. */
+export const findProfile = (username: string) => invoke<Profile | null>("find_profile", { username });
 
 /** What a change would do, to show first and then hand to `changeEmulators`. */
 export const planEmulators = (wish: Wish, id = "", source: Source | null = null) =>

@@ -664,7 +664,7 @@ mod tests {
     impl Many {
         fn answer(&self, request: &Request) -> Option<Value> {
             let mut asked = self.asked.lock().unwrap();
-            let Some(post) = &request.post else {
+            let Some(sent) = &request.send else {
                 let pairs: HashMap<_, _> = request.url.query_pairs().into_owned().collect();
                 let page: u64 = pairs["page"].parse().unwrap();
                 if !pairs["q"].starts_with(WORD) {
@@ -683,7 +683,7 @@ mod tests {
                     .collect();
                 return Some(json!({ "total_count": 250, "items": items }));
             };
-            let post: Value = serde_json::from_str(post).unwrap();
+            let post: Value = serde_json::from_slice(&sent.body).unwrap();
             let details = post["query"].as_str().unwrap().contains("releaseAssets");
             let nodes = post["variables"]["ids"].as_array().unwrap();
             let nodes: Vec<_> = nodes

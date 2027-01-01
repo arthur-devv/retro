@@ -5,6 +5,7 @@ import { type Browse, Catalogue, CATALOGUE, CATALOGUE_MENUS, PROJECT_SORTS } fro
 import type { Hint } from "./buttons";
 import { PillButton } from "./controls";
 import { GameProjectsPage, ProjectPage } from "./Discover";
+import { SignInSheet } from "./Account";
 import { AddNative } from "./AddNative";
 import { ConsolesPage } from "./Consoles";
 import { EmulatorsPage } from "./Emulators";
@@ -73,6 +74,8 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
   /** Which series the collections are on, to come back to. */
   const [series, setSeries] = useState<string | null>(null);
   const [portraits, setPortraits] = useState(false);
+  const [signing, setSigning] = useState(false);
+  const stage = useRift((s) => s.account.stage);
   const [stopping, setStopping] = useState(false);
   /** A PC game is being added. */
   const [adding, setAdding] = useState(false);
@@ -110,10 +113,11 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
     setOpen(null);
     setPage((page) => ({ name: "emulators", id, under: page?.name === "consoles" ? page : settingsOf(page) }));
   }, []);
-  const openSettings = useCallback(() => {
+  const openSettings = useCallback((category: Category = "general") => {
     setMenu("");
-    setPage({ name: "settings", category: "general" });
+    setPage({ name: "settings", category });
   }, []);
+  const closeSigning = useCallback(() => setSigning(false), []);
   const openNative = useCallback((port = "", game = "") => {
     setMenu("");
     setOpen(null);
@@ -193,7 +197,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
 
   return (
     <div className="relative flex h-full flex-col">
-      <TopBar view={view} onView={onView} search={discovering ? projects.text : search} onSearch={discovering ? (text) => onProjects({ text }) : setSearch} field={field} menu={menu} onMenu={setMenu} onSettings={openSettings} active={!covered} />
+      <TopBar view={view} onView={onView} search={discovering ? projects.text : search} onSearch={discovering ? (text) => onProjects({ text }) : setSearch} field={field} menu={menu} onMenu={setMenu} onSettings={() => openSettings()} onAccount={() => (["out", "waiting", "new"].includes(stage) ? setSigning(true) : openSettings("account"))} active={!covered} />
       {/* Kept while a game's page is over it, so that going back is instant. */}
       <main className={`flex min-h-0 flex-1 flex-col ${covered ? "invisible" : ""}`}>
         {view.place === "home" && empty ? (
@@ -327,6 +331,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
           }}
         />
       )}
+      {signing && <SignInSheet onClose={closeSigning} />}
       {portraits && <PortraitPrompt onClose={closePortraits} />}
       <LaunchProblem onEmulators={openEmulators} />
       {stopping && <StopPrompt onClose={closeStop} />}

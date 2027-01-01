@@ -30,6 +30,8 @@ Rift is a Rust core with a TypeScript interface in Tauri 2, in [`rift/`](../rift
 | Projects found on GitHub | `~/.local/share/rift/projects/index.db` | The new app. Only a cache: deleting it costs a new search |
 | Projects Rift installed, with their settings, saves and prefix | `~/.local/share/rift/projects` | The new app, one folder each |
 | GitHub sign-in, if you gave one | `account.json` in the same folder, readable by you only | The new app |
+| Your Rift account, without its secret | `~/.local/share/rift/account.json` | The new app |
+| Your Rift sign-in | The keyring of the system, or `session` next to it, readable by you only | The new app |
 
 `state.json` remains the record while both apps exist. SQLite can replace it only at the cutover.
 
@@ -140,6 +142,10 @@ Covers are looked for in the background after the list changes, most stars first
 
 Which releases you own is worked out on every refresh and never stored. The keyboard is translated in one place, so the rest of the interface knows only the default keys, and a controller works whatever `keys.json` says.
 
+## Accounts
+
+`account` signs in to an optional Rift account on Supabase. Nothing else in the core depends on it. What someone may do is decided by the database, in [`supabase/migrations`](../supabase/migrations). [Setup, rules and modules](ACCOUNTS.md)
+
 ## Audit
 
 | Area | Qt app | New app |
@@ -188,6 +194,7 @@ Each phase ends with both apps working and the tests passing.
 - Discovery on GitHub is by words, so it lists some projects that are not games and misses some that are.
 - Setup programs of projects run only in bubblewrap. On a system that forbids unprivileged user namespaces they stop with an error, and Rift never runs them without it.
 - Some projects' setup programs do not work under Proton. You can cancel them; the end of their output is shown and all of it is in `setup.log`.
+- The system keyring for Rift accounts has been tried only without one on Linux, where a private file takes its place. Windows and macOS are untested, and there is no Rift for macOS yet.
 
 ## Build
 

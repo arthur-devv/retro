@@ -10,9 +10,15 @@ serde_json.workspace = true
 tokio.workspace = true
 ts-rs.workspace = true
 log.workspace = true
+base64 = "0.23"
 crc32fast = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+getrandom = "0.3"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }
+# Where the system keeps passwords: Secret Service, Credential Manager, Keychain.
+keyring = { version = "3.6", default-features = false, features = [
+    "async-secret-service", "tokio", "crypto-rust", "windows-native", "apple-native"
+] }
 regex = "1"
 # OpenSSL is built in: Arch and Debian ship different major versions of it.
 reqwest = { version = "0.13", default-features = false, features = ["http2", "native-tls-vendored", "system-proxy"] }

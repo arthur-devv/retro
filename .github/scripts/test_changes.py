@@ -17,6 +17,7 @@ class Needed(unittest.TestCase):
         self.check(["rift/ui/src/Home.tsx"], "ui")
         self.check(["rift/crates/core/src/keys.rs"], "core", "desktop")
         self.check(["rift/desktop/src/cli.rs"], "desktop")
+        self.check(["supabase/migrations/1_new.sql"], "accounts")
         self.check(["qml/ui/GameGrid.qml"], "qt")
         self.check(["README.md", "src/Scanner.cpp"], "qt")
 

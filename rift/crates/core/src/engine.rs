@@ -19,6 +19,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 use ts_rs::TS;
 
+use crate::account::{Accounts, Places, Project, RiftAccount, SystemKeyring};
 use crate::artwork::MAX_INPUT_BYTES;
 use crate::catalogue::{Catalogue, Collections, Decision, ReleaseQuery, Releases};
 use crate::covers::{self, Covers, Kind, Picture};
@@ -168,6 +169,7 @@ pub struct Snapshot {
     pub iidb: Iidb,
     pub ports: Ports,
     pub projects: Projects,
+    pub account: RiftAccount,
 }
 
 /// Whose names the buttons of a controller have.
@@ -218,6 +220,10 @@ pub enum Event {
     /// Something was found, installed or got further.
     ProjectsChanged {
         projects: Projects,
+    },
+    /// You signed in or out, or your profile is another one now.
+    AccountChanged {
+        account: RiftAccount,
     },
     /// How the running game does, every few seconds.
     PerformanceChanged {
@@ -304,6 +310,7 @@ pub struct Engine {
     releases: Arc<RiftReleases>,
     ports: Arc<PortManager>,
     projects: Arc<ProjectManager>,
+    accounts: Arc<Accounts>,
     saves: Saves,
     copies: Mutex<ports::Copies>,
     setup: Mutex<Setup>,
@@ -425,6 +432,24 @@ impl Engine {
                     sink.clone(),
                     Box::new(projects::Hooks(this.clone())),
                 ),
+                accounts: {
+                    let (sink, told) = (sink.clone(), sink.clone());
+                    let project = Project::current();
+                    let name = project.as_ref().map(|p| p.url.clone());
+                    Accounts::new(
+                        project,
+                        network.clone(),
+                        Box::new(SystemKeyring {
+                            name: name.unwrap_or_default(),
+                        }),
+                        Places {
+                            data: host.data_home.join("rift"),
+                            cache: host.cache_home.join("rift"),
+                        },
+                        Box::new(move |account| sink(Event::AccountChanged { account })),
+                        Box::new(move |text| told(Event::Notice { text })),
+                    )
+                },
                 saves: Saves::new(host.data_home.join("rift/backups")),
                 copies: Mutex::default(),
                 setup: Mutex::default(),
@@ -539,11 +564,16 @@ impl Engine {
             iidb: self.iidb.view(),
             ports: self.ports.view(),
             projects: self.projects.view(),
+            account: self.accounts.view(),
         }
     }
 
     pub fn releases_of_rift(&self) -> &Arc<RiftReleases> {
         &self.releases
+    }
+
+    pub fn accounts(&self) -> &Arc<Accounts> {
+        &self.accounts
     }
 
     pub fn emulators(&self) -> &Arc<Manager> {
@@ -807,6 +837,7 @@ impl Engine {
         }
         self.ports.begin(self.emulators.auto_check());
         self.projects.begin_with(self.owned_games());
+        self.accounts.begin();
         self.begun.store(true, Relaxed);
         self.remember_all();
         self.find_portraits();

@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use rift_core::Engine;
+use rift_core::account::{Profile, Provider, SignInWays};
 use rift_core::catalogue::{Collections, Decision, ReleaseQuery, Releases};
 use rift_core::emulators::manager::{Action, Plan, Wish};
 use rift_core::emulators::registry::Source;
@@ -349,10 +350,115 @@ fn open_with_desktop(target: impl AsRef<std::ffi::OsStr>) -> Result<(), String> 
 
 #[cfg(unix)]
 fn open_with_desktop(target: impl AsRef<std::ffi::OsStr>) -> Result<(), String> {
-    let opened = tokio::process::Command::new("xdg-open").arg(target).spawn();
+    let program = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let opened = tokio::process::Command::new(program).arg(target).spawn();
     opened
         .map(drop)
-        .map_err(|e| format!("Could not run xdg-open: {e}"))
+        .map_err(|e| format!("Could not run {program}: {e}"))
+}
+
+// ── your Rift account ────────────────────────────────────────────────
+
+/// Shows the browser, and waits until you are back. False when you stopped.
+#[tauri::command]
+pub async fn sign_in(app: AppHandle, rift: Rift<'_>, provider: Provider) -> Result<bool, String> {
+    let open = |page: &str| open_with_desktop(page);
+    let signed_in = rift.accounts().sign_in(provider, open).await?;
+    if let Some(window) = app.get_webview_window("main").filter(|_| signed_in) {
+        let _ = window.set_focus();
+    }
+    Ok(signed_in)
+}
+
+#[tauri::command(async)]
+pub fn cancel_sign_in(rift: Rift) {
+    rift.accounts().cancel();
+}
+
+#[tauri::command]
+pub async fn sign_in_ways(rift: Rift<'_>) -> Result<SignInWays, String> {
+    rift.accounts().ways().await
+}
+
+#[tauri::command]
+pub async fn send_sign_in_code(rift: Rift<'_>, email: String) -> Result<(), String> {
+    rift.accounts().send_code(&email).await
+}
+
+#[tauri::command]
+pub async fn enter_sign_in_code(
+    rift: Rift<'_>,
+    email: String,
+    code: String,
+) -> Result<bool, String> {
+    rift.accounts().verify(&email, &code).await
+}
+
+/// `free`, `taken`, `reserved` or `invalid`.
+#[tauri::command]
+pub async fn username_state(rift: Rift<'_>, username: String) -> Result<String, String> {
+    rift.accounts().username_state(&username).await
+}
+
+#[tauri::command]
+pub async fn save_profile(
+    rift: Rift<'_>,
+    username: String,
+    display_name: String,
+    bio: String,
+) -> Result<(), String> {
+    let accounts = rift.accounts();
+    accounts.save_profile(&username, &display_name, &bio).await
+}
+
+/// Asks for the file itself. False when none was chosen.
+#[tauri::command]
+pub async fn choose_profile_picture(
+    app: AppHandle,
+    rift: Rift<'_>,
+    pad: bool,
+) -> Result<bool, String> {
+    let types = ["png", "jpg", "jpeg", "webp", "gif", "bmp"].map(String::from);
+    let asked = tauri::async_runtime::spawn_blocking(move || {
+        choose::file(&app, pad, "Choose a profile picture", &types)
+    });
+    match asked.await.map_err(|e| e.to_string())? {
+        Some(file) => rift.accounts().set_picture(file).await.map(|()| true),
+        None => Ok(false),
+    }
+}
+
+#[tauri::command]
+pub async fn remove_profile_picture(rift: Rift<'_>) -> Result<(), String> {
+    rift.accounts().remove_picture().await
+}
+
+#[tauri::command]
+pub async fn reload_account(rift: Rift<'_>) -> Result<(), String> {
+    rift.accounts().reload().await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn sign_out(rift: Rift<'_>) -> Result<(), String> {
+    rift.accounts().sign_out().await;
+    Ok(())
+}
+
+/// For good. `username` is what you typed to be sure.
+#[tauri::command]
+pub async fn delete_account(rift: Rift<'_>, username: String) -> Result<(), String> {
+    rift.accounts().delete(&username).await
+}
+
+/// What everyone sees of someone.
+#[tauri::command]
+pub async fn find_profile(rift: Rift<'_>, username: String) -> Result<Option<Profile>, String> {
+    rift.accounts().profile(&username).await
 }
 
 // ── native versions Rift installs ────────────────────────────────────

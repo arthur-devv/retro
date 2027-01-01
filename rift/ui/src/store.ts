@@ -22,6 +22,7 @@ import type {
   Releases,
   Report,
   Running,
+  RiftAccount,
 } from "./bindings";
 import * as ipc from "./ipc";
 import type { ControllerFamily, FileList } from "./bindings";
@@ -60,6 +61,7 @@ export interface State {
   /** Of the running game, once it has been measured. */
   performance: Performance | null;
   portraits: Portraits;
+  account: RiftAccount;
   iidb: Iidb;
   /** Null until a page asks for them. */
   collections: Collections | null;
@@ -115,6 +117,7 @@ let state: State = {
   },
   performance: null,
   portraits: { hasKey: false, busy: false, progress: 0, status: "" },
+  account: { stage: "off", page: "", profile: null, email: "", provider: "", keeping: "memory", problem: "" },
   iidb: { hasKey: false, busy: false, status: "", art: "iisu", choosingTitle: false, results: [] },
   collections: null,
   decisions: 0,
@@ -180,6 +183,8 @@ export function receive(event: Exclude<Event, { type: "key" }>) {
       return set({ ports: event.ports });
     case "projectsChanged":
       return set({ projects: event.projects });
+    case "accountChanged":
+      return set({ account: event.account });
     case "performanceChanged":
       return set({ performance: event.performance });
     case "portraitsChanged":
