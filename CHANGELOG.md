@@ -1,5 +1,11 @@
 # Release notes
 
+## Rift v0.6.0 (public beta)
+
+- **Refresh emulator detection.** Select **Check for updates** to find emulators you installed while Rift was open. On Windows, select **Installation folder** under a missing manual emulator to create and open the folder Rift checks.
+- **SameBoy on Windows.** Rift checks for `sameboy.exe` directly in the installation folder first, then looks inside the newest matching `sameboy_winsdl_v*` folder. Keep the other files from the archive alongside it. [Windows setup](docs/WINDOWS.md)
+- **Clearer downloads.** The app and website link to Rift releases. The website recommends the Windows installer, labels the portable ZIP and explains the unsigned beta and automatic installation limits.
+
 ## Rift v0.5.0 (public beta)
 
 Native gaming and reliability. Rift keeps the list of projects, what is known about them and the reviews. The games themselves come from their developers' own GitHub pages, and your builds, game files and saves stay on your computer. [Who keeps what](docs/GUIDE.md#who-keeps-what)
