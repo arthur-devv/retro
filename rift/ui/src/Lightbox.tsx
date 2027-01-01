@@ -1,7 +1,9 @@
 import type { Game } from "./bindings";
+import type { Hint } from "./buttons";
 import { PillButton } from "./controls";
 import { Icon } from "./icons";
 import * as ipc from "./ipc";
+import { useHints } from "./Hints";
 import { isCancel, useKeys } from "./keys";
 
 /** One picture at a time, at whole pixels where it fits. */
@@ -15,6 +17,7 @@ export function Lightbox(props: { game: Game; media: string[]; at: number; onMov
     return true;
   });
   const several = media.length > 1;
+  useHints([...(several ? [[["ArrowLeft", "ArrowRight"], "Previous, next"] as Hint] : []), ["Escape", "Close"]]);
   return (
     <div className="fixed inset-0 z-40 grid animate-fade place-items-center bg-[#0b0d11c0]" onClick={onClose}>
       <div

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { PadButton, useButtonMap, useHints } from "./Hints";
 import { buttonActions } from "./buttons";
 import { ComputerFacts, useHardware } from "./Computer";
 import { Menu, Picker, PillButton } from "./controls";
@@ -53,6 +54,7 @@ export function SettingsPage(
     downloads: updates ? plural(updates, "update", "updates") : "",
   };
   const current = CATEGORIES.find((c) => c.key === category)!;
+  useHints([["Enter", "Select"], ["Escape", "Back"], [["q", "e"], "Change section"], [["PageUp", "PageDown"], "Scroll"]]);
 
   const toSide = useCallback(() => side.current?.querySelector<HTMLElement>("[aria-current=page]")?.focus(), []);
   useEffect(toSide, [toSide]);
@@ -537,8 +539,8 @@ function Native({ onOpen }: Pane) {
 
 function Controllers() {
   const controller = useRift((s) => s.controller);
-  const [map, setMap] = useState<Record<string, string>>({});
-  useEffect(() => void ipc.buttonMap().then(setMap), []);
+  const family = useRift((s) => s.controllerFamily);
+  const map = useButtonMap();
   return (
     <>
       <Group title="Connected">
@@ -553,9 +555,7 @@ function Controllers() {
               <dt className="w-40/100 shrink-0 text-mid">{action}</dt>
               <dd className="flex flex-wrap gap-6">
                 {buttons.map((b) => (
-                  <kbd key={b} className="rounded-[calc(var(--spacing)*7)] border border-stroke bg-surface-soft px-8 py-3 font-sans text-small">
-                    {b}
-                  </kbd>
+                  <PadButton key={b} button={b} family={family} long />
                 ))}
               </dd>
             </div>

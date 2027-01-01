@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "vitest";
-import { closeTyping, current, keyAt, openTyping, register, step, typeFromKeyboard, typeFromPad, type Spot } from "./typing";
+import { closeTyping, current, keyAt, keyAt as named, openTyping, register, step, typeFromKeyboard, typeFromPad, type Spot } from "./typing";
 
 const typed: string[] = [];
 let gone = () => {};
@@ -15,7 +15,7 @@ function type(key: string) {
   for (let row = 0; row < 5; row++) typeFromPad("ArrowUp");
   for (let row = 0; row < 5; row++) {
     for (let column = 0; column < 10; column++) {
-      if (keyAt(current()!.at) === key) return typeFromPad("Enter");
+      if (keyAt(current()!) === key) return typeFromPad("Enter");
       typeFromPad("ArrowRight");
     }
     typeFromPad("ArrowDown");
@@ -41,6 +41,28 @@ test("types, corrects, clears and closes with a controller alone", () => {
   expect(current()).toBeNull();
   typeFromPad("Enter");
   expect(typed.at(-1)).toBe("");
+});
+
+test("writes capitals and signs where they matter", () => {
+  const gone = register({ current: { label: "Options", text: "", exact: true, limit: 12, onText: (text) => typed.push(text) } });
+  openTyping();
+  typeFromPad("e");
+  type("S");
+  ["t", "a", "r"].forEach(type);
+  expect(typed.at(-1)).toBe("Star");
+  typeFromPad("e");
+  type("/");
+  type(".");
+  typeFromPad("e");
+  type("{");
+  type("}");
+  expect(typed.at(-1)).toBe("Star/.{}");
+  ["X", "X", "X", "X", "X"].forEach(type);
+  expect(typed.at(-1)).toBe("Star/.{}XXXX");
+  type("Shift");
+  type("Done");
+  expect(current()).toBeNull();
+  gone();
 });
 
 test("the real keyboard goes on working", () => {
@@ -79,7 +101,8 @@ test("opens with what was typed, for the last field", () => {
 });
 
 test("every key can be reached and left again", () => {
-  const go = (at: Spot, ...keys: string[]) => keys.reduce(step, at);
+  const keyAt = (at: Spot) => named({ label: "", text: "", at, exact: false, secret: false, layer: 0 });
+  const go = (at: Spot, ...keys: string[]) => keys.reduce((spot, key) => step(spot, key), at);
   expect(go({ row: 1, column: 0 }, "ArrowLeft")).toEqual({ row: 1, column: 9 });
   const below = go({ row: 3, column: 6 }, "ArrowDown");
   expect(keyAt(below)).toBe("Clear");

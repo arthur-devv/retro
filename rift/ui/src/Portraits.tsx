@@ -68,6 +68,7 @@ export function PortraitPrompt({ onClose }: { onClose: () => void }) {
           <p className="mt-10">It then also gets covers for the projects in Discover. Only the names of games are sent. Your existing artwork is kept.</p>
           <input
             autoFocus
+            data-nav
             type="password"
             aria-label="SteamGridDB API key"
             placeholder="SteamGridDB API key"

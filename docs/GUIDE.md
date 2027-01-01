@@ -118,12 +118,14 @@ A checksum confirms that the download matches the published file. Review the aut
 
 | Action | Keyboard | Controller default |
 | --- | --- | --- |
-| Move between cards or games | Arrow keys | D-pad or left stick |
+| Move between cards, games or the buttons of a page | Arrow keys | D-pad or left stick |
 | Open the selection, then play | Enter | A |
+| Use the selected button or picture on a game page | Enter | A |
 | Go back | Esc | B |
 | Toggle favourite on the game grid | F | X |
 | Toggle wishlist on Missing Games | F | X |
 | Open filters | T | Y |
+| Choose what a game is played with, on its page | T | Y |
 | Cycle game grid sort modes | S | Left stick click |
 | Change the status on a game page | S | Left stick click |
 | Search with the on-screen keyboard | | Right stick click |
@@ -137,7 +139,15 @@ Press `/` to search. Open **Show** to choose Favourites, Not started, Playing, B
 
 The library is sorted by status. Press **S** in the game grid to cycle through the other orders. **Status** shows the games you are playing first, then not started, beaten and mastered. Each group is in order of series, then release. **New to Library** shows newer files first, using file modification time rather than the game's release date.
 
-The on-screen keyboard opens for the search in Library, Discover and Missing Games. Move with the D-pad and press A to type. X deletes, Y adds a space, a left stick click clears everything and B closes it. The results change while you type, and a real keyboard keeps working.
+On a game page, A plays until you move to something else with the D-pad. From there it reaches every button: the cover, the disc, the status, the time to beat, other versions and the pictures. Where there is only text, the page scrolls.
+
+### With a controller
+
+While you use a controller, the bar at the bottom shows what the buttons do on the current page. It has the names of Xbox, PlayStation and Nintendo controllers, follows your own `pad.json` and goes away when you use the mouse or the keyboard.
+
+The on-screen keyboard opens for the search in Library, Discover and Missing Games, and when you press A on any text field. Move with the D-pad and press A to type. X deletes, Y adds a space, a left stick click clears everything and B closes it. In fields where capitals matter, LB or RB switches between small letters, capitals and signs. The results of a search change while you type, and a real keyboard keeps working.
+
+When Rift needs a file or folder, it opens a list you can use with a controller, with your home folder and your drives beside it. LT and RT move ten rows, and X uses the open folder when a folder is asked for. With the mouse or keyboard, the file dialog of your desktop opens instead.
 
 **Settings → Controllers** shows the connected controller and what each button does. If A and B feel reversed, use `--pad-test` to identify the SDL names. Edit `pad.json` in the configuration directory and restart Rift. For example, set `"a": "escape"` and `"b": "return"` to swap them. Use an empty string to unbind a button.
 

@@ -26,6 +26,7 @@ use crate::emulators::host::Host;
 use crate::emulators::installation::locate;
 use crate::emulators::manager::{Emulators, Manager, Plan};
 use crate::emulators::{payload, registry};
+use crate::files::{FileList, Files};
 use crate::hardware::{self, Hardware};
 use crate::iidb::{Iidb, Search};
 use crate::launch::{self, Command, Options, Problem, ProblemKind};
@@ -151,6 +152,7 @@ pub struct Snapshot {
     pub beta: bool,
     /// The name of the connected controller, or empty.
     pub controller: String,
+    pub controller_family: ControllerFamily,
     pub library: LibraryKind,
     pub games: Vec<Game>,
     pub consoles: Vec<Console>,
@@ -166,6 +168,17 @@ pub struct Snapshot {
     pub iidb: Iidb,
     pub ports: Ports,
     pub projects: Projects,
+}
+
+/// Whose names the buttons of a controller have.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ControllerFamily {
+    /// Also for the many that copy these names.
+    #[default]
+    Xbox,
+    PlayStation,
+    Nintendo,
 }
 
 /// What helps to find out why a program failed.
@@ -220,6 +233,11 @@ pub enum Event {
     /// A controller was connected or, with an empty name, removed.
     ControllerChanged {
         name: String,
+        family: ControllerFamily,
+    },
+    /// A file is needed, and you hold a controller.
+    FileAsked {
+        list: FileList,
     },
     /// What is in the collections, or what you decided about it.
     CollectionsChanged,
@@ -259,6 +277,7 @@ struct State {
     error: String,
     /// The name of the connected one, and SDL's mapping of it.
     controller: (String, String),
+    controller_family: ControllerFamily,
     seen: Option<SystemTime>,
 }
 
@@ -278,6 +297,7 @@ pub struct Engine {
     portraits: Arc<Finder>,
     iidb: Arc<Search>,
     pictures: Pictures,
+    files: Files,
     /// Whether to look for portraits after a refresh.
     begun: AtomicBool,
     emulators: Arc<Manager>,
@@ -375,6 +395,7 @@ impl Engine {
                     )
                 },
                 pictures: Pictures::new(host.home.clone()),
+                files: Files::new(host.home.clone()),
                 begun: AtomicBool::new(false),
                 emulators: Manager::new(
                     host.clone(),
@@ -416,6 +437,7 @@ impl Engine {
                     refreshing: false,
                     error,
                     controller: Default::default(),
+                    controller_family: Default::default(),
                     seen: modified(&state_path),
                 }),
                 host,
@@ -498,6 +520,7 @@ impl Engine {
             version: VERSION.into(),
             beta: is_beta(),
             controller: state.controller.0.clone(),
+            controller_family: state.controller_family,
             library: match &self.source {
                 Source::Export { .. } => LibraryKind::Export,
                 Source::Config(path) if path.exists() => LibraryKind::Folders,
@@ -721,6 +744,10 @@ impl Engine {
     pub fn iidb(&self) -> &Arc<Search> {
         &self.iidb
     }
+    pub fn files(&self) -> &Files {
+        &self.files
+    }
+
     pub fn pictures(&self) -> &Pictures {
         &self.pictures
     }
@@ -934,9 +961,13 @@ impl Engine {
 
     /// The name of the connected controller, or nothing, and SDL's mapping of
     /// it, for emulators without defaults of their own.
-    pub fn set_controller(&self, name: String, mapping: String) {
-        self.state().controller = (name.clone(), mapping);
-        self.emit(Event::ControllerChanged { name });
+    pub fn set_controller(&self, name: String, mapping: String, family: ControllerFamily) {
+        {
+            let mut state = self.state();
+            state.controller = (name.clone(), mapping);
+            state.controller_family = family;
+        }
+        self.emit(Event::ControllerChanged { name, family });
     }
 
     pub fn is_playing(&self) -> bool {

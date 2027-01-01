@@ -1,3 +1,4 @@
+import { byPad } from "./hands";
 import { artworkOrigin, windows } from "./platform";
 // The only file that talks to Rust. Each function mirrors a command in
 // desktop/src/commands.rs, with types generated from Rust.
@@ -11,6 +12,7 @@ import type {
   ConsoleSetup,
   Decision,
   Event,
+  FileList,
   Folder,
   FoundGames,
   GameDetails,
@@ -45,14 +47,14 @@ export const details = (game: string) => invoke<GameDetails | null>("details", {
 export const refresh = () => invoke<void>("refresh");
 export const gamesPlaces = () => invoke<GamesPlace[]>("games_places");
 /** Without a place from that list, it asks for a folder. Null when none was chosen. */
-export const findGames = (place: number | null) => invoke<FoundGames | null>("find_games", { place });
+export const findGames = (place: number | null) => invoke<FoundGames | null>("find_games", { place, pad: byPad() });
 export const sortGames = (row: number, console: string) => invoke<FoundGames>("sort_games", { row, console });
 export const planGames = (skip: string[]) => invoke<Plan>("plan_games", { skip });
 export const addGames = (skip: string[]) => invoke<void>("add_games", { skip });
 /** Empty for a library another program keeps. */
 export const consoleSetups = () => invoke<ConsoleSetup[]>("console_setups");
 /** Asks for the folder itself. False when none was chosen. */
-export const moveConsole = (console: string) => invoke<boolean>("move_console", { console });
+export const moveConsole = (console: string) => invoke<boolean>("move_console", { console, pad: byPad() });
 /** Without a program, the emulator Rift has for it plays it again. */
 export const setConsoleProgram = (console: string, program: string, args: string) =>
   invoke<void>("set_console_program", { console, program, arguments: args });
@@ -82,7 +84,13 @@ export const addProject = (id: string, title: string) => invoke<string>("add_pro
 export const setDisc = (game: string, disc: number) => invoke<void>("set_disc", { game, disc });
 export const removeNative = (id: number) => invoke<void>("remove_native", { id });
 export const setPreferred = (game: string, option: string) => invoke<void>("set_preferred", { game, option });
-export const pickProgram = () => invoke<string | null>("pick_program");
+export const pickProgram = () => invoke<string | null>("pick_program", { pad: byPad() });
+/** While a file is asked for with a controller: one of its places, a listed folder, or the one above. */
+export const goToPlace = (index: number) => invoke<FileList>("go_to_place", { index });
+export const goIntoFolder = (token: number, index: number) => invoke<FileList>("go_into_folder", { token, index });
+export const goUp = () => invoke<FileList>("go_up");
+/** The listed file, without an index the open folder, or nothing at all. False when that is gone. */
+export const answerFile = (token: number | null, index: number | null) => invoke<boolean>("answer_file", { token, index });
 /** Whether Rift is in the application menu. Null when it cannot add itself. */
 export const appMenu = () => invoke<boolean | null>("app_menu");
 export const setAppMenu = (on: boolean) => invoke<void>("set_app_menu", { on });
@@ -134,7 +142,7 @@ export const linkProject = (id: string, game: string) => invoke<void>("link_proj
 export const changeProject = (id: string, change: ProjectChange) => invoke<void>("change_project", { id, change });
 /** Asks for the file itself. */
 export const chooseProjectInput = (id: string, input: string, folder: boolean) =>
-  invoke<void>("choose_project_input", { id, input, folder });
+  invoke<void>("choose_project_input", { id, input, folder, pad: byPad() });
 export const actOnProject = (id: string, action: string) => invoke<void>("act_on_project", { id, action });
 export const openProjectFolder = (id: string) => invoke<void>("open_project_folder", { id });
 /** With an option, the page with its licence. */
@@ -155,7 +163,7 @@ export const openEmulator = (id: string) => invoke<void>("open_emulator", { id }
 export const openEmulatorWebsite = (id: string) => invoke<void>("open_emulator_website", { id });
 export const openEmulatorFolder = (id: string, index: number) => invoke<void>("open_emulator_folder", { id, index });
 /** Asks for the file itself. */
-export const importFirmware = (id: string, index: number) => invoke<void>("import_firmware", { id, index });
+export const importFirmware = (id: string, index: number) => invoke<void>("import_firmware", { id, index, pad: byPad() });
 /** Install a game that comes as a package, in its emulator. */
 export const installPackage = (game: string) => invoke<void>("install_package", { game });
 

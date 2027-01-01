@@ -148,6 +148,7 @@ function Chooser({ lost, onPick, onClose }: { lost: LostGame; onPick: (id: strin
   return (
     <Sheet title={`Which game is ${lost.title}?`} onClose={onClose} actions={<PillButton onClick={onClose}>Cancel</PillButton>}>
       <input
+        data-nav
         aria-label="Search"
         placeholder="Search"
         spellCheck={false}

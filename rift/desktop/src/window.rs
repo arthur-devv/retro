@@ -21,9 +21,9 @@ use tokio::sync::Semaphore;
 
 use crate::cli::Options;
 use crate::menu::AppMenu;
-use crate::{commands, gamepad};
+use crate::{choose, commands, gamepad};
 
-const EVENT: &str = "rift";
+pub const EVENT: &str = "rift";
 
 pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Result<(), String> {
     let program = std::env::current_exe().unwrap_or_default();
@@ -116,6 +116,10 @@ pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Res
             commands::remove_native,
             commands::set_preferred,
             commands::pick_program,
+            choose::go_to_place,
+            choose::go_into_folder,
+            choose::go_up,
+            choose::answer_file,
             commands::app_menu,
             commands::set_app_menu,
             commands::fill_screen,
@@ -202,6 +206,7 @@ pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Res
             app.set(handle.handle().clone()).expect("set up once");
             // Read once, so what the settings show is what the buttons do.
             let buttons = gamepad::load(&config.join("pad.json"));
+            handle.manage(choose::Question::default());
             handle.manage(commands::ButtonMap {
                 buttons: buttons.clone(),
                 folder: config,
@@ -333,8 +338,8 @@ fn watch_controller(app: &AppHandle, engine: Arc<Engine>, buttons: gamepad::Butt
         let active = || FOCUSED.load(Relaxed) && !engine.is_playing();
         let watched = gamepad::watch(&buttons, active, |input| match input {
             gamepad::Input::Controller(pad) => {
-                let (name, mapping) = pad.unwrap_or_default();
-                engine.set_controller(name, mapping);
+                let (name, mapping, family) = pad.unwrap_or_default();
+                engine.set_controller(name, mapping, family);
             }
             gamepad::Input::Key(key) => {
                 let _ = app.emit(EVENT, Event::Key { key });

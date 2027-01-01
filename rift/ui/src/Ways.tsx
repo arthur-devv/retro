@@ -102,7 +102,7 @@ export function Ways(props: {
         })}
       </div>
       {others.length > FEW && (
-        <button onClick={props.onAll} className="mt-10 text-small text-accent hover:text-text">
+        <button data-nav onClick={props.onAll} className="mt-10 rounded-[calc(var(--spacing)*4)] text-small text-accent hover:text-text">
           Compare all {plural(others.length, "project", "projects")}
         </button>
       )}
@@ -119,7 +119,7 @@ export function BestNative({ game, project: p, onOpen }: { game: string; project
   const signals = signalsOf(p, usePreview(), game);
   if (!signals.recommended) return null;
   return (
-    <button onClick={onOpen} className="mt-14 flex w-fit max-w-full items-center gap-12 rounded-button border border-accent/45 bg-surface-soft/86 py-9 pr-12 pl-14 text-left transition-colors hover:border-accent hover:bg-surface-up">
+    <button data-nav onClick={onOpen} className="mt-14 flex w-fit max-w-full items-center gap-12 rounded-button border border-accent/45 bg-surface-soft/86 py-9 pr-12 pl-14 text-left transition-colors hover:border-accent hover:bg-surface-up">
       <span className="min-w-0">
         <span className="block text-micro text-dim">Native version</span>
         <span className="block truncate text-medium leading-tight font-semibold">{p.title}</span>
@@ -149,7 +149,7 @@ function Way(props: {
 }) {
   return (
     <div className={`flex items-center gap-16 rounded-button border pr-12 transition-colors hover:bg-surface-up ${props.on ? "border-accent bg-surface-up" : props.recommended ? "border-accent/35 bg-linear-to-r from-accent/14 to-transparent" : "border-transparent"}`}>
-      <button aria-pressed={props.on} onClick={props.onClick} className="min-w-0 flex-1 py-10 pl-14 text-left">
+      <button data-nav aria-pressed={props.on} onClick={props.onClick} className="min-w-0 rounded-button flex-1 py-10 pl-14 text-left">
         <span className="flex flex-wrap items-center gap-8">
           <span className="text-medium leading-tight font-semibold">{props.name}</span>
           <RecommendedBadge why={props.recommended ?? ""} />
