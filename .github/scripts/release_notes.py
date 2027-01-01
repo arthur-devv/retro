@@ -13,8 +13,12 @@ import sys
 REPOSITORY = "arthur-devv/rift"
 FILES = [
     ("Windows Installer", "Rift_{version}_x64-setup.exe", "Recommended for most Windows users."),
-    ("Linux x86-64", "rift-{version}-linux-x86_64.tar.gz", "For Linux users."),
-    ("Windows Portable", "Rift_{version}_x64-portable.zip", "For users who don't want to install Rift."),
+    ("Linux AppImage", "Rift-x86_64.AppImage", "Recommended for most Linux users. Allow it to run as a program, then open it."),
+]
+# For those who look for them, in one line.
+OTHERS = [
+    ("Windows portable ZIP", "Rift_{version}_x64-portable.zip"),
+    ("Linux archive", "rift-{version}-linux-x86_64.tar.gz"),
 ]
 # The website shows notes as plain text, so the section is found by its first
 # and last line and not by hidden comments.
@@ -29,16 +33,20 @@ def section(tag, assets):
         raise ValueError(f"{tag} is not a Rift release")
     parts = [START]
     missing = []
-    for label, pattern, about in FILES:
+
+    def link(label, pattern):
         name = pattern.format(version=version[1])
         if name not in assets:
             missing.append(name)
         # Built from the tag, because the files of a draft have temporary addresses.
-        url = f"https://github.com/{REPOSITORY}/releases/download/{tag}/{name}"
-        parts.append(f"### ⬇️ [{label}]({url})\n\n{about}")
+        return f"[{label}](https://github.com/{REPOSITORY}/releases/download/{tag}/{name})"
+
+    for label, pattern, about in FILES:
+        parts.append(f"### ⬇️ {link(label, pattern)}\n\n{about}")
+    others = " · ".join(link(*other) for other in OTHERS)
     if missing:
         raise ValueError(f"{tag} has no {', '.join(missing)}")
-    return "\n\n".join([*parts, "### macOS\n\nComing soon.", END])
+    return "\n\n".join([*parts, "### macOS\n\nComing soon.", f"Other installation methods: {others}", END])
 
 
 def with_downloads(body, downloads):

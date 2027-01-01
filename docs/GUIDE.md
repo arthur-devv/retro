@@ -52,7 +52,7 @@ Save [examples/library.json](../examples/library.json) there, creating the folde
 2. Set `extensions` to the file types your emulator accepts. For multi-file games, list only the entry file type. Your emulator handles archives.
 3. Set `id` to one of the [console IDs Rift knows](EMULATORS.md#consoles-and-sources), and Rift installs and starts the emulator for it. For anything else, [choose an emulator](#choosing-an-emulator).
 4. Run `rift --check`. It lists each console’s folder, game count, covers found and emulator, and reports a custom emulator or core path that does not exist.
-5. Start `./bin/rift` from the unpacked archive. Select **Refresh library** or press **F5** after adding games or editing the configuration.
+5. Start Rift. Select **Refresh library** or press **F5** after adding games or editing the configuration.
 
 Rift scans subdirectories and skips symlinks. Each matching file becomes a game. Its progress belongs to the system ID and the path below the console’s folder, so you can move the whole folder and keep everything. For a single file, see [moved or renamed games](#moved-or-renamed-games).
 
@@ -204,13 +204,13 @@ Open a project in **Discover** and choose **Write a review**. Say how it runs: *
 
 **Settings → Downloads → Update Rift automatically** checks GitHub when Rift starts and once an hour while it stays open. Official Linux and Windows packages enable this by default unless you previously turned off daily checks. A beta receives newer betas and stable versions. A stable version only receives stable releases.
 
-Rift verifies the update signature and replaces its executable in the same folder. Keep playing and reopen Rift when convenient. **About Rift** shows the running version and whether an update is ready. This does not install games or emulators. If you turn automatic updates off, **Check for updates daily** can still tell you about releases. **Check for updates** checks immediately and installs a newer Rift only if automatic updates are enabled.
+Rift verifies the update signature and replaces its executable or AppImage in the same folder. Keep playing and reopen Rift when convenient. **About Rift** shows the running version and whether an update is ready. This does not install games or emulators. If you turn automatic updates off, **Check for updates daily** can still tell you about releases. **Check for updates** checks immediately and installs a newer Rift only if automatic updates are enabled.
 
 If the update is unavailable, fails verification or cannot be written, use the [manual installation steps](INSTALL.md). A system package should be updated through its package manager.
 
 ## Command line
 
-Use `./bin/rift` in place of `rift` when running from the extracted archive.
+Use `./Rift-x86_64.AppImage` or, from the extracted archive, `./bin/rift` in place of `rift`.
 
 | Command | Use |
 | --- | --- |

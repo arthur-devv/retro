@@ -6,7 +6,21 @@ Rift through 0.6.0 needs one more manual upgrade to a version with automatic upd
 
 ## Linux
 
-The archive is for Linux x86-64 with glibc 2.39 or newer, such as Arch Linux or Debian 13. It needs WebKitGTK 4.1, GTK 3, SDL 2 and bubblewrap:
+### AppImage (recommended)
+
+One file for Linux x86-64 with glibc 2.36 or newer, such as Ubuntu 24.04, Debian 12, Fedora or Arch Linux. It brings its own GTK, WebKit and SDL. Releases after 0.7.0 have one.
+
+1. [Download `Rift-x86_64.AppImage`](https://arthur-devv.github.io/rift/?os=linux#download) and keep it in a folder you can write to, such as `~/Applications`.
+2. Allow it to run as a program in the **Properties** of the file, or with `chmod +x Rift-x86_64.AppImage`.
+3. Open it.
+
+To check the download, get `SHA256SUMS` from the same release and run `sha256sum -c --ignore-missing SHA256SUMS`. If your system has no FUSE, start it with `./Rift-x86_64.AppImage --appimage-extract-and-run`. Setup programs of some native games also need bubblewrap, and some downloads need bsdtar. Rift tells you when one is missing.
+
+**Coming from the archive?** Close Rift and open the AppImage. It uses the same library, progress, covers, settings and saves, because none of them are in the folder you unpacked. Delete that folder when you are happy. An entry in the application menu then follows the next time you start the AppImage.
+
+### Archive
+
+For advanced users. It uses the WebKitGTK 4.1, GTK 3, SDL 2 and bubblewrap of your distribution, with glibc 2.36 or newer:
 
 ```sh
 # Arch Linux
@@ -18,7 +32,7 @@ sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0 bubblewrap
 Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.7.0) into one folder, then:
 
 ```sh
-sha256sum -c SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
 tar -xzf rift-0.7.0-linux-x86_64.tar.gz
 ./rift-0.7.0-linux-x86_64/bin/rift
 ```
@@ -29,9 +43,9 @@ Discover starts empty. Choose **Refresh catalogue** to look on GitHub. A GitHub 
 
 ### Update or uninstall
 
-Back up [your configuration](GUIDE.md#backups) first. To update manually, unpack the new archive beside the old one, check `./bin/rift --version`, then delete the old folder. An entry in the application menu follows when you start the new version.
+Back up [your configuration](GUIDE.md#backups) first. To update the AppImage manually, replace the file with the new one. For the archive, unpack the new one beside the old one, check `./bin/rift --version`, then delete the old folder. An entry in the application menu follows when you start the new version.
 
-To remove Rift, turn off its entry in the application menu and delete its folder. Its own data is in `~/.local/share/rift`, including native versions you installed and backups of their saves. Your configuration, covers, ROMs and emulator saves are kept elsewhere, and so are the emulators Rift installed: uninstall those under **Emulators** first if you no longer want them.
+To remove Rift, turn off its entry in the application menu and delete the AppImage or its folder. Its own data is in `~/.local/share/rift`, including native versions you installed and backups of their saves. Your configuration, covers, ROMs and emulator saves are kept elsewhere, and so are the emulators Rift installed: uninstall those under **Emulators** first if you no longer want them.
 
 ## Windows
 
@@ -78,7 +92,7 @@ npm --prefix rift/ui ci
 rift/package.sh
 ```
 
-The archive is written to `rift/target/package`.
+The archive is written to `rift/target/package`. On Debian 12, `rift/appimage.sh` then makes the AppImage.
 
 ## Retro, the earlier version
 

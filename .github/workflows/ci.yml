@@ -205,9 +205,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.package == 'true'
     runs-on: ubuntu-24.04
-    # The oldest supported system, so that the program also runs on newer ones.
+    # Older than every supported system, so that the program and the libraries
+    # in the AppImage also run on newer ones.
     container:
-      image: debian:trixie-slim
+      image: debian:bookworm-slim
       options: --init
     timeout-minutes: 30
     steps:
@@ -217,7 +218,8 @@ jobs:
           echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/ci
           apt-get update
           apt-get install --no-install-recommends -y ca-certificates curl git python3 \
-            build-essential perl pkg-config libwebkit2gtk-4.1-dev libsdl2-dev desktop-file-utils openssl
+            build-essential perl pkg-config libwebkit2gtk-4.1-dev libsdl2-dev desktop-file-utils openssl \
+            file squashfs-tools xz-utils dconf-gsettings-backend gsettings-desktop-schemas librsvg2-common
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
           persist-credentials: false
@@ -234,7 +236,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: rift
-          shared-key: package
+          shared-key: package-bookworm
           # A failing test must not cost the next run its dependencies.
           cache-on-failure: true
       - name: Package
@@ -243,11 +245,13 @@ jobs:
           desktop-file-validate rift/desktop/rift.desktop
           npm --prefix rift/ui ci --prefer-offline --no-audit --no-fund
           rift/package.sh
+          rift/appimage.sh
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: rift-linux-x86_64
           path: |
             rift/target/package/rift-*.tar.gz
+            rift/target/package/Rift-x86_64.AppImage
             rift/target/package/SHA256SUMS
           if-no-files-found: error
 
@@ -296,6 +300,63 @@ jobs:
           ./rift --config ../share/doc/rift/examples/sample/library.json --check
           timeout 120 xvfb-run -a dbus-run-session -- ./rift \
             --config ../share/doc/rift/examples/sample/library.json --shot "$HOME/sample.png"
+          test -s "$HOME/sample.png"
+
+  rift-appimage:
+    name: Rift · AppImage · ${{ matrix.distro }}
+    needs: rift-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: ubuntu24
+            image: ubuntu:24.04
+          - distro: debian13
+            image: debian:trixie-slim
+          - distro: fedora
+            image: fedora:latest
+          - distro: arch-linux
+            image: archlinux:base
+    container:
+      image: ${{ matrix.image }}
+      options: --init
+    steps:
+      # What every desktop has. GTK, WebKit and SDL must come from the AppImage.
+      - name: Install a bare desktop
+        run: |
+          if command -v apt-get; then
+            apt-get update
+            apt-get install --no-install-recommends -y ca-certificates fonts-dejavu-core xvfb xauth dbus \
+              libgl1 libegl1 libgbm1 libfontconfig1 libfreetype6 libharfbuzz0b libfribidi0 libasound2t64 \
+              libx11-xcb1 libwayland-client0 libwayland-server0 libwayland-egl1 libgpg-error0 libcom-err2
+          elif command -v dnf; then
+            dnf install -y --setopt=install_weak_deps=False dejavu-sans-fonts xorg-x11-server-Xvfb xorg-x11-xauth \
+              dbus-daemon libglvnd-glx libglvnd-egl mesa-libgbm mesa-dri-drivers mesa-libEGL mesa-libGL fontconfig \
+              freetype harfbuzz fribidi alsa-lib libX11-xcb libwayland-client libwayland-server libwayland-egl
+          else
+            pacman -Syu --noconfirm --needed ttf-dejavu xorg-server-xvfb xorg-xauth dbus mesa libglvnd \
+              fontconfig harfbuzz fribidi alsa-lib libx11 wayland
+          fi
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: rift-linux-x86_64
+      - name: Open the AppImage from an empty profile
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+          WEBKIT_DISABLE_DMABUF_RENDERER: 1
+          # Containers have no FUSE.
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          sha256sum -c SHA256SUMS
+          chmod +x Rift-x86_64.AppImage
+          tar -xzf rift-*.tar.gz --strip-components=5 --wildcards '*/examples/sample'
+          export HOME="$(mktemp -d)"
+          ./Rift-x86_64.AppImage --version
+          ./Rift-x86_64.AppImage --config sample/library.json --check
+          timeout 180 xvfb-run -a dbus-run-session -- ./Rift-x86_64.AppImage \
+            --config sample/library.json --shot "$HOME/sample.png"
           test -s "$HOME/sample.png"
 
   qt:
@@ -440,7 +501,7 @@ jobs:
     # One name to require, whatever a change needed.
     name: All checks passed
     if: always()
-    needs: [changes, rift-ui, accounts, rift-core, rift-windows, rift-desktop, rift-package, rift-runtime, qt, qt-runtime]
+    needs: [changes, rift-ui, accounts, rift-core, rift-windows, rift-desktop, rift-package, rift-runtime, rift-appimage, qt, qt-runtime]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

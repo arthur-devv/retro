@@ -12,6 +12,7 @@ use super::payload;
 use super::registry::Base;
 use super::registry::{Emulator, Firmware, FirmwareCheck, Location, Source};
 use crate::Quiet;
+use crate::appimage::Outside;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Installation {
@@ -67,6 +68,7 @@ pub fn locate(emulator: &Emulator, host: &Host) -> Option<Installation> {
 /// What a program prints, or nothing if it fails to finish.
 async fn output_of(program: &Path, arguments: &[&str]) -> String {
     let run = tokio::process::Command::new(program)
+        .outside()
         .args(arguments)
         .env("LC_ALL", "C")
         .stdin(Stdio::null())

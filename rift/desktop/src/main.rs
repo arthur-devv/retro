@@ -28,13 +28,18 @@ fn main() -> ExitCode {
     }
     log::set_logger(&Stderr).expect("the first logger");
     log::set_max_level(log::LevelFilter::Warn);
-    let options = match cli::parse(std::env::args().skip(1)) {
+    let mut options = match cli::parse(std::env::args().skip(1)) {
         Ok(options) => options,
         Err(why) => {
             eprintln!("{why}");
             return ExitCode::from(2);
         }
     };
+    options.from_here();
+    if let Err(why) = rift_core::appimage::enter() {
+        eprintln!("Could not open the AppImage: {why}");
+        return ExitCode::FAILURE;
+    }
     #[cfg(windows)]
     if options.shot.is_some() {
         eprintln!("--shot is only available on Linux.");

@@ -2,6 +2,7 @@
 //! and running games. The desktop application only adds an interface.
 
 pub mod account;
+pub mod appimage;
 pub mod artwork;
 pub mod catalogue;
 pub mod check;

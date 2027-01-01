@@ -11,7 +11,8 @@ Both apps link to shared system libraries. The archive of Rift also contains `TH
 ### Rift beta
 
 - **Windows builds** bundle SDL 2 and use the Microsoft Edge WebView2 runtime. GNU builds include WebView2Loader.dll.
-- **WebKitGTK** and **GTK 3** are used from the system under the LGPL. See the [WebKit licences](https://webkit.org/licensing-webkit/) and the [GTK repository](https://gitlab.gnome.org/GNOME/gtk). SDL 2 is used the same way.
+- **WebKitGTK** and **GTK 3** are, in the archive, used from the system under the LGPL. See the [WebKit licences](https://webkit.org/licensing-webkit/) and the [GTK repository](https://gitlab.gnome.org/GNOME/gtk). SDL 2 is used the same way.
+- **The AppImage** bundles WebKitGTK, GTK 3, SDL 2 and the libraries they use, unmodified from Debian 12 except for library search paths and the folder WebKit looks for its helpers in. `usr/share/doc` in the image has the licence of each, and `usr/share/doc/rift/BUNDLED-PACKAGES.txt` the exact source packages, which [Debian keeps](https://snapshot.debian.org/). To use your own build of a library, unpack the image with `--appimage-extract` and replace it in `usr/lib`.
 - **Rust crates and npm packages** are compiled into the program. The archive has their licences in `THIRD-PARTY-LICENCES.txt`, written by [`rift/licences.py`](../rift/licences.py). `rift/Cargo.lock` and `rift/ui/package-lock.json` list the exact versions.
 
 ## Emulator icons

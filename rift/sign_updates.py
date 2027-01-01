@@ -1,4 +1,4 @@
-"""Make signed Rift update assets from the two verified release archives."""
+"""Make signed Rift update assets from the verified release files."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -42,12 +42,16 @@ def package(folder, key):
         if not member.isfile():
             raise ValueError("Expected a regular Linux executable")
         linux = archive.extractfile(member).read(LIMIT + 1)
+    with (folder / "Rift-x86_64.AppImage").open("rb") as stream:
+        image = stream.read(LIMIT + 1)
     with zipfile.ZipFile(folder / f"Rift_{version}_x64-portable.zip") as archive:
         with archive.open("portable/rift.exe") as stream:
             windows = stream.read(LIMIT + 1)
-    if not linux.startswith(b"\x7fELF") or not windows.startswith(b"MZ"):
+    if not linux.startswith(b"\x7fELF") or not windows.startswith(b"MZ") \
+            or image[:4] != b"\x7fELF" or image[8:11] != b"AI\x02":
         raise ValueError("Unexpected program format")
-    for platform, program in (("linux-x86_64", linux), ("windows-x86_64", windows)):
+    for platform, program in (("linux-x86_64", linux), ("linux-x86_64-appimage", image),
+                              ("windows-x86_64", windows)):
         asset = folder / f"rift-{version}-{platform}.update"
         asset.write_bytes(sign(key, version, channel, platform, program))
         print(asset)
@@ -55,7 +59,7 @@ def package(folder, key):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("folder", type=Path, help="directory of verified release archives")
+    parser.add_argument("folder", type=Path, help="directory of verified release files")
     parser.add_argument("--key", type=Path, required=True, help="private Ed25519 PEM file")
     args = parser.parse_args()
     package(args.folder, args.key)

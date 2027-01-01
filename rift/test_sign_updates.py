@@ -13,7 +13,7 @@ import sign_updates
 
 
 class Signing(unittest.TestCase):
-    def test_both_packages(self):
+    def test_every_package(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             key = folder / "test.pem"
@@ -26,7 +26,7 @@ class Signing(unittest.TestCase):
             (folder / "Cargo.toml").write_text(
                 '[workspace.package]\nversion = "1.2.3"\n[workspace.metadata.release]\nchannel = "beta"\n'
             )
-            linux, windows = b"\x7fELFdemo", b"MZdemo"
+            linux, windows, image = b"\x7fELFdemo", b"MZdemo", b"\x7fELF\2\1\1\0AI\2demo"
             stem = "rift-1.2.3-linux-x86_64"
             with tarfile.open(folder / f"{stem}.tar.gz", "w:gz") as archive:
                 member = tarfile.TarInfo(f"{stem}/bin/rift")
@@ -34,16 +34,17 @@ class Signing(unittest.TestCase):
                 archive.addfile(member, io.BytesIO(linux))
             with zipfile.ZipFile(folder / "Rift_1.2.3_x64-portable.zip", "w") as archive:
                 archive.writestr("portable/rift.exe", windows)
+            (folder / "Rift-x86_64.AppImage").write_bytes(image)
             with self.assertRaisesRegex(ValueError, "pinned"):
                 sign_updates.package(folder, key)
             with patch.object(sign_updates, "ROOT", folder), patch.object(sign_updates, "PUBLIC_KEY", pinned):
                 sign_updates.package(folder, key)
-            for os, expected in (("linux", linux), ("windows", windows)):
-                data = (folder / f"rift-1.2.3-{os}-x86_64.update").read_bytes()
+            for os, expected in (("linux-x86_64", linux), ("linux-x86_64-appimage", image), ("windows-x86_64", windows)):
+                data = (folder / f"rift-1.2.3-{os}.update").read_bytes()
                 self.assertEqual(data[64:], expected)
                 (folder / "sig").write_bytes(data[:64])
                 digest = hashlib.sha256(expected).hexdigest()
-                (folder / "msg").write_bytes(f"rift-update-v1\n1.2.3\nbeta\n{os}-x86_64\n{digest}\n".encode())
+                (folder / "msg").write_bytes(f"rift-update-v1\n1.2.3\nbeta\n{os}\n{digest}\n".encode())
                 subprocess.run(["openssl", "pkeyutl", "-verify", "-rawin", "-pubin", "-inkey", public,
                                 "-in", folder / "msg", "-sigfile", folder / "sig"], check=True)
 

@@ -25,6 +25,7 @@ use super::opinion::{Count, Kept, Outcome, Review, key, reason, suits};
 use super::setup::{self, Installed, Need};
 use super::{Project, identify, shared, store, values};
 use crate::Quiet;
+use crate::appimage::Outside;
 use crate::emulators::host::Host;
 use crate::emulators::installation::program_runs;
 use crate::emulators::jobs::{Progress, cancelled, describe};
@@ -1140,7 +1141,9 @@ impl Manager {
             Account::Tool => {
                 let gh = self.host.find("gh").ok_or("The GitHub tool is gone.")?;
                 let mut command = tokio::process::Command::new(gh);
-                let output = command.args(["auth", "token", "--hostname", "github.com"]);
+                let output = command
+                    .outside()
+                    .args(["auth", "token", "--hostname", "github.com"]);
                 let output = output.stdin(std::process::Stdio::null()).quiet().output();
                 let output = output.await;
                 let output = output.map_err(|e| e.to_string())?;

@@ -192,33 +192,81 @@ h1 span {
   margin: 22px auto 30px;
   text-wrap: balance;
 }
+#download {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  scroll-margin-top: 120px;
+}
+.platforms {
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #0d101bb3;
+}
+.platforms button {
+  min-height: 40px;
+  min-width: 96px;
+  padding: 0 16px;
+  border-radius: 10px;
+  color: #b6bfd5;
+  font-size: 15px;
+}
+.platforms button:hover {
+  color: white;
+}
+.platforms button[aria-pressed='true'] {
+  color: white;
+  font-weight: 620;
+  background: #ffffff1f;
+}
+#primary {
+  min-height: 72px;
+  min-width: min(100%, 360px);
+  margin-top: 18px;
+  padding: 0 36px;
+  border-radius: 18px;
+  font-size: 21px;
+  box-shadow: 0 16px 48px -12px #5a5cff99;
+}
+#primary[aria-disabled] {
+  background: #1a1e2c;
+  border-color: #ffffff1f;
+  box-shadow: none;
+  color: #b6bfd5;
+  cursor: default;
+}
+#primary[aria-disabled] svg {
+  display: none;
+}
+#download p {
+  min-height: 1.6em;
+  margin: 14px 0 0;
+  font-size: 15px;
+}
+#download #hint {
+  margin-top: 4px;
+  font-size: 14px;
+}
+#others {
+  min-height: 36px;
+  margin-top: 6px;
+  color: var(--blue);
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#others:hover {
+  color: white;
+}
 .actions {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
   gap: 12px;
-}
-.meta {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 4px 22px;
-  color: #b6bfd5;
-  font-size: 14px;
-  margin-top: 16px;
-}
-.platforms {
-  display: flex;
-  gap: 18px;
-}
-.meta a,
-.platforms button {
-  min-height: 36px;
-}
-.platforms button[aria-pressed='true'] {
-  color: white;
-  font-weight: 650;
+  margin-top: 24px;
 }
 .gallery {
   max-width: 1180px;
@@ -467,12 +515,6 @@ body > footer .brand {
 }
 
 /* Download dialog */
-.systems {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 20px 0;
-}
 dialog {
   width: min(94%, 600px);
   border-radius: 18px;
@@ -487,28 +529,23 @@ dialog::backdrop {
 dialog form {
   float: right;
 }
-.systems button {
-  flex: 1;
-  min-height: 44px;
-  padding: 8px 7px;
-  border-radius: 10px;
-  background: #212638;
-}
-.systems button[aria-pressed='true'] {
-  background: #455dd4;
-}
 #files {
   display: grid;
   gap: 10px;
+  padding: 0;
+  list-style: none;
 }
-#files .button {
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 14px;
-  text-align: center;
+#files li {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #1d2233;
 }
 #files small {
-  font-weight: 400;
+  display: block;
+  color: var(--soft);
+}
+#files:empty {
+  display: none;
 }
 summary {
   cursor: pointer;
@@ -660,19 +697,6 @@ input[type='checkbox'] {
   .hero {
     padding: 56px 0 60px;
   }
-  .actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    max-width: 400px;
-    margin: auto;
-  }
-  .actions .button {
-    padding: 0 10px;
-  }
-  .actions .primary {
-    grid-column: 1/-1;
-  }
   .gallery {
     margin-top: 36px;
   }
@@ -719,9 +743,6 @@ input[type='checkbox'] {
   dialog {
     padding: 19px;
   }
-  .systems {
-    gap: 6px;
-  }
 }
 @media (max-width: 620px) {
   #proposal,
@@ -733,6 +754,9 @@ input[type='checkbox'] {
   }
 }
 @media (max-width: 360px) {
+  .platforms button {
+    min-width: 0;
+  }
   .pager button {
     padding: 0 6px;
     font-size: 12px;
