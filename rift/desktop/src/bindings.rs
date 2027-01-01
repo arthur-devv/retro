@@ -5,6 +5,7 @@ use rift_core::catalogue::*;
 use rift_core::emulators::manager::*;
 use rift_core::emulators::registry::Source;
 use rift_core::engine::*;
+use rift_core::files::{FileEntry, FileList};
 use rift_core::hardware::{Graphics, Hardware, Helper, Need};
 use rift_core::iidb::{ArtKind, Iidb, IidbResult};
 use rift_core::launch::{Problem, ProblemKind};
@@ -128,6 +129,9 @@ fn the_interface_has_the_current_types() {
         Place,
         FolderEntry,
         Folder,
+        FileEntry,
+        FileList,
+        ControllerFamily,
         Release,
         Series,
         Collections,

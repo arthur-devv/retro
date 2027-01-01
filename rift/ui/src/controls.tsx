@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
+import { useHints } from "./Hints";
 import { moveFocus, useFocusKeys } from "./keys";
 import { useGlide } from "./scroll";
 import { useNoTyping } from "./typing";
@@ -51,6 +52,7 @@ export function Sheet(props: { title: string; onClose: () => void; children?: Re
   const body = useRef<HTMLDivElement>(null);
   useGlide(body, () => 80);
   useFocusKeys(card, props.onClose, true);
+  useHints([["Enter", "Select"], ["Escape", "Close"]]);
   useNoTyping();
   useEffect(() => {
     const before = document.activeElement;
@@ -108,6 +110,7 @@ export function Menu(props: {
   const list = useRef<HTMLDivElement>(null);
   useGlide(list, () => 100);
   useFocusKeys(panel, props.onClose);
+  useHints([["Enter", "Select"], ["Escape", "Close"]]);
   useEffect(() => {
     const chosen = panel.current?.querySelector<HTMLElement>("[data-chosen=true]");
     if (chosen) {

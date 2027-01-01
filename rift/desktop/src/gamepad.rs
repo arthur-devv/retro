@@ -6,6 +6,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use rift_core::engine::ControllerFamily;
 use rift_core::state_file::{read_limited, write_atomic};
 use sdl2::GameControllerSubsystem;
 use sdl2::controller::{Axis, Button, GameController};
@@ -270,26 +271,47 @@ fn button_name(button: Button) -> Option<&'static str> {
 }
 
 pub enum Input {
-    /// The controller's name and SDL mapping, or `None` when unplugged.
-    Controller(Option<(String, String)>),
+    /// The controller's name, SDL mapping and family, or `None` when unplugged.
+    Controller(Option<(String, String, ControllerFamily)>),
     /// A button and the key it stands for.
     Button(String, Option<String>),
     /// A key for the interface, repeats included.
     Key(String),
 }
 
+unsafe extern "C" {
+    // As a number: SDL can know more types than the Rust list of them.
+    fn SDL_GameControllerTypeForIndex(index: std::ffi::c_int) -> std::ffi::c_int;
+}
+
+fn family(kind: i32) -> ControllerFamily {
+    match kind {
+        3 | 4 | 7 => ControllerFamily::PlayStation,
+        5 | 11..=13 => ControllerFamily::Nintendo,
+        _ => ControllerFamily::Xbox,
+    }
+}
+
 struct Pad {
     controller: GameController,
+    family: ControllerFamily,
     axes: HashMap<u8, i8>,
 }
 
 fn open(system: &GameControllerSubsystem) -> Option<Pad> {
     let count = system.num_joysticks().unwrap_or(0);
-    let controller = (0..count)
+    let (controller, kind) = (0..count)
         .filter(|&i| system.is_game_controller(i))
-        .find_map(|i| system.open(i).ok())?;
+        .find_map(|i| {
+            let controller = system.open(i).ok()?;
+            // SAFETY: SDL runs, as `system` shows, and checks the index.
+            Some((controller, unsafe {
+                SDL_GameControllerTypeForIndex(i as i32)
+            }))
+        })?;
     Some(Pad {
         controller,
+        family: family(kind),
         axes: HashMap::new(),
     })
 }
@@ -310,7 +332,7 @@ pub fn watch(
     let describe = |pad: &Option<Pad>| {
         Input::Controller(
             pad.as_ref()
-                .map(|p| (p.controller.name(), p.controller.mapping())),
+                .map(|p| (p.controller.name(), p.controller.mapping(), p.family)),
         )
     };
     let mut pad = open(&system);
@@ -451,6 +473,27 @@ mod tests {
         assert_eq!(repeater.due(at(2000)), ["ArrowRight"]);
         repeater.change("leftx+", "ArrowRight", false, at(2001));
         assert!(repeater.due(at(9000)).is_empty());
+    }
+
+    #[test]
+    fn knows_whose_buttons_they_are() {
+        use sdl2::sys::SDL_GameControllerType::*;
+        let of = |kind| family(kind as i32);
+        assert_eq!(of(SDL_CONTROLLER_TYPE_XBOXONE), ControllerFamily::Xbox);
+        assert_eq!(of(SDL_CONTROLLER_TYPE_UNKNOWN), ControllerFamily::Xbox);
+        for kind in [
+            SDL_CONTROLLER_TYPE_PS3,
+            SDL_CONTROLLER_TYPE_PS4,
+            SDL_CONTROLLER_TYPE_PS5,
+        ] {
+            assert_eq!(of(kind), ControllerFamily::PlayStation);
+        }
+        for kind in [
+            SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO,
+            SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR,
+        ] {
+            assert_eq!(of(kind), ControllerFamily::Nintendo);
+        }
     }
 
     #[test]

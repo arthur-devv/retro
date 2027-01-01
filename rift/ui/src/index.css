@@ -99,6 +99,13 @@
   }
 }
 
+/* Only where the arrow keys lead, as a click also gives the focus. */
+html[data-keys] [data-ring] [data-nav]:focus {
+  opacity: 1;
+  outline: calc(var(--spacing) * 2) solid var(--color-text);
+  outline-offset: calc(var(--spacing) * 2);
+}
+
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }

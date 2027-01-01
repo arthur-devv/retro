@@ -3,6 +3,7 @@
 
 #[cfg(test)]
 mod bindings;
+mod choose;
 mod cli;
 mod commands;
 mod gamepad;
@@ -152,7 +153,7 @@ fn pad_test(path: PathBuf) -> ExitCode {
         &buttons,
         || false,
         |input| match input {
-            gamepad::Input::Controller(Some((name, _))) => println!("  Found: {name}\n"),
+            gamepad::Input::Controller(Some((name, ..))) => println!("  Found: {name}\n"),
             gamepad::Input::Controller(None) => println!("  No controller found.\n"),
             gamepad::Input::Button(button, key) => {
                 println!(

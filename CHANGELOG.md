@@ -8,7 +8,7 @@
 - **At home on your desktop.** Rift can add itself to the application menu, open fullscreen, switch with F11 and be quit with a controller.
 - **Save backups for emulators.** Rift can copy in-game saves before and after you play, and restore them from the game's page. Off until you turn it on under **Settings → Emulation**. [What is covered](docs/GUIDE.md#emulator-saves)
 - **Renamed and moved games keep their progress.** Rift finds the file again and asks before it gives it the status, play time, cover and backups. [How](docs/GUIDE.md#moved-or-renamed-games)
-- **Search with a controller.** Click the right stick for an on-screen keyboard.
+- **Everything with a controller.** Every button on a game's page can be reached, files and folders are chosen in a list made for it, and an on-screen keyboard fills in the search and all other fields. A bar shows what the buttons do, with the names on your Xbox, PlayStation or Nintendo controller. [How](docs/GUIDE.md#with-a-controller)
 - **Why a game did not start.** Rift shows the last lines the emulator wrote, ready to copy.
 - **One missing folder no longer empties the library.** That console is marked unavailable, with the reason, and the rest loads.
 - **Crashes keep your play time** if you played for at least a minute.

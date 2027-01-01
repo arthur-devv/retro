@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { STATUS_LABELS, STATUSES } from "./format";
 import { Icon } from "./icons";
+import { useHints } from "./Hints";
 import { moveFocus, useFocusKeys, useKeys } from "./keys";
 import { StatusMark } from "./marks";
 import { useGlide } from "./scroll";
@@ -16,6 +17,7 @@ export function FilterPanel(props: { filters: Filters; onChange: (filters: Filte
   const facets = useRift((s) => s.facets);
   useGlide(list, () => 100);
   useFocusKeys(panel, onClose);
+  useHints([["Enter", "Select"], ["f", "Clear all"], ["Escape", "Close"]]);
   useKeys(({ key, repeat }) => {
     if (key !== "f") return false;
     if (!repeat) onChange(NO_FILTERS);

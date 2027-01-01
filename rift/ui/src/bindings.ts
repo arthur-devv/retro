@@ -501,7 +501,7 @@ beta: boolean,
 /**
  * The name of the connected controller, or empty.
  */
-controller: string, library: LibraryKind, games: Array<Game>, consoles: Array<Console>, facets: Facets, running: Running | null, refreshing: boolean, error: string, 
+controller: string, controllerFamily: ControllerFamily, library: LibraryKind, games: Array<Game>, consoles: Array<Console>, facets: Facets, running: Running | null, refreshing: boolean, error: string, 
 /**
  * How many games you did something with are no longer where they were.
  */
@@ -543,7 +543,7 @@ command: string,
  */
 output: string, };
 
-export type Event = { "type": "libraryChanged" } | { "type": "gamesChanged", games: Array<Game>, } | { "type": "runningChanged", running: Running | null, } | { "type": "refreshingChanged", refreshing: boolean, } | { "type": "emulatorsChanged", emulators: Emulators, } | { "type": "releaseChanged", release: NewRelease, } | { "type": "portsChanged", ports: Ports, } | { "type": "projectsChanged", projects: Projects, } | { "type": "performanceChanged", performance: Performance, } | { "type": "portraitsChanged", portraits: Portraits, } | { "type": "iidbChanged", iidb: Iidb, } | { "type": "controllerChanged", name: string, } | { "type": "collectionsChanged" } | { "type": "launchProblem", game: string, option: string, 
+export type Event = { "type": "libraryChanged" } | { "type": "gamesChanged", games: Array<Game>, } | { "type": "runningChanged", running: Running | null, } | { "type": "refreshingChanged", refreshing: boolean, } | { "type": "emulatorsChanged", emulators: Emulators, } | { "type": "releaseChanged", release: NewRelease, } | { "type": "portsChanged", ports: Ports, } | { "type": "projectsChanged", projects: Projects, } | { "type": "performanceChanged", performance: Performance, } | { "type": "portraitsChanged", portraits: Portraits, } | { "type": "iidbChanged", iidb: Iidb, } | { "type": "controllerChanged", name: string, family: ControllerFamily, } | { "type": "fileAsked", list: FileList, } | { "type": "collectionsChanged" } | { "type": "launchProblem", game: string, option: string, 
 /**
  * The emulator it is about, or empty.
  */
@@ -584,6 +584,36 @@ token: number, place: Place | null,
  * Only to show.
  */
 path: string, canGoUp: boolean, entries: Array<FolderEntry>, };
+
+export type FileEntry = { name: string, isFolder: boolean, 
+/**
+ * Of the kind that is asked for.
+ */
+fits: boolean, };
+
+export type FileList = { 
+/**
+ * Names this listing when something in it is picked.
+ */
+token: number, title: string, 
+/**
+ * A folder is asked for, so the open one can be the answer.
+ */
+folder: boolean, 
+/**
+ * Only to show.
+ */
+path: string, canGoUp: boolean, 
+/**
+ * Where to start: your home folder and the drives.
+ */
+places: Array<string>, 
+/**
+ * Why there is nothing in it.
+ */
+problem: string, entries: Array<FileEntry>, };
+
+export type ControllerFamily = "xbox" | "playStation" | "nintendo";
 
 export type Release = { id: string, name: string, series: string, console: string, platform: string, 
 /**

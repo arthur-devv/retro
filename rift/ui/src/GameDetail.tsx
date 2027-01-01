@@ -7,6 +7,9 @@ import { useSize } from "./Tiles";
 import { SectionTitle } from "./Home";
 import { Icon, type IconName } from "./icons";
 import * as ipc from "./ipc";
+import { boxOf, controlsIn, nearest } from "./across";
+import { byKeys, byPad } from "./hands";
+import { useHints } from "./Hints";
 import { isAccept, isCancel, useKeys } from "./keys";
 import { Lightbox } from "./Lightbox";
 import { ConsoleMark, statusTint, StatusMark } from "./marks";
@@ -18,6 +21,7 @@ import { SavesSheet } from "./Saves";
 import { useGlide } from "./scroll";
 import { useDownloads } from "./Discover";
 import { BestNative, Ways } from "./Ways";
+import { openField } from "./typing";
 import { ALL_PROJECTS, toast, useProjects, useRift } from "./store";
 
 const RATINGS: Record<string, { label: string; level: number; tint: string }> = {
@@ -72,12 +76,72 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
   const prefer = (option: string) =>
     ipc.setPreferred(game.id, option).then(reload, (why) => toast(String(why)));
 
+  /** What the arrow keys are on. Without it, Accept plays. */
+  const [on, setOn] = useState<"" | "play" | "other">("");
+  const last = useRef(-1);
+  /** Arrow keys go to the nearest button, and scroll where the next one is far. */
+  const move = (key: string) => {
+    const page = view.current!;
+    const frame = page.getBoundingClientRect();
+    // Where things will be once the page has stopped moving.
+    const moving = glide.target() - page.scrollTop;
+    const controls = controlsIn(page);
+    const boxes = controls.map((c) => {
+      const { left, right, top, bottom } = boxOf(c);
+      return { left, right, top: top - moving, bottom: bottom - moving };
+    });
+    const inside = (i: number) => !!boxes[i] && boxes[i].bottom > frame.top && boxes[i].top < frame.bottom;
+    const down = key === "ArrowDown";
+    const level = key === "ArrowLeft" || key === "ArrowRight";
+    let from = controls.indexOf(document.activeElement as HTMLElement);
+    if (!inside(from)) from = controls.findIndex((c) => "start" in c.dataset);
+    const edge = { ...frame.toJSON(), top: down ? frame.top : frame.bottom, bottom: down ? frame.top : frame.bottom };
+    const to = inside(from) ? nearest(boxes[from]!, boxes, key) : level ? boxes.findIndex((_, i) => inside(i)) : nearest(edge, boxes, key);
+    const box = boxes[to];
+    const reach = frame.height * 0.3;
+    if (!box || box.top > frame.bottom + reach || box.bottom < frame.top - reach) {
+      if (!level) glide.to(glide.target() + (down ? 1 : -1) * 120 * unit);
+      return;
+    }
+    controls[to]!.focus({ preventScroll: true });
+    // The pictures go sideways in a row of their own.
+    controls[to]!.closest("[data-strip]") && controls[to]!.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const room = 70 * unit;
+    const past = box.bottom + room - frame.bottom;
+    const before = box.top - room - frame.top;
+    if (before < 0 && !level) glide.to(glide.target() + before);
+    else if (past > 0) glide.to(glide.target() + Math.min(past, Math.max(0, before)));
+  };
+  /** The selected button, when it can be seen. */
+  const selected = () => {
+    const at = document.activeElement;
+    if (!byKeys() || !(at instanceof HTMLElement) || !view.current || !controlsIn(view.current).includes(at)) return null;
+    const box = boxOf(at);
+    return box.bottom > 0 && box.top < view.current.clientHeight ? at : null;
+  };
+  // A menu or a dialog that closes gives the focus back to where it was.
+  useEffect(() => {
+    if (!byKeys() || menu || last.current < 0 || document.activeElement !== document.body || document.querySelector("[role=dialog]")) return;
+    view.current && controlsIn(view.current)[last.current]?.focus({ preventScroll: true });
+  });
+  useHints([
+    ["Enter", on === "other" ? "Select" : running ? "Close game" : "Play"],
+    ["Escape", "Back"],
+    ["f", "Favourite"],
+    ["t", "Play with"],
+    ["s", "Status"],
+    [["PageUp", "PageDown"], "Scroll"],
+  ]);
+
   useKeys(({ key, repeat }) => {
-    if (key === "ArrowDown") glide.to(glide.target() + 80 * unit);
-    else if (key === "ArrowUp") glide.to(glide.target() - 80 * unit);
+    if (key.startsWith("Arrow")) move(key);
+    else if (key === "PageUp" || key === "PageDown") glide.to(glide.target() + (view.current?.clientHeight ?? 0) * (key === "PageUp" ? -0.7 : 0.7));
     else if (repeat) return true;
     else if (isCancel(key)) onClose();
-    else if (isAccept(key)) play();
+    else if (isAccept(key)) {
+      const at = selected();
+      at ? at.click() : play();
+    }
     else if (key === "s") ipc.setStatus(game.id, STATUSES[(STATUSES.indexOf(game.status) + 1) % STATUSES.length]!);
     else if (key === "f") ipc.setFavorite(game.id, !game.favorite);
     else if (key === "t") setMenu(true);
@@ -88,7 +152,19 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
 
   const art = Math.min(Math.round(Math.sqrt((300 * unit) ** 2 * (1.4 / 1.5))), (width - 48 * unit) * 0.34);
   return (
-    <div ref={view} className="absolute inset-0 z-20 overflow-x-hidden overflow-y-auto bg-ground">
+    <div
+      ref={view}
+      data-ring
+      onFocus={(event) => {
+        const at = controlsIn(event.currentTarget).indexOf(event.target);
+        if (at < 0) return;
+        last.current = at;
+        setOn("start" in event.target.dataset ? "play" : "other");
+      }}
+      onBlur={() => setOn("")}
+      onPointerDown={() => (last.current = -1)}
+      className="absolute inset-0 z-20 overflow-x-hidden overflow-y-auto bg-ground"
+    >
       {game.cover && (
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[min(62vh,calc(var(--spacing)*620))] animate-fade">
           <img src={ipc.picture("backdrop", game.id, game.cover)} alt="" className="size-full opacity-42" />
@@ -113,6 +189,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
         <div key={game.id} className="relative flex animate-rise flex-col gap-36 px-24 pb-56">
           <div className="flex items-start gap-32">
             <div
+              data-area
               className="group relative shrink-0 rounded-[4.5%/3%] shadow-[0_0_36px_#0009]"
               style={{ width: art }}
               onContextMenu={(event) => {
@@ -122,6 +199,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
             >
               <Poster game={game} width={art} />
               <button
+                data-nav
                 onClick={() => setCovering(true)}
                 className="absolute inset-x-10 bottom-10 h-32 rounded-button bg-ground-deep/82 text-small opacity-0 transition-opacity group-hover:opacity-100 hover:text-accent"
               >
@@ -137,6 +215,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
                   <Method details={details} open={menu} onOpen={setMenu} onPick={prefer} onAdd={() => setAdding(true)} onRemoved={reload} ports={ports} onPort={(port) => onNative(port, game.id)} found={found?.total ?? 0} onDiscover={() => props.onDiscover(game.id)} onSaves={() => setSaving(true)} own={game.own} onEdit={() => setEditing(true)} onDisc={chooseDisc} />
                 )}
                 <button
+                  data-nav
                   aria-label={game.favorite ? "Remove from favourites" : "Add to favourites"}
                   aria-pressed={game.favorite}
                   onClick={() => ipc.setFavorite(game.id, !game.favorite)}
@@ -146,6 +225,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
                 </button>
                 {details?.emulator && (
                   <button
+                    data-nav
                     onClick={() => setSaving(true)}
                     className="h-42 rounded-button border border-stroke bg-surface-soft px-14 text-small text-mid transition-colors hover:bg-surface-up hover:text-text"
                   >
@@ -154,6 +234,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
                 )}
                 {game.own && (
                   <button
+                    data-nav
                     onClick={() => setEditing(true)}
                     className="h-42 rounded-button border border-stroke bg-surface-soft px-14 text-small text-mid transition-colors hover:bg-surface-up hover:text-text"
                   >
@@ -168,6 +249,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
                   {details.discs.map((label, disc) => (
                     <button
                       key={label}
+                      data-nav
                       role="radio"
                       aria-checked={disc === details.disc}
                       onClick={() => chooseDisc(disc)}
@@ -188,6 +270,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
                   return (
                     <button
                       key={status}
+                      data-nav
                       role="radio"
                       aria-checked={on}
                       onClick={() => ipc.setStatus(game.id, status)}
@@ -222,10 +305,11 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
           {media.length > 0 && (
             <section>
               <SectionTitle title="Media" note={plural(media.length, "image", "images")} />
-              <div className="scroll-hidden mt-12 flex gap-12 overflow-x-auto">
+              <div data-strip className="scroll-hidden -mx-4 mt-8 flex gap-12 overflow-x-auto p-4">
                 {media.map((kind, i) => (
                   <button
                     key={kind}
+                    data-nav
                     onClick={() => setImage(i)}
                     className="group relative aspect-4/3 w-300 shrink-0 overflow-hidden rounded-[calc(var(--spacing)*4)] border border-stroke bg-surface transition-colors hover:border-accent"
                   >
@@ -286,6 +370,8 @@ function Title({ game, logo }: { game: Game; logo: boolean }) {
 function PlayButton(props: { running: boolean; stopping: boolean; onClick: () => void }) {
   return (
     <button
+      data-nav
+      data-start
       onClick={props.onClick}
       className={`flex h-42 w-176 items-center justify-center gap-9 rounded-button bg-linear-to-r text-medium font-semibold text-white ring-2 ring-offset-1 ring-offset-transparent transition-[filter] hover:brightness-112 active:brightness-88 ${
         props.running ? "from-[#3a97ee] to-[#2459d2] ring-[#3a97ee]/55" : "from-[#45b52c] to-[#159a4c] ring-[#45b52c]/55"
@@ -325,6 +411,7 @@ function Method(props: {
   return (
     <div className="relative">
       <button
+        data-nav
         aria-label="Play with"
         aria-expanded={open}
         onClick={() => onOpen(!open)}
@@ -414,7 +501,7 @@ function Figures({ game, details }: { game: Game; details: GameDetails | null })
         {editing ? (
           <Duration game={game} onDone={() => setEditing(false)} />
         ) : (
-          <button onClick={() => setEditing(true)} className="min-w-88 text-left font-semibold hover:text-accent">
+          <button data-nav onClick={() => setEditing(true)} className="min-w-88 rounded-[calc(var(--spacing)*4)] text-left font-semibold hover:text-accent">
             {game.timeToBeat > 0 ? `${game.timeToBeatIsYours ? "" : "About "}${playTime(game.timeToBeat)}` : "—"}
           </button>
         )}
@@ -467,8 +554,12 @@ function Fact({ icon, name, children }: { icon: IconName; name: string; children
 
 function Duration({ game, onDone }: { game: Game; onDone: () => void }) {
   const cancelled = useRef(false);
+  const field = useRef<HTMLInputElement>(null);
+  // With a controller there is nothing else to do with it.
+  useEffect(() => void (byPad() && openField(field.current!)), []);
   return (
     <input
+      ref={field}
       autoFocus
       aria-label="Time to beat"
       placeholder="8h 30m"

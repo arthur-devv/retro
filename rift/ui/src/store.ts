@@ -24,6 +24,7 @@ import type {
   Running,
 } from "./bindings";
 import * as ipc from "./ipc";
+import type { ControllerFamily, FileList } from "./bindings";
 import { setMeanings } from "./keys";
 
 export interface State {
@@ -32,6 +33,9 @@ export interface State {
   beta: boolean;
   /** The name of the connected one, or empty. */
   controller: string;
+  controllerFamily: ControllerFamily;
+  /** A file is asked for, to choose with the controller. */
+  asked: FileList | null;
   /** Where the games come from. Nothing can be added to an export. */
   library: LibraryKind;
   games: Map<string, Game>;
@@ -68,6 +72,8 @@ let state: State = {
   version: "",
   beta: false,
   controller: "",
+  controllerFamily: "xbox",
+  asked: null,
   library: "folders",
   games: new Map(),
   revision: 0,
@@ -136,6 +142,7 @@ export function toast(text: string) {
   set({ toast: { text, id: (state.toast?.id ?? 0) + 1 } });
 }
 export const dismissToast = () => set({ toast: null });
+export const dismissAsked = () => set({ asked: null });
 export const dismissProblem = () => set({ problem: null });
 
 async function load() {
@@ -180,7 +187,9 @@ export function receive(event: Exclude<Event, { type: "key" }>) {
     case "iidbChanged":
       return set({ iidb: event.iidb });
     case "controllerChanged":
-      return set({ controller: event.name });
+      return set({ controller: event.name, controllerFamily: event.family });
+    case "fileAsked":
+      return set({ asked: event.list });
     case "collectionsChanged":
       return set({ decisions: state.decisions + 1 });
     case "notice":

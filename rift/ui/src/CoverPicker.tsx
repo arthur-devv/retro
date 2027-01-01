@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Folder, Game, Place } from "./bindings";
 import { PillButton } from "./controls";
 import { lastPlayed } from "./format";
+import { useHints } from "./Hints";
 import { Icon } from "./icons";
 import * as ipc from "./ipc";
 import { isAccept, isCancel, moveFocus, useKeys } from "./keys";
@@ -114,6 +115,7 @@ export function CoverPicker({ game, canReset, onClose }: { game: Game; canReset:
     else if (key === "ArrowDown" || key === "ArrowRight") moveFocus(zone.current, 1);
     return true;
   });
+  useHints([["Enter", aside ? "Select" : current?.isFolder ? "Open folder" : "Use"], ["Escape", "Close"]]);
   const leave = (edge: Edge) => {
     const zone = { left: rail, up: online ? form : null, down: foot }[edge];
     if (!zone) return false;

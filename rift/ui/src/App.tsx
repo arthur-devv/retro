@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { CollectionsPage, MissingPage, SeriesPage } from "./Collections";
 import type { FoundGames, ProjectRow } from "./bindings";
 import { type Browse, Catalogue, CATALOGUE, CATALOGUE_MENUS, PROJECT_SORTS } from "./Catalogue";
+import type { Hint } from "./buttons";
 import { PillButton } from "./controls";
 import { GameProjectsPage, ProjectPage } from "./Discover";
 import { AddNative } from "./AddNative";
@@ -11,6 +12,8 @@ import { COVER_ROWS, longDate, plural, SORTS } from "./format";
 import { FilterPanel } from "./Filters";
 import { GameDetail } from "./GameDetail";
 import { Grid } from "./Grid";
+import { FileChooser } from "./Files";
+import { HintBar, useHints } from "./Hints";
 import { Home } from "./Home";
 import { Icon } from "./icons";
 import * as ipc from "./ipc";
@@ -23,7 +26,7 @@ import { LostPage } from "./Lost";
 import { LaunchProblem, StopPrompt, Toast } from "./prompts";
 import { type Category, SettingsPage } from "./Settings";
 import { SetupPage, Welcome } from "./Setup";
-import { toast, useGame, useNoGames, useQuery, useRift } from "./store";
+import { dismissAsked, toast, useGame, useNoGames, useQuery, useRift } from "./store";
 import { useSelected } from "./Tiles";
 import { TopBar, type MenuName } from "./TopBar";
 import { PLACES, toQuery, useView, type View } from "./view";
@@ -47,10 +50,15 @@ const settingsOf = (page: Page | null) => (page?.name === "settings" ? page : nu
 
 export function App() {
   const ready = useRift((s) => s.ready);
+  const asked = useRift((s) => s.asked);
   const [view, setView] = useView();
   return (
     <>
-      {ready && view && <Shell view={view} onView={setView} />}
+      <div className="flex h-full flex-col">
+        <div className="relative min-h-0 flex-1">{ready && view && <Shell view={view} onView={setView} />}</div>
+        {ready && <HintBar />}
+      </div>
+      {asked && <FileChooser start={asked} onClose={dismissAsked} />}
       <Keyboard />
       <Toast />
     </>
@@ -149,6 +157,8 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
     }
     if (repeat) return false;
     if (key === ",") openSettings();
+    // Without games there is nothing to filter.
+    else if (key === "t" && empty && view.place === "home") openSettings();
     else if (key === "t") setMenu(menu ? "" : menus[0]!);
     else if (key === "F5") ipc.refresh();
     else if (key === "/") {
@@ -166,6 +176,20 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
     else return false;
     return true;
   });
+
+  const searching: Hint[] = [["t", "Filters"], [["h", "/"], "Search"], [["q", "e"], "Change tab"]];
+  const sorting: Hint = ["s", "Sort"];
+  useHints(
+    covered
+      ? [["Enter", "Select"], ["Escape", "Back"]]
+      : view.place === "home"
+        ? empty
+          ? [["Enter", "Select"], ["t", "Settings"]]
+          : [["Enter", "Open"], ...searching]
+        : discovering
+          ? [["Enter", "Open"], sorting, ...searching]
+          : [["Enter", "Open"], ["f", "Favourite"], sorting, ...searching],
+  );
 
   return (
     <div className="relative flex h-full flex-col">

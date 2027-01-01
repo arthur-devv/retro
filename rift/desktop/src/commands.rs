@@ -23,8 +23,8 @@ use rift_core::setup::{FoundGames, GamesPlace};
 use rift_core::store::Status;
 use serde_json::{Map, Value};
 use tauri::{AppHandle, Manager, State};
-use tauri_plugin_dialog::DialogExt;
 
+use crate::choose;
 use crate::gamepad::Buttons;
 use crate::menu::AppMenu;
 
@@ -74,14 +74,11 @@ pub fn find_games(
     app: AppHandle,
     rift: Rift,
     place: Option<usize>,
+    pad: bool,
 ) -> Result<Option<FoundGames>, String> {
     let folder = match place {
         Some(row) => Some(rift.games_place(row).ok_or("It is gone.")?),
-        None => {
-            let dialog = app.dialog().file().set_title("Choose your games folder");
-            let picked = dialog.blocking_pick_folder();
-            picked.and_then(|f| f.into_path().ok())
-        }
+        None => choose::folder(&app, pad, "Choose your games folder"),
     };
     folder.map(|f| rift.find_games(&f)).transpose()
 }
@@ -109,15 +106,15 @@ pub fn console_setups(rift: Rift) -> Vec<ConsoleSetup> {
 
 /// Asks for the folder itself. False when none was chosen.
 #[tauri::command(async)]
-pub fn move_console(app: AppHandle, rift: Rift, console: String) -> Result<bool, String> {
-    let dialog = app
-        .dialog()
-        .file()
-        .set_title("Choose the folder of its games");
-    let Some(folder) = dialog.blocking_pick_folder() else {
+pub fn move_console(
+    app: AppHandle,
+    rift: Rift,
+    console: String,
+    pad: bool,
+) -> Result<bool, String> {
+    let Some(folder) = choose::folder(&app, pad, "Choose the folder of its games") else {
         return Ok(false);
     };
-    let folder = folder.into_path().map_err(|e| e.to_string())?;
     rift.move_console(&console, &folder).map(|()| true)
 }
 
@@ -249,13 +246,9 @@ pub fn set_preferred(rift: Rift, game: String, option: String) -> Result<(), Str
 }
 
 #[tauri::command(async)]
-pub fn pick_program(app: AppHandle) -> Option<String> {
-    let file = app
-        .dialog()
-        .file()
-        .set_title("Choose the program that starts the game")
-        .blocking_pick_file()?;
-    Some(file.into_path().ok()?.to_string_lossy().into_owned())
+pub fn pick_program(app: AppHandle, pad: bool) -> Option<String> {
+    let file = choose::file(&app, pad, "Choose the program that starts the game", &[])?;
+    Some(file.to_string_lossy().into_owned())
 }
 
 const PAGES: [&str; 6] = [
@@ -576,27 +569,17 @@ pub fn choose_project_input(
     id: String,
     input: String,
     folder: bool,
+    pad: bool,
 ) -> Result<(), String> {
     let details = rift.project_details(&id, "").ok_or("It is gone.")?;
     let wanted = details.inputs.iter().find(|i| i.id == input);
     let wanted = wanted.ok_or("It does not ask for this.")?;
-    let dialog = app.dialog().file().set_title(&wanted.label);
     let picked = if folder {
-        dialog.blocking_pick_folder()
+        choose::folder(&app, pad, &wanted.label)
     } else {
-        let extensions = wanted.extensions.iter();
-        let extensions: Vec<_> = extensions.map(|e| e.trim_start_matches('.')).collect();
-        // Names can be written in capitals, or packed, so all files stay a choice.
-        let dialog = if extensions.is_empty() {
-            dialog
-        } else {
-            dialog
-                .add_filter("All files", &["*"])
-                .add_filter(&wanted.label, &extensions)
-        };
-        dialog.blocking_pick_file()
+        choose::file(&app, pad, &wanted.label, &wanted.extensions)
     };
-    let Some(path) = picked.and_then(|f| f.into_path().ok()) else {
+    let Some(path) = picked else {
         return Ok(());
     };
     let path = Some(path.to_string_lossy().into_owned());
@@ -692,7 +675,7 @@ pub fn open_emulator_folder(rift: Rift, id: String, index: usize) -> Result<(), 
 
 /// Ask for the file here, so that no path comes from the interface.
 #[tauri::command(async)]
-pub fn import_firmware(app: AppHandle, rift: Rift, id: String, index: usize) {
+pub fn import_firmware(app: AppHandle, rift: Rift, id: String, index: usize, pad: bool) {
     let emulators = rift.emulators();
     let items = emulators.view().items;
     let emulator = items.iter().find(|e| e.id == id);
@@ -700,8 +683,7 @@ pub fn import_firmware(app: AppHandle, rift: Rift, id: String, index: usize) {
         return;
     };
     let title = format!("Import {}", firmware.name);
-    let picked = app.dialog().file().set_title(title).blocking_pick_file();
-    if let Some(file) = picked.and_then(|f| f.into_path().ok()) {
+    if let Some(file) = choose::file(&app, pad, &title, &[]) {
         emulators.import_firmware(&id, index, &file);
     }
 }

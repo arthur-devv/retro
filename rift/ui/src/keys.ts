@@ -1,7 +1,8 @@
 // One path for the keyboard and the controller, which Rust turns into keys.
 import { useEffect, useRef } from "react";
 import { fillScreen } from "./ipc";
-import { current as typing, openTyping, typeFromKeyboard, typeFromPad } from "./typing";
+import { setByKeys, setPad } from "./hands";
+import { current as typing, openField, openTyping, typeFromKeyboard, typeFromPad } from "./typing";
 
 export interface Key {
   key: string;
@@ -66,20 +67,31 @@ export const setMeanings = (map: Record<string, string>) => void (meanings = map
 export const meaning = (key: string) => meanings[key] ?? key;
 
 export function pressFromPad(key: string) {
+  setPad(true);
   // While the keyboard is open, no button is a shortcut.
   if (typing()) return typeFromPad(key);
   const filling = field();
-  if ((key === "h" || key === "/") && openTyping()) {
+  const search = key === "h" || key === "/";
+  if (filling instanceof HTMLInputElement && (key === "Enter" || search) && openField(filling)) return;
+  if (search && openTyping()) {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }
-  // A controller cannot type into a field, but it can leave it.
-  else if (filling && (key === "Enter" || key === "Escape")) filling.blur();
-  // The buttons keep working whatever the keyboard does.
-  else press({ key: meaning(key) || key, repeat: false });
+  // One the arrow keys lead to is left with them, so this closes what it is in.
+  else if (filling && !("nav" in filling.dataset) && (key === "Enter" || key === "Escape")) filling.blur();
+  else {
+    if (key.startsWith("Arrow")) setByKeys(true);
+    // The buttons keep working whatever the keyboard does.
+    press({ key: meaning(key) || key, repeat: false });
+  }
 }
 
 export function listenToKeyboard() {
+  addEventListener("pointerdown", () => {
+    setPad(false);
+    setByKeys(false);
+  }, true);
   addEventListener("keydown", (event) => {
+    setPad(false);
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     // Wherever you are, also while you type.
     if (event.key === "F11") {
@@ -101,6 +113,7 @@ export function listenToKeyboard() {
       return;
     }
     const means = meaning(key);
+    if (means.startsWith("Arrow")) setByKeys(true);
     if (!means || press({ key: means, repeat: event.repeat }) || key === "Tab" || key === "Backspace") event.preventDefault();
   });
 }

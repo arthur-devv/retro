@@ -4,6 +4,7 @@ import { Menu, PageHeader, Picker, PillButton, Sheet } from "./controls";
 import { fitTiles, plural } from "./format";
 import { Icon } from "./icons";
 import * as ipc from "./ipc";
+import { useHints } from "./Hints";
 import { isAccept, isCancel, moveFocus, useKeys } from "./keys";
 import { Cover, Selection } from "./Poster";
 import { useCollections, useReleases } from "./store";
@@ -108,6 +109,7 @@ export function SeriesPage(props: { name: string; active: boolean; rows: number;
   const [asking, setAsking] = useState(false);
   const { onClose } = props;
   useKeys(({ key, repeat }) => isCancel(key) && (repeat || onClose(), true), props.active && !asking);
+  useHints([["Enter", "Open"], ["f", "Wishlist"], ["Escape", "Back"]], props.active);
   // A refresh can take the series away.
   useEffect(() => {
     if (all && !series) onClose();
@@ -193,6 +195,7 @@ export function MissingPage(props: { active: boolean; rows: number; onOpen: (gam
     } else return false;
     return true;
   }, active && !menu && !asking);
+  useHints([["Enter", "Open"], ["f", "Wishlist"], ["s", "Sort"], ["t", "Filters"], [["h", "/"], "Search"], ["Escape", "Back"]], active);
 
   useTyping({ label: "Search missing games", text: query.search, onText: (search) => change({ search }), onOpen: () => setMenu("") }, active && !asking);
 
