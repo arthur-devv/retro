@@ -8,15 +8,15 @@ export const STATUS_LABELS: Record<Status, string> = {
 };
 export const STATUSES: Status[] = ["unplayed", "playing", "beaten", "completed"];
 
-/** The labels are what the shared preferences store. */
-export const SORTS: { label: string; key: Sort; ascending: boolean }[] = [
+/** The labels are what the shared preferences store, unless `saved` is. */
+export const SORTS: { label: string; saved?: string; key: Sort; ascending: boolean }[] = [
   { label: "Status", key: "status", ascending: true },
   { label: "Franchise", key: "franchise", ascending: true },
   { label: "Title", key: "title", ascending: true },
   { label: "Release year", key: "releaseYear", ascending: true },
   { label: "Last played", key: "lastPlayed", ascending: false },
   { label: "Play time", key: "playTime", ascending: false },
-  { label: "New to Library", key: "added", ascending: false },
+  { label: "Recently added", saved: "New to Library", key: "added", ascending: false },
 ];
 
 /** How many rows of covers fit the window, from small covers to large. */

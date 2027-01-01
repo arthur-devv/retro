@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { CollectionsPage, MissingPage, SeriesPage } from "./Collections";
-import type { FoundGames, ProjectRow } from "./bindings";
+import type { FoundGames, GameQuery, ProjectRow } from "./bindings";
 import { type Browse, Catalogue, CATALOGUE, CATALOGUE_MENUS, PROJECT_SORTS } from "./Catalogue";
 import type { Hint } from "./buttons";
 import { PillButton } from "./controls";
@@ -15,7 +15,7 @@ import { GameDetail } from "./GameDetail";
 import { Grid } from "./Grid";
 import { FileChooser } from "./Files";
 import { HintBar, useHints } from "./Hints";
-import { Home } from "./Home";
+import { Home, NativeGames } from "./Home";
 import { Icon } from "./icons";
 import * as ipc from "./ipc";
 import { isCancel, useKeys } from "./keys";
@@ -30,7 +30,7 @@ import { SetupPage, Welcome } from "./Setup";
 import { dismissAsked, toast, useGame, useNoGames, useQuery, useRift } from "./store";
 import { useSelected } from "./Tiles";
 import { TopBar, type MenuName } from "./TopBar";
-import { PLACES, toQuery, useView, type View } from "./view";
+import { NO_FILTERS, PLACES, toQuery, useView, type View } from "./view";
 
 /** What covers the library. A game's page goes over all of them. */
 type Page =
@@ -44,6 +44,14 @@ type Page =
   | { name: "native"; port: string; game: string; under: Page | null }
   | { name: "projects"; game: string; under: Page | null }
   | { name: "project"; project: ProjectRow; game: string; under: Page | null };
+
+/** All of a shelf of Home, in the library. It leaves the order you chose alone. */
+interface ShelfView {
+  title: string;
+  query: Partial<GameQuery>;
+}
+const PLAYED: ShelfView = { title: "Continue playing", query: { played: true, sort: "lastPlayed", descending: true } };
+const ADDED: ShelfView = { title: "Recently added", query: { sort: "added", descending: true } };
 
 const MENUS: MenuName[] = ["show", "consoles"];
 /** The settings, when they are open. */
@@ -80,18 +88,26 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
   /** A PC game is being added. */
   const [adding, setAdding] = useState(false);
   const [projects, setProjects] = useState(CATALOGUE);
+  const [whole, setWhole] = useState<ShelfView | null>(null);
   const field = useRef<HTMLInputElement>(null);
-  const ids = useQuery(useMemo(() => toQuery(view, search), [view, search]));
+  const ids = useQuery(useMemo(() => ({ ...toQuery(view, search), ...whole?.query }), [view, search, whole]));
   const [selected, setSelected] = useSelected(ids);
   const game = useGame(open);
   // Other games than before start at the top.
   const onView = (next: Partial<View>) => {
     if (next.filters) setSelected(null);
+    // Choosing anything but the size of covers leads back to the library itself.
+    if (!("coverSize" in next)) setWhole(null);
     change(next);
   };
   const setSearch = (text: string) => {
     setSelected(null);
     setSearchText(text);
+  };
+  const showAll = (shelf: ShelfView) => {
+    setSearch("");
+    onView({ place: "library", filters: NO_FILTERS });
+    setWhole(shelf);
   };
   // Other projects than before start at the top.
   const onProjects = useCallback(
@@ -201,9 +217,19 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
       {/* Kept while a game's page is over it, so that going back is instant. */}
       <main className={`flex min-h-0 flex-1 flex-col ${covered ? "invisible" : ""}`}>
         {view.place === "home" && empty ? (
-          <Welcome onFound={openSetup} onPc={() => setAdding(true)} />
+          <Welcome onFound={openSetup} onPc={() => setAdding(true)}>
+            <NativeGames onOpen={openProject} onAll={() => onView({ place: "discover" })} />
+          </Welcome>
         ) : view.place === "home" ? (
-          <Home active={shelf} onOpen={openGame} />
+          <Home
+            active={shelf}
+            coverSize={view.coverSize}
+            onOpen={openGame}
+            onProject={openProject}
+            onPlayed={() => showAll(PLAYED)}
+            onAdded={() => showAll(ADDED)}
+            onDiscover={() => onView({ place: "discover" })}
+          />
         ) : discovering ? (
           <Catalogue
             query={projects}
@@ -216,10 +242,10 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
           />
         ) : (
           <>
-            <Masthead console={view.filters.console} count={ids?.length ?? 0} />
+            <Masthead title={whole?.title} console={view.filters.console} count={ids?.length ?? 0} />
             {ids && ids.length > 0 && (
               <Grid
-                key={JSON.stringify([view.filters, search, view.sort, view.descending])}
+                key={JSON.stringify([view.filters, search, view.sort, view.descending, whole?.title])}
                 ids={ids}
                 rows={COVER_ROWS[view.coverSize]!}
                 selected={selected}
@@ -339,7 +365,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
   );
 }
 
-function Masthead({ console: id, count }: { console: string; count: number }) {
+function Masthead({ title, console: id, count }: { title?: string; console: string; count: number }) {
   const console = useRift((s) => s.consoles.find((c) => c.shortName === id));
   return (
     <div className="mt-4 flex h-58 shrink-0 items-center gap-14 px-18">
@@ -351,7 +377,7 @@ function Masthead({ console: id, count }: { console: string; count: number }) {
         </span>
       )}
       <div>
-        <h1 className="font-display text-title leading-tight font-bold tracking-[-0.017em]">{console?.name ?? "Library"}</h1>
+        <h1 className="font-display text-title leading-tight font-bold tracking-[-0.017em]">{title ?? console?.name ?? "Library"}</h1>
         <div className="tabular mt-2 flex gap-10 text-micro text-dim">
           {console?.date && <span>{longDate(console.date)}</span>}
           {console?.note && <span className="opacity-80">{console.note}</span>}

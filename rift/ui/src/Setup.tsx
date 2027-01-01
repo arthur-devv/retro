@@ -73,14 +73,14 @@ function Places({ onFound }: { onFound: (found: FoundGames) => void }) {
 }
 
 /** What Home shows before there are any games. */
-export function Welcome({ onFound, onPc }: { onFound: (found: FoundGames) => void; onPc: () => void }) {
+export function Welcome({ onFound, onPc, children }: { onFound: (found: FoundGames) => void; onPc: () => void; children?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const error = useRift((s) => s.error);
   const fresh = useRift((s) => s.library === "new");
   useFocusKeys(ref, () => {});
   return (
-    <div ref={ref} className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex min-h-full w-620 max-w-full flex-col justify-center gap-22 px-20 py-30">
+    <div ref={ref} data-ring className="scroll-hidden flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
+      <div className="mx-auto flex w-620 max-w-full flex-1 shrink-0 flex-col justify-center gap-22 px-20 py-30">
         <header>
           <img src="/logo.svg" alt="" className="size-64" />
           <h1 className="mt-16 font-display text-title leading-tight font-bold tracking-[-0.017em]">
@@ -98,6 +98,7 @@ export function Welcome({ onFound, onPc }: { onFound: (found: FoundGames) => voi
         </div>
         <p className="text-small text-dim">Your files stay where they are. Rift does not include games.</p>
       </div>
+      {children}
     </div>
   );
 }

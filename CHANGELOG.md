@@ -1,5 +1,10 @@
 # Release notes
 
+## Unreleased
+
+- **Home on one page.** Your recent games, what is new, your progress and native games fit the window without scrolling, from small windows to 4K. Recent games show when and how long you played, and **View all** opens the whole shelf.
+- **Native games on Home.** Home suggests ports, recompilations and decompilations that run on your system, also before you add any games. Those recommended for your games come first. [Discover](docs/GUIDE.md#the-catalogue)
+
 ## Rift v0.8.0 (public beta)
 
 - **One download for Linux.** Rift now comes as an AppImage with everything it needs, for Ubuntu 24.04, Debian 12, Fedora, Arch Linux and others. It updates itself. Your library, saves and settings stay where they are when you switch from the archive, which is still available. [Install it](docs/INSTALL.md#linux)

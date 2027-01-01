@@ -5,6 +5,11 @@ test("starts at home when nothing is saved", () => {
   expect(restore({})).toMatchObject({ place: "home", sort: 0, descending: false, coverSize: 2 });
 });
 
+test("knows the order by the name the Qt app saves", () => {
+  const view = restore({ collectionKey: "games", sortMode: "New to Library" });
+  expect(toQuery(view, "")).toMatchObject({ sort: "added", descending: true });
+});
+
 test("reads what the Qt app saved", () => {
   const view = restore({ collectionKey: "console:n64", coverSize: 3, sortMode: "Last played", sortAscending: false });
   expect(view).toMatchObject({ place: "library", coverSize: 3, descending: true });
