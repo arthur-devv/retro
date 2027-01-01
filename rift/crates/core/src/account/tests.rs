@@ -614,3 +614,18 @@ async fn anyone_can_look_at_a_profile() {
     let after = computer.remote.lock().asked.len();
     assert_eq!(after - before, 2, "a wrong name is not even asked for");
 }
+
+/// Is the project in `project.json` set up? It only reads what is public.
+#[tokio::test]
+#[ignore = "asks the real server"]
+async fn the_real_server_is_ready() {
+    let project = Project::current().expect("there is a project");
+    let server = Server::new(project, Arc::new(crate::network::Https::default()));
+    let ways = server.ways().await.unwrap();
+    println!("{ways:?}");
+    assert!(ways.google && ways.email);
+    assert_eq!(server.profile("nobody_has_this").await.unwrap(), None);
+    // Signed out, nobody may do more than look.
+    assert!(server.create("", json!({ "username": "x" })).await.is_err());
+    assert!(server.delete_account("").await.is_err());
+}

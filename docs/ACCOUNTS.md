@@ -58,6 +58,8 @@ Put two public values from **Project Settings → API Keys** into [`project.json
 
 Without them, Rift says that accounts are not set up. To try another project without a new build, start Rift with `RIFT_SUPABASE_URL` and `RIFT_SUPABASE_KEY`.
 
+To see whether the project is ready, run `cargo test --workspace --lib the_real_server -- --ignored` in `rift/`. It only reads.
+
 The publishable key is made to be public. **Never put the secret key, the `service_role` key, the database password or a provider's client secret in this repository or in Rift.** Nothing here needs them. Rift refuses a key that is not publishable, and a test checks the file.
 
 ## Official accounts
