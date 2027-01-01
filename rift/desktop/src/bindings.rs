@@ -1,6 +1,10 @@
 //! Keeps `ui/src/bindings.ts` in step with the types that cross to the
 //! interface. After changing one, run `RIFT_BINDINGS=write cargo test`.
 
+use rift_core::account::{
+    AccountStage, CommunityRating, Keeping, Profile, ProjectOpinion, Provider, PublishedReview,
+    ReviewDraft, ReviewPage, ReviewsOf, RiftAccount, SignInWays,
+};
 use rift_core::catalogue::*;
 use rift_core::emulators::manager::*;
 use rift_core::emulators::registry::Source;
@@ -21,7 +25,7 @@ use rift_core::projects::describe::{Making, Maturity};
 use rift_core::projects::manager::*;
 use rift_core::projects::manifest::Role;
 use rift_core::projects::matching::Evidence;
-use rift_core::projects::opinion::Review;
+use rift_core::projects::opinion::{Outcome, Review};
 use rift_core::query::{Facet, Facets, GameQuery, Sort};
 use rift_core::release::NewRelease;
 use rift_core::saves::Backup;
@@ -93,6 +97,7 @@ fn the_interface_has_the_current_types() {
         ProjectSort,
         Standing,
         ProjectQuery,
+        Outcome,
         Review,
         ProjectGame,
         ProjectRow,
@@ -113,6 +118,18 @@ fn the_interface_has_the_current_types() {
         FileMatch,
         LostGame,
         LibraryKind,
+        Provider,
+        SignInWays,
+        Keeping,
+        Profile,
+        AccountStage,
+        RiftAccount,
+        CommunityRating,
+        PublishedReview,
+        ReviewPage,
+        ProjectOpinion,
+        ReviewDraft,
+        ReviewsOf,
         Snapshot,
         GamesPlace,
         FoundConsole,

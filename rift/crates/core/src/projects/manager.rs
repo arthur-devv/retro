@@ -21,7 +21,7 @@ use super::install::{self, Stop};
 use super::manifest::{Paths, Role};
 use super::matching::{Evidence, Owned, matches, without_doubles};
 use super::naming;
-use super::opinion::{Count, Kept, Review, key, reason, suits};
+use super::opinion::{Count, Kept, Outcome, Review, key, reason, suits};
 use super::setup::{self, Installed, Need};
 use super::{Project, identify, store, values};
 use crate::Quiet;
@@ -203,6 +203,8 @@ pub struct ProjectRow {
     pub id: String,
     pub title: String,
     pub owner: String,
+    /// Its name on GitHub, in small letters. Reviews are kept by it.
+    pub repository: String,
     pub about: String,
     /// What the game itself is called, or empty.
     pub plays: String,
@@ -667,6 +669,7 @@ impl State {
                 .next()
                 .unwrap_or_default()
                 .into(),
+            repository: key(&project.repository.name),
             about: project.repository.about.clone(),
             plays: project
                 .names
@@ -1223,10 +1226,10 @@ impl Manager {
 
     // ── opinions ─────────────────────────────────────────────────────
 
-    /// Keep what you think of a project. No score forgets it.
-    pub fn review(&self, id: &str, score: Option<u32>, note: &str) -> Result<(), String> {
-        let review = score.map(|score| Review {
-            score: score.min(100),
+    /// Keep what you think of a project. No verdict forgets it.
+    pub fn review(&self, id: &str, verdict: Option<Outcome>, note: &str) -> Result<(), String> {
+        let review = verdict.map(|verdict| Review {
+            verdict,
             note: note.trim().chars().take(2000).collect(),
         });
         let mut state = self.state();

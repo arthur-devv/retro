@@ -7,7 +7,7 @@ import { MAKINGS, MATURITIES, standingOf, Systems } from "./Discover";
 import { ago, playTime, plural } from "./format";
 import { SectionTitle } from "./Home";
 import { Icon } from "./icons";
-import { DownloadCount, ordered, PreviewTag, RatingChip, RecommendedBadge, SignalBar, SignalColumns, signalsOf, usePreview, type Order } from "./Signals";
+import { DownloadCount, ordered, PreviewTag, RatingChip, RecommendedBadge, SignalBar, SignalColumns, signalsOf, useKnown, useRatings, type Order } from "./Signals";
 
 /** How many projects to show before you ask for all. */
 const FEW = 4;
@@ -24,7 +24,8 @@ export function Ways(props: {
   onAll: () => void;
 }) {
   const { details, projects } = props;
-  const preview = usePreview();
+  const known = useKnown();
+  useRatings();
   const [order, setOrder] = useState<Order>("");
   const [nativeOnly, setNativeOnly] = useState(false);
   const project = (port?: string) => (port ? projects.find((p) => port === `project:${p.id}` || port === p.port) : undefined);
@@ -32,7 +33,7 @@ export function Ways(props: {
   const linked = new Set(details.options.map((o) => o.version?.port));
   // Best first, as Rust has them. The ones you have are above.
   const others = projects.filter((p) => !linked.has(p.port || `project:${p.id}`));
-  const shown = ordered(others.filter((p) => !nativeOnly || p[system]), order, preview, props.game);
+  const shown = ordered(others.filter((p) => !nativeOnly || p[system]), order, known, props.game);
   // Those Rift has a guide for, but no list speaks of yet.
   const alone = guides.filter((g) => !linked.has(g.id) && !projects.some((p) => p.port === g.id));
   const natives = others.length + alone.length + details.options.length - 1;
@@ -40,14 +41,14 @@ export function Ways(props: {
 
   const best = bestNative(props.game, projects, details.options);
   const about = (p: ProjectRow) => ({
-    recommended: p === best ? signalsOf(p, preview, props.game).recommended : "",
+    recommended: p === best ? signalsOf(p, known, props.game).recommended : "",
     kind: `${MAKINGS[p.making]}  ·  ${MATURITIES[p.maturity]}`,
     by: [p.owner, p.published && `Updated ${ago(p.published)}`, p.version].filter(Boolean).join("  ·  "),
     text: p.about,
     side: (
       <>
         <Systems project={p} />
-        <SignalColumns signals={signalsOf(p, preview, props.game)} />
+        <SignalColumns signals={signalsOf(p, known, props.game)} />
       </>
     ),
   });
@@ -116,7 +117,7 @@ function Tag({ tint = "text-mid", children }: { tint?: string; children: ReactNo
 
 /** Beside the play button: the native version to try, before you scroll to all of them. */
 export function BestNative({ game, project: p, onOpen }: { game: string; project: ProjectRow; onOpen: () => void }) {
-  const signals = signalsOf(p, usePreview(), game);
+  const signals = signalsOf(p, useKnown(), game);
   if (!signals.recommended) return null;
   return (
     <button data-nav onClick={onOpen} className="mt-14 flex w-fit max-w-full items-center gap-12 rounded-button border border-accent/45 bg-surface-soft/86 py-9 pr-12 pl-14 text-left transition-colors hover:border-accent hover:bg-surface-up">

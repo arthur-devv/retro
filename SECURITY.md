@@ -24,6 +24,12 @@ A game is passed to an emulator as one argument, never through a shell. A Pegasu
 
 Update checks contact archlinux.org, aur.archlinux.org, flathub.org and api.github.com, at most once a day unless you ask. They contain package names only. You can turn them off.
 
+### Accounts
+
+A Rift account is optional. Signing in happens in your browser, and Rift never sees the password of your Google or GitHub account. What is kept to stay signed in is in the keyring of your system, or in a file that only your user can read if there is none. The server has your email address, which others cannot see, your public profile, and the reviews you publish, with the specs of your computer if you leave them in. Nothing of your library, saves or progress is sent.
+
+The key for the server in Rift is public. What someone may do is decided by the rules of the database, which are [in this repository](supabase/migrations) and [explained here](docs/ACCOUNTS.md#who-may-do-what). Never publish the secret or `service_role` key of the project.
+
 ### Discover
 
 Discover installs programs that other people publish on GitHub, after you confirm it. Rift checks that the download is the file GitHub has. It does not review the program, which runs with your account permissions. Searching sends general words, or the title of one game when you look for its versions. A GitHub sign-in is optional and is stored in a file that only your user can read.

@@ -30,6 +30,8 @@ Rift is a Rust core with a TypeScript interface in Tauri 2, in [`rift/`](../rift
 | Projects found on GitHub | `~/.local/share/rift/projects/index.db` | The new app. Only a cache: deleting it costs a new search |
 | Projects Rift installed, with their settings, saves and prefix | `~/.local/share/rift/projects` | The new app, one folder each |
 | GitHub sign-in, if you gave one | `account.json` in the same folder, readable by you only | The new app |
+| Your Rift account, without its secret | `~/.local/share/rift/account.json` | The new app |
+| Your Rift sign-in | The keyring of the system, or `session` next to it, readable by you only | The new app |
 
 `state.json` remains the record while both apps exist. SQLite can replace it only at the cutover.
 
@@ -114,9 +116,9 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 - **Your copy.** An ID that differs from the one a project asks for stops the setup before anything runs.
 - **Doubles.** Several projects for one game are listed under that game. A project that `ports` can install is shown once and installed there.
 - **Downloads** (`opinion`) are GitHub's own counts for all files in a project's releases, kept for a day in `downloads.json`. Without an account GitHub allows 60 questions an hour, so only projects you open are counted; with one, those on screen are.
-- **Recommended** explains one native suggestion per game. Rift checks the match, release status, Linux build or guide, setup features and your review. An incompatible copy, an archived project, an early build, a prerelease or a score below 50 rules it out. Ways to play falls back to a configured emulator when no native option qualifies.
+- **Recommended** explains one native suggestion per game. Rift checks the match, release status, Linux build or guide, setup features and your review. An incompatible copy, an archived project, an early build, a prerelease or your own **Won’t run** rules it out. Ways to play falls back to a configured emulator when no native option qualifies.
 - **Refresh** walks the tree to detect additions, deletions and artwork changes. It reuses parsed filenames and, for single files with the same path, size and modification time, their IDs. Matching also requires an unchanged title, console and project index. Folders, sheets and playlists are always checked. These in-memory caches never replace installation checks.
-- **Reviews** are your own score and note, in `reviews.json`. There is no public source of other people's reviews that Rift may use, so it shows none. A build with `VITE_SAMPLES=1` shows made-up ones to work on the design; published builds never do.
+- **Verdicts** are your own, with a note, in `reviews.json`. A score from an earlier Rift becomes one of the three. Only they affect recommendations. What others think comes from reviews published with a Rift account (`account/reviews`). A build with `VITE_SAMPLES=1` shows made-up ones to work on the design; published builds never do.
 - **RecompLauncher's catalogue** is not used. Its data has no licence that allows it.
 
 ## Artwork and collections
@@ -139,6 +141,10 @@ A project in Discover shows, in order: your own cover of the game it plays, the 
 Covers are looked for in the background after the list changes, most stars first, about three a second, and those on the screen go before all others. `project-art/answers.db` in the cache keeps what each name led to and `project-art/portraits/` one picture per game, so projects of the same game share it. Names without a match are tried again after 30 days. A refusal, an empty reply or no connection is not a miss: Rift leaves SteamGridDB alone for five minutes and goes on. To see what is found for a copy of the index and why the rest is not, run `cargo run --release --example covers`.
 
 Which releases you own is worked out on every refresh and never stored. The keyboard is translated in one place, so the rest of the interface knows only the default keys, and a controller works whatever `keys.json` says.
+
+## Accounts
+
+`account` signs in to an optional Rift account on Supabase. Nothing else in the core depends on it. What someone may do is decided by the database, in [`supabase/migrations`](../supabase/migrations). [Setup, rules and modules](ACCOUNTS.md)
 
 ## Audit
 
@@ -188,6 +194,7 @@ Each phase ends with both apps working and the tests passing.
 - Discovery on GitHub is by words, so it lists some projects that are not games and misses some that are.
 - Setup programs of projects run only in bubblewrap. On a system that forbids unprivileged user namespaces they stop with an error, and Rift never runs them without it.
 - Some projects' setup programs do not work under Proton. You can cancel them; the end of their output is shown and all of it is in `setup.log`.
+- The system keyring for Rift accounts has been tried only without one on Linux, where a private file takes its place. Windows and macOS are untested, and there is no Rift for macOS yet.
 
 ## Build
 

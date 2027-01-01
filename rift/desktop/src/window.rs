@@ -70,6 +70,10 @@ pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Res
                     let found = engine.project_picture(id, width(&request)).await;
                     return responder.respond(shown(found));
                 }
+                if let Some(path) = request.uri().path().strip_prefix("/avatar/") {
+                    let path = percent_decode_str(path).decode_utf8_lossy();
+                    return responder.respond(shown(engine.accounts().picture(&path).await));
+                }
                 // Icons, logos and screenshots are only read, so they go ahead.
                 let drawn = ["/poster/", "/backdrop/", "/release/", "/file/"]
                     .iter()
@@ -162,6 +166,24 @@ pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Res
             commands::act_on_project,
             commands::open_project_folder,
             commands::open_project_page,
+            commands::sign_in,
+            commands::cancel_sign_in,
+            commands::sign_in_ways,
+            commands::send_sign_in_code,
+            commands::enter_sign_in_code,
+            commands::username_state,
+            commands::save_profile,
+            commands::choose_profile_picture,
+            commands::remove_profile_picture,
+            commands::reload_account,
+            commands::sign_out,
+            commands::delete_account,
+            commands::find_profile,
+            commands::community_ratings,
+            commands::published_reviews,
+            commands::project_opinion,
+            commands::publish_review,
+            commands::unpublish_review,
             commands::plan_emulators,
             commands::change_emulators,
             commands::retry_emulator,

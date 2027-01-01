@@ -9,6 +9,7 @@ import type {
   Action,
   ArtKind,
   Collections,
+  CommunityRating,
   ConsoleSetup,
   Decision,
   Event,
@@ -21,16 +22,25 @@ import type {
   GamesPlace,
   Hardware,
   LostGame,
+  Outcome,
   Place,
   Plan,
   PortDetails,
+  Profile,
   ProjectChange,
   ProjectDetails,
   ProjectList,
+  ProjectOpinion,
   ProjectQuery,
+  Provider,
+  PublishedReview,
   ReleaseQuery,
   Releases,
+  ReviewDraft,
+  ReviewPage,
+  ReviewsOf,
   Runner,
+  SignInWays,
   Snapshot,
   Source,
   Status,
@@ -129,8 +139,8 @@ export const projectDetails = (id: string, game: string) => invoke<ProjectDetail
 export const searchProjects = (game = "") => invoke<void>("search_projects", { game });
 /** Ask GitHub how often these were downloaded. The list changes when it is known. */
 export const countDownloads = (ids: string[]) => invoke<void>("count_downloads", { ids });
-/** Your own opinion. Without a score it is forgotten. */
-export const reviewProject = (id: string, score: number | null, note: string) => invoke<void>("review_project", { id, score, note });
+/** Your own opinion. Without a verdict it is forgotten. */
+export const reviewProject = (id: string, verdict: Outcome | null, note: string) => invoke<void>("review_project", { id, verdict, note });
 export const stopProjectSearch = () => invoke<void>("stop_project_search");
 export const signInProjects = (account: Account, token = "") => invoke<void>("sign_in_projects", { account, token });
 export const installProject = (id: string, system: System, game: string) => invoke<void>("install_project", { id, system, game });
@@ -147,6 +157,32 @@ export const actOnProject = (id: string, action: string) => invoke<void>("act_on
 export const openProjectFolder = (id: string) => invoke<void>("open_project_folder", { id });
 /** With an option, the page with its licence. */
 export const openProjectPage = (id: string, option = "") => invoke<void>("open_project_page", { id, option });
+
+/** Waits until you are back from the browser. False when you stopped. */
+export const signIn = (provider: Provider) => invoke<boolean>("sign_in", { provider });
+export const cancelSignIn = () => invoke<void>("cancel_sign_in");
+export const signInWays = () => invoke<SignInWays>("sign_in_ways");
+export const sendSignInCode = (email: string) => invoke<void>("send_sign_in_code", { email });
+export const enterSignInCode = (email: string, code: string) => invoke<boolean>("enter_sign_in_code", { email, code });
+export const usernameState = (username: string) => invoke<"free" | "taken" | "reserved" | "invalid">("username_state", { username });
+export const saveProfile = (username: string, displayName: string, bio: string) =>
+  invoke<void>("save_profile", { username, displayName, bio });
+/** Asks for the file itself. False when none was chosen. */
+export const chooseProfilePicture = () => invoke<boolean>("choose_profile_picture", { pad: byPad() });
+export const removeProfilePicture = () => invoke<void>("remove_profile_picture");
+export const reloadAccount = () => invoke<void>("reload_account");
+export const signOut = () => invoke<void>("sign_out");
+export const deleteAccount = (username: string) => invoke<void>("delete_account", { username });
+/** What everyone sees of someone. */
+export const findProfile = (username: string) => invoke<Profile | null>("find_profile", { username });
+
+/** What others think, by the repository of each project. */
+export const communityRatings = () => invoke<Record<string, CommunityRating>>("community_ratings");
+export const publishedReviews = (of: ReviewsOf, skip = 0) => invoke<ReviewPage>("published_reviews", { of, skip });
+export const projectOpinion = (project: string) => invoke<ProjectOpinion>("project_opinion", { project });
+/** Everyone sees it. It takes the place of an earlier one. */
+export const publishReview = (project: string, draft: ReviewDraft) => invoke<PublishedReview>("publish_review", { project, draft });
+export const unpublishReview = (project: string) => invoke<void>("unpublish_review", { project });
 
 /** What a change would do, to show first and then hand to `changeEmulators`. */
 export const planEmulators = (wish: Wish, id = "", source: Source | null = null) =>

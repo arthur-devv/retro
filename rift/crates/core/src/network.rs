@@ -4,6 +4,7 @@ use std::pin::Pin;
 use std::sync::OnceLock;
 use std::time::Duration;
 
+use reqwest::Method;
 use reqwest::redirect::Policy;
 use tokio::sync::mpsc;
 use tokio::time::timeout;
@@ -21,8 +22,26 @@ pub struct Request {
     pub headers: Vec<(&'static str, String)>,
     /// Follow redirects, but only to https.
     pub redirects: bool,
-    /// JSON to post. Without it this is a plain request.
-    pub post: Option<String>,
+    /// What to send. Without it this only asks.
+    pub send: Option<Sent>,
+}
+
+pub struct Sent {
+    /// `POST`, `PATCH` or `DELETE`.
+    pub method: &'static str,
+    /// What the body is, as `application/json`.
+    pub kind: &'static str,
+    pub body: Vec<u8>,
+}
+
+impl Sent {
+    pub fn json(method: &'static str, text: String) -> Self {
+        Self {
+            method,
+            kind: "application/json",
+            body: text.into_bytes(),
+        }
+    }
 }
 
 impl From<Url> for Request {
@@ -31,7 +50,7 @@ impl From<Url> for Request {
             url,
             headers: vec![],
             redirects: true,
-            post: None,
+            send: None,
         }
     }
 }
@@ -101,12 +120,15 @@ impl Network for Https {
                 self.strict.get_or_init(|| client(Policy::none()))
             };
             let client = client.as_ref().ok_or(Failure::Unreachable)?;
-            let mut builder = match request.post {
+            let mut builder = match request.send {
                 None => client.get(request.url),
-                Some(json) => client
-                    .post(request.url)
-                    .header("content-type", "application/json")
-                    .body(json),
+                Some(sent) => {
+                    let method = Method::from_bytes(sent.method.as_bytes());
+                    client
+                        .request(method.map_err(|_| Failure::Unreachable)?, request.url)
+                        .header("content-type", sent.kind)
+                        .body(sent.body)
+                }
             };
             for (name, value) in request.headers {
                 builder = builder.header(name, value);
@@ -147,7 +169,7 @@ pub async fn ask(
         url,
         headers,
         redirects: false,
-        post: None,
+        send: None,
     };
     let whole = async {
         let mut reply = network.get(request).await?;

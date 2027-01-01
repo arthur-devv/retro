@@ -11,7 +11,7 @@ use tokio::time::Instant;
 use url::Url;
 
 use crate::emulators::releases::explain;
-use crate::network::{Failure, Network, Request};
+use crate::network::{Failure, Network, Request, Sent};
 
 const API: &str = "https://api.github.com";
 const LIMIT: usize = 48 * 1024 * 1024;
@@ -262,7 +262,7 @@ impl GitHub {
             url,
             headers,
             redirects: false,
-            post,
+            send: post.map(|text| Sent::json("POST", text)),
         };
         let mut reply = match self.network.get(request).await {
             Ok(reply) => reply,

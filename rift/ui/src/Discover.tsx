@@ -6,14 +6,16 @@ import { PillButton, Sheet } from "./controls";
 import { ago, bytes, day, plural, short, when } from "./format";
 import { Icon } from "./icons";
 import * as ipc from "./ipc";
+import { Community } from "./Community";
 import { useFocusKeys } from "./keys";
 import { ProgressLine } from "./marks";
 import { Cover } from "./Poster";
 import { useGlide } from "./scroll";
-import { ordered, PreviewTag, RecommendedBadge, SignalBar, SignalColumns, SignalPanel, signalsOf, usePreview, type Order } from "./Signals";
+import { ordered, PreviewTag, RecommendedBadge, SignalBar, SignalColumns, SignalPanel, signalsOf, useKnown, usePreview, useRatings, type Order } from "./Signals";
 import { Facts, Line, Section, SplitPage, SplitRow } from "./Split";
 import { ALL_PROJECTS, toast, useGame, useProjects, useRift } from "./store";
 import { useSize } from "./Tiles";
+import { VerdictPicker } from "./Verdict";
 
 const complain = (why: unknown) => toast(String(why));
 const SYSTEMS: Record<System, string> = { linux: "Linux", windows: windows ? "Windows" : "Windows, through Proton" };
@@ -46,10 +48,10 @@ export function GameProjectsPage(props: { game: string; onPort: (port: string) =
   const [id, setId] = useState("");
   const [sheet, setSheet] = useState<ReactNode>(null);
   const [look, account] = useSearch(props.game, setSheet);
-  const preview = usePreview();
+  const known = useKnown();
   const [order, setOrder] = useState<Order>("");
   const [nativeOnly, setNativeOnly] = useState(false);
-  const items = ordered((found?.items ?? []).filter((p) => !nativeOnly || p[system]), order, preview, props.game);
+  const items = ordered((found?.items ?? []).filter((p) => !nativeOnly || p[system]), order, known, props.game);
   const current = items.find((p) => p.id === id) ?? items[0];
   useDownloads(items.slice(0, 10).map((p) => p.id));
   return (
@@ -146,7 +148,7 @@ export const MATURITIES: Record<Maturity, string> = { released: "Released", beta
 export const SHORT_MAKINGS: Record<Making, string> = { recompilation: "Recomp", decompilation: "Decomp", port: "Port" };
 export { standingOf };
 const onlyTitled = (p: ProjectRow) => p.games[0]?.evidence === "title";
-const method: Record<Making, string> = {
+export const METHODS: Record<Making, string> = {
   recompilation: "Translates the original game code to run directly on your PC.",
   decompilation: "Builds a PC version from reconstructed game source code.",
   port: "Adapts the game or its engine to run directly on your PC.",
@@ -156,6 +158,7 @@ export const systems = (p: ProjectRow) => [p.linux && "Linux", p.windows && "Win
 export function useDownloads(ids: string[]) {
   const key = ids.join(" ");
   const preview = usePreview();
+  useRatings();
   // Samples stand in for the ones not known, so GitHub is left alone.
   useEffect(() => {
     if (key && !preview) ipc.countDownloads(key.split(" "));
@@ -171,46 +174,39 @@ export function Systems({ project: p }: { project: ProjectRow }) {
   );
 }
 
-const SCORES = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
-
-/** What you thought of it. It stays on this computer. */
-function YourReview({ project: p, then }: { project: ProjectRow; then: (work: Promise<void>) => void }) {
+/** How it ran for you. It stays on this computer. */
+function YourVerdict({ project: p, then }: { project: ProjectRow; then: (work: Promise<void>) => void }) {
   const [note, setNote] = useState(p.review?.note ?? "");
-  const score = p.review?.score ?? null;
-  const save = (next: number | null) => then(ipc.reviewProject(p.id, next, note));
+  const verdict = p.review?.verdict ?? null;
   return (
     <>
-      <div data-row className="mt-6 flex flex-wrap gap-6">
-        {SCORES.map((s) => (
-          <PillButton key={s} on={s === score} onClick={() => save(s)}>
-            {s}
-          </PillButton>
-        ))}
-        {score !== null && (
+      <div className="mt-8">
+        <VerdictPicker value={verdict} onPick={(next) => then(ipc.reviewProject(p.id, next, note))} />
+      </div>
+      {verdict && (
+        <div data-row className="mt-10 flex gap-8">
+          <input
+            data-nav
+            aria-label="Your notes"
+            placeholder="Notes for yourself"
+            maxLength={2000}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+            onBlur={() => note !== (p.review?.note ?? "") && then(ipc.reviewProject(p.id, verdict, note))}
+            className={INPUT}
+          />
           <PillButton
             onClick={() => {
               setNote("");
               then(ipc.reviewProject(p.id, null, ""));
             }}
           >
-            Remove
+            Clear
           </PillButton>
-        )}
-      </div>
-      {score !== null && (
-        <input
-          data-nav
-          aria-label="Your notes"
-          placeholder="Notes for yourself"
-          maxLength={2000}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-          onBlur={() => note !== (p.review?.note ?? "") && save(score)}
-          className={`${INPUT} mt-10`}
-        />
+        </div>
       )}
-      <p className="mt-8 text-small text-dim">Only you see this. A score below 50 keeps Rift from recommending it.</p>
+      <p className="mt-8 text-small text-dim">Only you see this, unless you publish a review. Rift does not recommend what won’t run for you.</p>
     </>
   );
 }
@@ -276,7 +272,7 @@ export const useJob = (id: string): ProjectJob | undefined => useRift((s) => s.p
 
 function Row({ project: p, game, current, onSelect }: { project: ProjectRow; game: string; current: boolean; onSelect: () => void }) {
   const job = useJob(p.id);
-  const signals = signalsOf(p, usePreview(), game);
+  const signals = signalsOf(p, useKnown(), game);
   return (
     <SplitRow current={current} onSelect={onSelect}>
       <div className="w-28 shrink-0">
@@ -356,7 +352,7 @@ function Details(props: {
   const [details, reload] = useProjectDetails(first.id, chosen, busy);
   // The newest there is: the list it came from may be older.
   const p = details?.row ?? first;
-  const signals = signalsOf(p, usePreview(), chosen);
+  const signals = signalsOf(p, useKnown(), chosen);
   const port = `project:${p.id}`;
   const then = (work: Promise<void>) => work.catch(complain).finally(reload);
 
@@ -510,7 +506,7 @@ function Details(props: {
           <Facts
             facts={[
               ["By", p.owner],
-              [MAKINGS[p.making], method[p.making]],
+              [MAKINGS[p.making], METHODS[p.making]],
               ["Maintenance", details.archived ? "Archived by the author" : p.published ? `Last release ${ago(p.published)}` : "Unknown"],
               ["Maturity", `${MATURITIES[p.maturity]}, going by its version and description`],
               ["Version", [p.version, p.published && `${day(p.published)}, ${ago(p.published)}`, p.test && "Test version"].filter(Boolean).join("  ·  ")],
@@ -523,7 +519,7 @@ function Details(props: {
               ]),
               ["Setup", p.port ? "Rift has its own guide for it" : p.described ? "Has a setup file, so Rift can set it up for you" : "Has no setup file, so it asks for what it needs itself"],
               ["Licence", details.licence || (p.stars || p.published ? "It names none" : "")],
-              ["Stars", details.stars ? details.stars.toLocaleString("en-GB") : ""],
+              ["GitHub stars", details.stars ? details.stars.toLocaleString("en-GB") : ""],
               ["Source", details.website.replace("https://", "")],
             ]}
           />
@@ -538,9 +534,10 @@ function Details(props: {
               />
             ))}
           </Section>
-          <Section title="Your review">
-            <YourReview project={p} then={then} />
+          <Section title="How did it run for you?">
+            <YourVerdict project={p} then={then} />
           </Section>
+          <Community project={p} played={p.installed ? { system: details.system ?? "", version: details.installedVersion } : null} ask={ask} then={then} />
           <Section title="Which game">
             {p.installed &&
               details.editions.length > 1 &&
@@ -820,7 +817,7 @@ export function AccountSheet({ onClose }: { onClose: () => void }) {
   const use = (work: Promise<void>) => work.then(onClose, (why) => setError(String(why)));
   return (
     <Sheet
-      title="Refresh the catalogue"
+      title="Find native games"
       onClose={onClose}
       actions={
         <>

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { AccountButton } from "./Account";
 import type { Status } from "./bindings";
 import { Menu, Picker, RoundButton } from "./controls";
 import { plural, STATUS_LABELS, STATUSES } from "./format";
@@ -21,6 +22,7 @@ export function TopBar(props: {
   menu: MenuName;
   onMenu: (menu: MenuName) => void;
   onSettings: () => void;
+  onAccount: () => void;
   /** Nothing covers the bar. */
   active: boolean;
 }) {
@@ -35,7 +37,7 @@ export function TopBar(props: {
   const close = () => onMenu("");
   const toggle = (name: MenuName) => onMenu(menu === name ? "" : name);
 
-  const place = discovering ? "Search projects" : "Search";
+  const place = discovering ? "Search native games" : "Search";
   const type = (text: string) => {
     onSearch(text);
     if (text && view.place === "home") onView({ place: "library" });
@@ -139,6 +141,7 @@ export function TopBar(props: {
       )}
 
       <RoundButton icon="settings" label="Settings" onClick={props.onSettings} />
+      <AccountButton onClick={props.onAccount} />
     </header>
   );
 }

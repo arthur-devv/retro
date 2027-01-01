@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 
-CHECKS = ("core", "desktop", "ui", "package", "qt", "qt_package")
+CHECKS = ("core", "desktop", "ui", "package", "accounts", "qt", "qt_package")
 RULES = [
     # The first rule that matches a file decides.
     (r"\.github/(workflows|scripts)/", CHECKS),
@@ -22,6 +22,7 @@ RULES = [
     (r"rift/ui/", ("ui",)),
     (r"rift/(package\.sh|licences\.py)$", ("package",)),
     (r"rift/\.gitignore$", ()),
+    (r"supabase/", ("accounts",)),
     (r"(CMakeLists\.txt$|cmake/|desktop/|tests/installed_smoke\.py$)", ("qt", "qt_package")),
     (r"(src|qml|tests)/|run$", ("qt",)),
     (r"examples/", ("qt", "package")),

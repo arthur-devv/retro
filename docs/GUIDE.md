@@ -158,6 +158,7 @@ Select the gear at the top right or press the comma key. In Settings, **Q** / **
 | Category | What is there |
 | --- | --- |
 | General | Fullscreen, the application menu, quitting, frame rate over games, and what this computer has |
+| Account | Signing in, your profile and picture, signing out, deleting the account |
 | Appearance | Cover size and portrait covers |
 | Game Library | Sorting, refreshing, adding games, consoles and their emulators, unavailable consoles, moved or renamed games, filters, collections and missing games |
 | Emulation | Fullscreen play, save backups and your emulators |
@@ -165,6 +166,25 @@ Select the gear at the top right or press the comma key. In Settings, **Q** / **
 | Controllers | The connected controller and its buttons |
 | Downloads | Daily update checks, available updates, a new version of Rift and running installs |
 | About Rift | Version, a newer one if there is, release notes and problem reports |
+
+### Rift account
+
+You need no account to find, install and play games. With one you have a public profile and can publish reviews of native games. Nothing of your library, saves or progress is sent.
+
+Select the person at the top right, or **Settings → Account**. Rift shows the ways to sign in that are switched on: Google, GitHub or a code sent to your email address. The first time, choose a username. A display name, a picture and a short text are up to you.
+
+- **Everyone can see** your username, display name, picture, text, published reviews and the day you joined. Your email address is never shown.
+- **Sign out** affects only this computer.
+- **Delete account** removes the profile, picture, published reviews and sign-in from the server for good. Your games, saves and progress stay.
+
+#### Reviews
+
+Open a project in **Discover** and choose **Write a review**. Say how it runs: **Plays great**, **Has problems** or **Won’t run**. Then write what happened if you like, and choose **Publish**. Everyone sees it with your name, and with the system and version you played if the project is installed. You can change or remove it at any time.
+
+- **Your specs** go with it: processor, graphics card, memory and system. Rift fills them in. Change them, or empty the field to keep them to yourself.
+- **How did it run for you?** is for yourself. What you choose there stays on this computer until you publish a review, and your notes stay even then.
+- **The label on a cover** is what you chose, otherwise what most reviews say. Without either, the GitHub stars stand there.
+- Reading reviews needs no account.
 
 ### New versions of Rift
 
