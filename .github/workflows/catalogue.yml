@@ -71,8 +71,15 @@ jobs:
       - name: Build
         run: |
           mkdir -p index
-          cargo build --locked --manifest-path rift/Cargo.toml -p rift-core --example discover --example catalogue
+          cargo build --locked --manifest-path rift/Cargo.toml -p rift-core --example discover --example catalogue --example export
+      # Once the service in `docs/CATALOGUE.md` runs, this only copies.
+      - name: Take it from the database
+        if: vars.CATALOGUE_SOURCE == 'supabase'
+        run: |
+          mkdir -p out
+          rift/target/debug/examples/export out/projects.json.gz published.json.gz | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Search GitHub
+        if: vars.CATALOGUE_SOURCE != 'supabase'
         id: search
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -86,14 +93,15 @@ jobs:
             *) exit "$code" ;;
           esac
       - name: Keep the place
-        if: always()
+        if: always() && vars.CATALOGUE_SOURCE != 'supabase'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: index
           key: catalogue-index-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Pack
+        if: vars.CATALOGUE_SOURCE != 'supabase'
         run: |
-          mkdir out
+          mkdir -p out
           rift/target/debug/examples/catalogue index/index.db out/projects.json.gz published.json.gz | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

@@ -211,3 +211,67 @@ test("every table in public has Row Level Security, and no function is open to s
     and has_function_privilege('anon', p.oid, 'execute')`);
   assert.deepEqual(callable.rows, []);
 });
+
+/** Ask with the secret key. */
+const service = (sql, values = []) =>
+  db.transaction(async (tx) => {
+    await tx.exec("set local role service_role");
+    return (await tx.query(sql, values)).rows;
+  });
+const project = (id, more = {}, checked = 10) => ({
+  id, node: `R_${id}`, released: "2027", checked, repository: { id, name: `someone/star-${id}`, about: "Star", ...more },
+});
+const put = async (...entries) =>
+  (await service("select catalogue_put($1) as it", [JSON.stringify(entries)]))[0].it;
+const since = (revision) =>
+  as(null, "select id, repository, revision from catalogue where revision > $1 order by revision", [revision]);
+
+test("only the service writes the catalogue, and everyone reads it", async () => {
+  assert.equal(await put(project(1), project(2)), 2);
+  assert.deepEqual((await since(0)).map((r) => Number(r.id)), [1, 2]);
+  for (const who of [null, ANN]) {
+    await refused(who, "select catalogue_put('[]')", [], DENIED);
+    await refused(who, "select catalogue_progress('{}')", [], DENIED);
+    await refused(who, "select nextval('catalogue_revision')", [], DENIED);
+    await refused(who, "update catalogue set released = ''", [], DENIED);
+    await refused(who, "delete from catalogue", [], DENIED);
+    await refused(who, "insert into catalogue_status (state) values ('waiting')", [], DENIED);
+  }
+  await assert.rejects(service("delete from catalogue"), DENIED, "nothing is ever deleted");
+});
+
+test("only what changed gets a new revision", async () => {
+  await put(project(1), project(2), project(3));
+  const last = Number((await since(0)).at(-1).revision);
+  assert.equal(await put(project(1), project(2, { about: "New" }, 20), project(3, {}, 20)), 1);
+  const news = await since(last);
+  assert.deepEqual(news.map((r) => [Number(r.id), r.repository.about]), [[2, "New"]]);
+  // An older look does not undo a newer one.
+  assert.equal(await put(project(2, { about: "Old" }, 15)), 0);
+  // What is gone is still told.
+  assert.equal(await put({ ...project(1, {}, 30), repository: null }), 1);
+  const gone = await since(Number(news[0].revision));
+  assert.deepEqual(gone.map((r) => [Number(r.id), r.repository]), [[1, null]]);
+});
+
+test("a wrong project is refused with everything sent beside it", async () => {
+  for (const wrong of [
+    { ...project(5), repository: { id: 6, name: "a/b" } },
+    { ...project(5), repository: { id: 5, name: "a/b/c" } },
+    { ...project(5), id: -5 },
+    { ...project(5), repository: { id: 5 } },
+  ])
+    await assert.rejects(put(project(4), wrong), /check constraint/);
+  assert.equal((await since(0)).length, 0);
+});
+
+test("the progress is one row that everyone can read", async () => {
+  const say = (found) =>
+    service("select catalogue_progress($1)", [
+      JSON.stringify({ state: "searching", note: "", searches: 40, done: 2, looked_at: 9, found, published: 3, began: 100 }),
+    ]);
+  await say(5);
+  await say(7);
+  const rows = await as(ANN, "select state, found, published from catalogue_status");
+  assert.deepEqual(rows, [{ state: "searching", found: 7, published: 3 }]);
+});

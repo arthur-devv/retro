@@ -5,7 +5,7 @@
 //! The games stay with their developers. Nothing is installed from what this
 //! says: the release is asked for at GitHub first, by `Manager::confirmed`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io::{Read, Write};
 use std::time::Duration;
 
@@ -18,6 +18,7 @@ use url::Url;
 use super::builds::{self, System};
 use super::github::Repository;
 use super::index::{Index, Seen};
+use crate::account::Project;
 use crate::network::{Network, ask};
 
 const ADDRESS: &str =
@@ -30,15 +31,19 @@ const UNPACKED: u64 = 256 * 1024 * 1024;
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Catalogue {
     format: u32,
+    /// How new it is among the changes in the database, or 0 when it was not
+    /// made from there.
+    #[serde(default)]
+    pub revision: u64,
     pub projects: Vec<Entry>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Entry {
-    node: String,
-    released: String,
-    checked: i64,
-    repository: Repository,
+    pub(super) node: String,
+    pub(super) released: String,
+    pub(super) checked: i64,
+    pub(super) repository: Repository,
 }
 
 /// Only what Rift shows: the present release, and where its builds are.
@@ -76,13 +81,11 @@ fn is_sound(repository: &Repository) -> bool {
             .all(|f| f.url.to_lowercase().starts_with(&home))
 }
 
-/// The file that is published: everything that was found, and what was
-/// published before unless a look at it said no. So one can be made at any
-/// time, also in the middle of a search.
-pub fn pack(index: &Index, before: Option<Catalogue>) -> Result<Vec<u8>, String> {
+/// Everything that was found and may be handed on.
+pub(super) fn entries(index: &Index) -> Result<Vec<Entry>, String> {
     let seen = index.seen().map_err(|e| e.to_string())?;
     let found = index.accepted().map_err(|e| e.to_string())?;
-    let projects = found.into_iter().filter_map(|repository| {
+    let entries = found.into_iter().filter_map(|repository| {
         let seen = seen.get(&repository.id)?.clone();
         Some(Entry {
             node: seen.node,
@@ -91,10 +94,16 @@ pub fn pack(index: &Index, before: Option<Catalogue>) -> Result<Vec<u8>, String>
             repository: trimmed(repository),
         })
     });
-    let mut projects: BTreeMap<u64, Entry> = projects
-        .filter(|e: &Entry| is_sound(&e.repository))
-        .map(|e| (e.repository.id, e))
-        .collect();
+    Ok(entries.filter(|e| is_sound(&e.repository)).collect())
+}
+
+/// The file that is published: everything that was found, and what was
+/// published before unless a look at it said no. So one can be made at any
+/// time, also in the middle of a search.
+pub fn pack(index: &Index, before: Option<Catalogue>) -> Result<Vec<u8>, String> {
+    let seen = index.seen().map_err(|e| e.to_string())?;
+    let projects = entries(index)?.into_iter();
+    let mut projects: BTreeMap<u64, Entry> = projects.map(|e| (e.repository.id, e)).collect();
     for old in before.into_iter().flat_map(|c| c.projects) {
         let id = old.repository.id;
         match projects.get_mut(&id) {
@@ -104,11 +113,15 @@ pub fn pack(index: &Index, before: Option<Catalogue>) -> Result<Vec<u8>, String>
             None => drop(projects.insert(id, old)),
         }
     }
-    let catalogue = Catalogue {
+    write(&Catalogue {
         format: FORMAT,
+        revision: 0,
         projects: projects.into_values().collect(),
-    };
-    let text = serde_json::to_vec(&catalogue).map_err(|e| e.to_string())?;
+    })
+}
+
+fn write(catalogue: &Catalogue) -> Result<Vec<u8>, String> {
+    let text = serde_json::to_vec(catalogue).map_err(|e| e.to_string())?;
     let mut packed = GzEncoder::new(Vec::new(), Compression::best());
     packed.write_all(&text).map_err(|e| e.to_string())?;
     packed.finish().map_err(|e| e.to_string())
@@ -146,11 +159,143 @@ pub async fn fetch(network: &dyn Network) -> Result<Catalogue, String> {
     }
 }
 
+/// One change in the database.
+#[derive(Debug, Deserialize)]
+struct Row {
+    id: u64,
+    node: String,
+    released: String,
+    checked: i64,
+    repository: Option<Repository>,
+}
+
+/// What changed in the database, oldest first.
+#[derive(Debug, Default)]
+pub struct Changes {
+    pub revision: u64,
+    pub projects: Vec<Entry>,
+    /// Not listed any more.
+    pub gone: Vec<u64>,
+    /// There is more to ask for.
+    pub more: bool,
+}
+
+/// How many changes are asked for at once.
+const PAGE: usize = 500;
+
+/// Ask the database for what changed after `revision`.
+pub async fn changes(
+    network: &dyn Network,
+    project: &Project,
+    revision: u64,
+) -> Result<Changes, String> {
+    let url = format!(
+        "{}/rest/v1/catalogue?select=id,node,released,checked,revision,repository\
+         &revision=gt.{revision}&order=revision.asc&limit={PAGE}",
+        project.url
+    );
+    let url = Url::parse(&url).map_err(|e| e.to_string())?;
+    let headers = vec![
+        ("apikey", project.key.clone()),
+        ("accept-encoding", "gzip".into()),
+    ];
+    let wait = Duration::from_secs(60);
+    let bytes = match ask(network, url, headers, PACKED, wait).await {
+        Ok((200, bytes)) => bytes,
+        Ok((status, _)) => return Err(format!("The catalogue's database answered {status}.")),
+        Err(why) => return Err(crate::emulators::releases::explain(why, "Supabase")),
+    };
+    read_changes(&bytes, revision)
+}
+
+fn read_changes(bytes: &[u8], revision: u64) -> Result<Changes, String> {
+    let strange = || "The catalogue's database gave a strange answer.".to_owned();
+    let mut text = Vec::new();
+    if bytes.starts_with(&[0x1f, 0x8b]) {
+        let mut reader = GzDecoder::new(bytes).take(UNPACKED + 1);
+        reader.read_to_end(&mut text).map_err(|_| strange())?;
+    } else {
+        text.extend(bytes);
+    }
+    if text.len() as u64 > UNPACKED {
+        return Err(strange());
+    }
+    let rows: Vec<serde_json::Value> = serde_json::from_slice(&text).map_err(|_| strange())?;
+    let mut changes = Changes {
+        revision,
+        more: rows.len() == PAGE,
+        ..Default::default()
+    };
+    for row in rows {
+        let number = row["revision"].as_u64().ok_or_else(strange)?;
+        changes.revision = changes.revision.max(number);
+        // One that this Rift cannot read does not stop the others.
+        let Ok(row) = serde_json::from_value::<Row>(row) else {
+            continue;
+        };
+        match row.repository {
+            None => changes.gone.push(row.id),
+            Some(repository) if repository.id == row.id => changes.projects.push(Entry {
+                node: row.node,
+                released: row.released,
+                checked: row.checked,
+                repository,
+            }),
+            Some(_) => {}
+        }
+    }
+    Ok(changes)
+}
+
+/// The whole database as the file that Rift starts with.
+pub async fn export(network: &dyn Network, project: &Project) -> Result<Vec<u8>, String> {
+    let mut all = BTreeMap::new();
+    let mut revision = 0;
+    loop {
+        let changes = changes(network, project, revision).await?;
+        if changes.more && changes.revision <= revision {
+            return Err("The catalogue's database does not go on.".into());
+        }
+        revision = changes.revision;
+        for id in changes.gone {
+            all.remove(&id);
+        }
+        let sound = changes.projects.into_iter();
+        for entry in sound.filter(|e| is_sound(&e.repository)) {
+            all.insert(entry.repository.id, entry);
+        }
+        if !changes.more {
+            break;
+        }
+    }
+    write(&Catalogue {
+        format: FORMAT,
+        revision,
+        projects: all.into_values().collect(),
+    })
+}
+
+/// Stop listing what is gone, but not what is in `keep`.
+pub fn drop_gone(index: &mut Index, gone: &[u64], keep: &HashSet<u64>) -> Result<(), String> {
+    let seen = index.seen().map_err(|e| e.to_string())?;
+    let entries: Vec<_> = gone
+        .iter()
+        .filter(|id| !keep.contains(id))
+        .filter_map(|id| Some((*id, seen.get(id)?.clone())))
+        .filter(|(_, seen)| seen.accepted)
+        .map(|(id, mut seen)| {
+            seen.accepted = false;
+            seen.released.clear();
+            (id, seen, None)
+        })
+        .collect();
+    index.store(&entries).map_err(|e| e.to_string())
+}
+
 /// Take in what is newer than what is known here. Says how many there were.
-pub fn merge(index: &mut Index, catalogue: &Catalogue) -> Result<usize, String> {
+pub fn merge(index: &mut Index, projects: &[Entry]) -> Result<usize, String> {
     let known = index.seen().map_err(|e| e.to_string())?;
-    let news: Vec<_> = catalogue
-        .projects
+    let news: Vec<_> = projects
         .iter()
         .filter(|e| is_sound(&e.repository))
         .filter(|e| {
@@ -244,11 +389,11 @@ mod tests {
             (project(1, "a/one", "v1"), 10),
             (project(2, "a/two", "v3"), 30),
         ]);
-        assert_eq!(merge(&mut here, &catalogue), Ok(1));
+        assert_eq!(merge(&mut here, &catalogue.projects), Ok(1));
         let tags: Vec<_> = here.accepted().unwrap();
         let tags: Vec<_> = tags.iter().map(|r| r.releases[0].tag.as_str()).collect();
         assert_eq!(tags, ["v2", "v3"]);
-        assert_eq!(merge(&mut here, &catalogue), Ok(0), "nothing new");
+        assert_eq!(merge(&mut here, &catalogue.projects), Ok(0), "nothing new");
     }
 
     #[test]
@@ -278,6 +423,37 @@ mod tests {
         let after: Vec<_> = after.projects.iter().collect();
         let after: Vec<_> = after.iter().map(|e| (e.repository.id, e.checked)).collect();
         assert_eq!(after, [(1, 10), (3, 10), (4, 20)]);
+    }
+
+    #[test]
+    fn reads_changes_and_drops_what_is_gone() {
+        let star = project(1, "a/one", "v2");
+        let rows = serde_json::json!([
+            { "id": 1, "node": "n", "released": "v2", "checked": 20, "revision": 7, "repository": star },
+            { "id": 2, "node": "n", "released": "", "checked": 20, "revision": 8, "repository": null },
+            { "id": 3, "node": "n", "released": "", "checked": 20, "revision": 9, "repository": null },
+            { "id": 4, "revision": 10, "repository": "from a later Rift" },
+        ]);
+        let text = rows.to_string();
+        let mut packed = GzEncoder::new(Vec::new(), Compression::fast());
+        packed.write_all(text.as_bytes()).unwrap();
+        for bytes in [text.into_bytes(), packed.finish().unwrap()] {
+            let changes = read_changes(&bytes, 5).unwrap();
+            assert_eq!((changes.revision, changes.more), (10, false));
+            assert_eq!(changes.gone, [2, 3]);
+            let (_dir, mut here) = index(&[
+                (project(1, "a/one", "v1"), 10),
+                (project(2, "a/two", "v1"), 10),
+                (project(3, "a/three", "v1"), 10),
+            ]);
+            assert_eq!(merge(&mut here, &changes.projects), Ok(1));
+            // You installed the third.
+            drop_gone(&mut here, &changes.gone, &HashSet::from([3])).unwrap();
+            let left: Vec<_> = here.accepted().unwrap().iter().map(|r| r.id).collect();
+            assert_eq!(left, [1, 3]);
+        }
+        assert!(read_changes(b"{}", 5).is_err());
+        assert_eq!(read_changes(b"[]", 5).unwrap().revision, 5);
     }
 
     #[test]

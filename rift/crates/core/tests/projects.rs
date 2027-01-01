@@ -79,6 +79,8 @@ struct GitHub {
     downloading: tokio::sync::Notify,
     /// Rift's own catalogue, or nothing.
     catalogue: Mutex<Option<Vec<u8>>>,
+    /// What the database has, or nothing when it is out of order.
+    changes: Mutex<Option<Vec<serde_json::Value>>>,
     /// Requests to SteamGridDB.
     covers: std::sync::atomic::AtomicUsize,
 }
@@ -132,6 +134,15 @@ impl GitHub {
         }
         if url.ends_with("/arthur-devv/rift/catalogue/projects.json.gz") {
             return self.catalogue.lock().unwrap().clone();
+        }
+        if let Some(after) = url.split("&revision=gt.").nth(1) {
+            assert!(url.contains(".supabase.co/rest/v1/catalogue?"));
+            let after: u64 = after.split('&').next().unwrap().parse().unwrap();
+            let all = self.changes.lock().unwrap().clone()?;
+            let new = all
+                .into_iter()
+                .filter(|c| c["revision"].as_u64() > Some(after));
+            return Some(json!(new.collect::<Vec<_>>()).to_string().into());
         }
         if url == "https://api.github.com/repos/someone/StarPort" {
             *self.listed.lock().unwrap() += 1;
@@ -793,6 +804,47 @@ async fn the_shared_catalogue_lists_projects_but_github_decides_what_is_installe
     s.network.node.lock().unwrap()["databaseId"] = json!(77);
     s.install().await;
     assert_eq!(s.engine.projects().installed("77").unwrap().version, "v1");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn hears_of_changes_and_keeps_what_it_has_without_the_database() {
+    use std::io::Write;
+    let s = setup().await;
+    let repository = |id: u64| {
+        json!({ "id": id, "name": format!("someone/Port{id}"), "about": "Native port of Star Game",
+            "releases": [{ "tag": "1", "published": "", "test": false,
+                "files": [{ "name": "star-linux-x64.zip", "size": 9, "sha256": "", "url": "" }] }] })
+    };
+    let list = json!({ "format": 1, "revision": 5, "projects": [
+        { "node": "a", "released": "1", "checked": 1, "repository": repository(1) },
+        { "node": "b", "released": "1", "checked": 1, "repository": repository(2) }] });
+    let mut packed = flate2::write::GzEncoder::new(vec![], Default::default());
+    packed.write_all(list.to_string().as_bytes()).unwrap();
+    *s.network.catalogue.lock().unwrap() = Some(packed.finish().unwrap());
+    let look = async || {
+        s.engine.projects().search();
+        s.until("the catalogue", |s| !s.engine.projects().view().searching)
+            .await;
+        assert_eq!(s.engine.projects().view().error, "");
+        let index = s.root.join(".local/share/rift/projects/index.db");
+        let index = rift_core::projects::index::Index::open(&index).unwrap();
+        let all = index.accepted().unwrap();
+        all.iter().map(|r| r.id).collect::<Vec<_>>()
+    };
+    // The database is out of order, which is no reason for an error.
+    assert_eq!(look().await, [1, 2]);
+
+    *s.network.changes.lock().unwrap() = Some(vec![
+        json!({ "id": 3, "node": "c", "released": "1", "checked": 2, "revision": 6,
+            "repository": repository(3) }),
+        json!({ "id": 1, "node": "a", "released": "", "checked": 2, "revision": 7,
+            "repository": null }),
+    ]);
+    // Only the changes are needed now, although it is not a day later.
+    *s.network.catalogue.lock().unwrap() = None;
+    assert_eq!(look().await, [2, 3]);
+    *s.network.changes.lock().unwrap() = None;
+    assert_eq!(look().await, [2, 3]);
 }
 
 /// Local measurement only. No network, user files or timing assertions.

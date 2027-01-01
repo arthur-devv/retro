@@ -39,7 +39,7 @@ async fn main() {
         && index.seen().expect("the index is readable").is_empty()
         && let Ok(packed) = std::fs::read(published)
     {
-        match unpack(&packed).and_then(|known| merge(&mut index, &known)) {
+        match unpack(&packed).and_then(|known| merge(&mut index, &known.projects)) {
             Ok(count) => println!("Starting with {count} published projects"),
             Err(why) => println!("Starting with nothing: {why}"),
         }

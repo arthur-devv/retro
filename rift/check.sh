@@ -35,6 +35,7 @@ for file in $files; do
     crates/core/src/engine/ports.rs) groups="$groups ports engine" ;;
     crates/core/src/engine/projects.rs) groups="$groups projects engine" ;;
     crates/core/*) groups="$groups engine" ;;
+    catalogue/*) groups="$groups projects" ;;
     desktop/*) groups="$groups desktop" ;;
     ui/*) groups="$groups ui" ;;
   esac

@@ -1,0 +1,68 @@
+name: Catalogue service
+
+# Builds the service for a server. It has no version that goes with a release
+# of Rift: take the newest build of `main`.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &paths
+      - '.github/workflows/catalogue-service.yml'
+      - 'rift/catalogue/**'
+      - 'rift/crates/core/src/projects/**'
+      - 'rift/crates/core/src/network.rs'
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalogue-service-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.arch }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 40
+    strategy:
+      matrix:
+        # An old system, so that it runs on Debian 12 as well.
+        include:
+          - { arch: x86_64, system: ubuntu-22.04 }
+          - { arch: aarch64, system: ubuntu-22.04-arm }
+    env:
+      RUST: 1.100.1
+      NAME: rift-catalogue-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install "$RUST" --profile minimal --no-self-update
+          rustup default "$RUST"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rift
+          shared-key: catalogue-service-${{ matrix.arch }}
+      - name: Build
+        working-directory: rift
+        run: cargo build --locked --release -p rift-catalogue
+      - name: Check the unit, and that it wants its secrets
+        working-directory: rift
+        run: |
+          mkdir -p "out/$NAME"
+          cp target/release/rift-catalogue catalogue/rift-catalogue.service catalogue/install.sh "out/$NAME/"
+          sudo install -m 755 target/release/rift-catalogue /usr/local/bin/
+          systemd-analyze verify catalogue/rift-catalogue.service
+          code=0; env -u GITHUB_TOKEN rift-catalogue run || code=$?; test "$code" = 2
+          tar --owner=0 --group=0 -czf "out/$NAME.tar.gz" -C out "$NAME"
+          (cd out && sha256sum "$NAME.tar.gz" > SHA256SUMS)
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: rift-catalogue-${{ matrix.arch }}
+          path: |
+            rift/out/*.tar.gz
+            rift/out/SHA256SUMS

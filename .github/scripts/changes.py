@@ -15,6 +15,7 @@ RULES = [
     (r"\.github/(workflows|scripts)/", CHECKS),
     (r"rift/(Cargo\.(toml|lock)|crates/core/Cargo\.toml|desktop/Cargo\.toml)$", ("core", "desktop", "package")),
     (r"rift/crates/", ("core", "desktop")),
+    (r"rift/catalogue/", ("core",)),
     (r"rift/desktop/(src/|gen/)", ("desktop",)),
     (r"rift/desktop/", ("desktop", "package")),
     (r"rift/ui/src/bindings\.ts$", ("ui", "desktop")),
