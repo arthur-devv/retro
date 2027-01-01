@@ -146,7 +146,7 @@ export const MATURITIES: Record<Maturity, string> = { released: "Released", beta
 export const SHORT_MAKINGS: Record<Making, string> = { recompilation: "Recomp", decompilation: "Decomp", port: "Port" };
 export { standingOf };
 const onlyTitled = (p: ProjectRow) => p.games[0]?.evidence === "title";
-const method: Record<Making, string> = {
+export const METHODS: Record<Making, string> = {
   recompilation: "Translates the original game code to run directly on your PC.",
   decompilation: "Builds a PC version from reconstructed game source code.",
   port: "Adapts the game or its engine to run directly on your PC.",
@@ -510,7 +510,7 @@ function Details(props: {
           <Facts
             facts={[
               ["By", p.owner],
-              [MAKINGS[p.making], method[p.making]],
+              [MAKINGS[p.making], METHODS[p.making]],
               ["Maintenance", details.archived ? "Archived by the author" : p.published ? `Last release ${ago(p.published)}` : "Unknown"],
               ["Maturity", `${MATURITIES[p.maturity]}, going by its version and description`],
               ["Version", [p.version, p.published && `${day(p.published)}, ${ago(p.published)}`, p.test && "Test version"].filter(Boolean).join("  ·  ")],
@@ -523,7 +523,7 @@ function Details(props: {
               ]),
               ["Setup", p.port ? "Rift has its own guide for it" : p.described ? "Has a setup file, so Rift can set it up for you" : "Has no setup file, so it asks for what it needs itself"],
               ["Licence", details.licence || (p.stars || p.published ? "It names none" : "")],
-              ["Stars", details.stars ? details.stars.toLocaleString("en-GB") : ""],
+              ["GitHub stars", details.stars ? details.stars.toLocaleString("en-GB") : ""],
               ["Source", details.website.replace("https://", "")],
             ]}
           />
@@ -820,7 +820,7 @@ export function AccountSheet({ onClose }: { onClose: () => void }) {
   const use = (work: Promise<void>) => work.then(onClose, (why) => setError(String(why)));
   return (
     <Sheet
-      title="Refresh the catalogue"
+      title="Find native games"
       onClose={onClose}
       actions={
         <>

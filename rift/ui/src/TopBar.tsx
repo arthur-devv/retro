@@ -35,7 +35,7 @@ export function TopBar(props: {
   const close = () => onMenu("");
   const toggle = (name: MenuName) => onMenu(menu === name ? "" : name);
 
-  const place = discovering ? "Search projects" : "Search";
+  const place = discovering ? "Search native games" : "Search";
   const type = (text: string) => {
     onSearch(text);
     if (text && view.place === "home") onView({ place: "library" });

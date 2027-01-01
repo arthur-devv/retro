@@ -2,15 +2,19 @@ import { system, systemName } from "./platform";
 import { useSyncExternalStore, type ReactNode } from "react";
 import type { ProjectRow } from "./bindings";
 import { PillButton } from "./controls";
-import { short } from "./format";
+import { plural, short } from "./format";
 import { Icon, type IconName } from "./icons";
 
 /* The three things to choose a native version by: rating, downloads and
    whether Rift recommends it.
 
-   There is no source of ratings yet, only your own reviews. To work on the
-   design, a build with VITE_SAMPLES=1 makes up ratings, and downloads that were
-   not counted. Known values always win. Never publish such a build. */
+   A rating is your own score, as there are no reviews by others yet. Without
+   one, GitHub's stars stand in its place, never as a score: they say how many
+   people follow a project, not how good it is.
+
+   To work on the design, a build with VITE_SAMPLES=1 makes up ratings, and
+   downloads that were not counted. Known values always win. Never publish such
+   a build. */
 
 const SAMPLES = import.meta.env.VITE_SAMPLES === "1";
 const KEPT = "rift.preview";
@@ -32,6 +36,8 @@ export interface Signals {
   rating: number | null;
   /** It is your own review. */
   yours: boolean;
+  /** People who follow it on GitHub, or 0 when that is not known. */
+  stars: number;
   downloads: number | null;
   /** There were more than that. */
   more: boolean;
@@ -64,6 +70,7 @@ export function signalsOf(p: ProjectRow, preview: boolean, game = ""): Signals {
   return {
     rating: p.review?.score ?? made?.rating ?? null,
     yours: !!p.review,
+    stars: p.stars,
     downloads: p.downloads ?? made?.downloads ?? null,
     more: p.moreDownloads,
     recommended,
@@ -73,14 +80,14 @@ export function signalsOf(p: ProjectRow, preview: boolean, game = ""): Signals {
 
 export type Order = "" | "rated" | "downloaded" | "updated";
 
-/** In the order they came for an empty order. Unknown ones go last. */
+/** In the order they came for an empty order. Unknown ones go last, most followed first. */
 export function ordered(items: ProjectRow[], order: Order, preview: boolean, game = ""): ProjectRow[] {
   if (!order) return items;
   if (order === "updated") return [...items].sort((a, b) => b.published.localeCompare(a.published));
   const value = (p: ProjectRow) => signalsOf(p, preview, game)[order === "rated" ? "rating" : "downloads"] ?? -1;
   return items
     .map((p) => [value(p), p] as const)
-    .sort(([a], [b]) => b - a)
+    .sort(([a, p], [b, q]) => b - a || q.stars - p.stars)
     .map(([, p]) => p);
 }
 
@@ -92,15 +99,23 @@ const QUALITIES = [
 ];
 const quality = (rating: number) => QUALITIES.find((q) => rating >= q.from)!;
 const count = (s: Signals) => (s.downloads === null ? "–" : `${short(s.downloads)}${s.more ? "+" : ""}`);
-const ratingNote = (s: Signals) =>
-  s.rating === null ? "Not rated yet" : s.yours ? "Your review" : s.sample.rating ? "Sample rating, not real" : "Rating";
+const starsNote = (s: Signals) => `${plural(s.stars, "person", "people")} starred it on GitHub. That is how popular it is, not a score.`;
+const ratingNote = (s: Signals) => (s.sample.rating ? "Sample rating, not real" : "Your own score");
 const downloadsNote = (s: Signals) =>
   s.downloads === null ? "Not counted yet" : s.sample.downloads ? "Sample downloads, not real" : "Downloads on GitHub";
 
 export function RatingChip({ signals: s }: { signals: Signals }) {
-  if (s.rating === null) return null;
+  if (s.rating === null) {
+    if (!s.stars) return null;
+    return (
+      <span title={starsNote(s)} className="tabular flex h-21 shrink-0 items-center gap-4 rounded-full border border-stroke bg-ground-deep/86 px-7 text-small font-semibold text-mid">
+        <Icon name="star" className="size-12" />
+        {short(s.stars)}
+      </span>
+    );
+  }
   return (
-    <span title={ratingNote(s)} className={`tabular flex h-21 shrink-0 items-center rounded-full px-8 text-small font-bold text-ground-deep ${quality(s.rating).fill}`}>
+    <span title={ratingNote(s)} className={`tabular flex h-21 shrink-0 items-center gap-4 rounded-full px-8 text-small font-bold text-ground-deep ${quality(s.rating).fill}`}>
       {s.rating}%
     </span>
   );
@@ -129,14 +144,16 @@ export function RecommendedBadge({ why, large }: { why: string; large?: boolean 
   );
 }
 
-/** At the foot of a cover. */
-export function CoverSignals({ signals: s }: { signals: Signals }) {
+/** At the foot of a cover. What the list is sorted by comes first. */
+export function CoverSignals({ signals: s, order }: { signals: Signals; order: Order }) {
   return (
     <span className="absolute inset-x-0 bottom-0 flex flex-col gap-6 rounded-b-[inherit] bg-linear-to-t from-ground-deep via-ground-deep/80 to-transparent px-6 pt-34 pb-7 transition-opacity group-hover:opacity-0">
       <RecommendedBadge why={s.recommended} />
-      <span className="flex items-center justify-between gap-6">
+      {/* One line: what does not fit beside the first wraps out of sight. */}
+      <span className="flex h-21 flex-wrap items-center justify-between gap-x-6 gap-y-10 overflow-hidden">
+        {order === "downloaded" && <DownloadCount signals={s} />}
         <RatingChip signals={s} />
-        <DownloadCount signals={s} />
+        {order !== "downloaded" && <DownloadCount signals={s} />}
       </span>
     </span>
   );
@@ -146,10 +163,17 @@ export function CoverSignals({ signals: s }: { signals: Signals }) {
 export function SignalColumns({ signals: s }: { signals: Signals }) {
   return (
     <span className="tabular flex shrink-0 gap-10 text-right">
-      <span title={ratingNote(s)} className={`w-62 ${s.rating === null ? "invisible" : ""}`}>
-        <span className={`block text-large leading-tight font-bold ${s.rating === null ? "text-dim" : quality(s.rating).text}`}>{s.rating === null ? "–" : `${s.rating}%`}</span>
-        <span className="block text-micro text-dim">{s.yours ? "your rating" : "rating"}</span>
-      </span>
+      {s.rating === null ? (
+        <span title={starsNote(s)} className={`w-72 ${s.stars ? "" : "invisible"}`}>
+          <span className="block text-large leading-tight font-bold text-mid">{short(s.stars)}</span>
+          <span className="block text-micro text-dim">GitHub stars</span>
+        </span>
+      ) : (
+        <span title={ratingNote(s)} className="w-72">
+          <span className={`block text-large leading-tight font-bold ${quality(s.rating).text}`}>{s.rating}%</span>
+          <span className="block text-micro text-dim">{s.yours ? "your score" : "rating"}</span>
+        </span>
+      )}
       <span title={downloadsNote(s)} className={`w-72 ${s.downloads === null ? "invisible" : ""}`}>
         <span className="block text-large leading-tight font-bold">{count(s)}</span>
         <span className="block text-micro text-dim">downloads</span>
@@ -171,9 +195,9 @@ function Ring({ rating }: { rating: number }) {
   );
 }
 
-/** All three, large, on a project's own page. */
+/** All of them, large, on a project's own page, each with where it comes from. */
 export function SignalPanel({ signals: s }: { signals: Signals }) {
-  if (s.rating === null && s.downloads === null && !s.recommended) return null;
+  if (s.rating === null && !s.stars && s.downloads === null && !s.recommended) return null;
   // A line between two parts, not before the first.
   const next = "not-first:border-l not-first:border-stroke not-first:pl-26";
   return (
@@ -183,8 +207,17 @@ export function SignalPanel({ signals: s }: { signals: Signals }) {
           <Ring rating={s.rating} />
           <div>
             <div className="text-medium font-semibold">{quality(s.rating).label}</div>
-            <Caption sample={s.sample.rating}>{s.yours ? "Your rating" : "Rating"}</Caption>
+            <Caption sample={s.sample.rating}>{s.yours ? "Your score" : "Rating"}</Caption>
           </div>
+        </div>
+      )}
+      {s.stars > 0 && (
+        <div title="How many people follow it on GitHub. That is how popular it is, not a score." className={next}>
+          <div className="tabular flex items-center gap-7 text-title leading-tight font-bold">
+            <Icon name="star" className="size-20 text-accent" />
+            {short(s.stars)}
+          </div>
+          <Caption sample={false}>GitHub stars</Caption>
         </div>
       )}
       {s.downloads !== null && (
@@ -193,7 +226,7 @@ export function SignalPanel({ signals: s }: { signals: Signals }) {
             <Icon name="download" className="size-20 text-accent" />
             {count(s)}
           </div>
-          <Caption sample={s.sample.downloads}>Downloads</Caption>
+          <Caption sample={s.sample.downloads}>GitHub downloads</Caption>
         </div>
       )}
       {s.recommended && (

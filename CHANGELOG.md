@@ -2,6 +2,7 @@
 
 ## Rift, unreleased
 
+- **Discover says what it is for:** native games, which run on your PC without an emulator. The **Kind** filter explains recompilations, decompilations and ports. Until you score a project, its GitHub stars stand there, marked as popularity.
 - **PC games.** Add anything that runs on your computer, also with Proton or Wine, and it gets a place on the shelf with play time, status and cover. Projects from Discover can be added too. [How](docs/GUIDE.md#pc-games)
 - **One entry for a game on several discs**, with the disc to start on its page. [Details](docs/GUIDE.md#games-on-several-discs)
 - **Change consoles in the app.** Pick another folder, use your own emulator such as RetroArch, or remove a console, without editing a file.
