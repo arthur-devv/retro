@@ -318,7 +318,7 @@ function CodeSheet({ email, onBack, onClose }: { email: string; onBack: () => vo
       <input
         data-nav
         aria-label="Code from the email"
-        placeholder="123456"
+        placeholder="12345678"
         inputMode="numeric"
         autoComplete="one-time-code"
         maxLength={12}

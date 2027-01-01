@@ -629,3 +629,153 @@ async fn the_real_server_is_ready() {
     assert!(server.create("", json!({ "username": "x" })).await.is_err());
     assert!(server.delete_account("").await.is_err());
 }
+
+/// Everything Rift does, as two people who are made for it and removed again.
+/// `supabase/tests/live.sh` runs it.
+#[tokio::test]
+#[ignore = "writes to the real server"]
+async fn the_real_server_keeps_its_rules() {
+    let project = Project::current().expect("there is a project");
+    let network = Arc::new(crate::network::Https::default());
+    let code = std::env::var("RIFT_LIVE_CODE").expect("run supabase/tests/live.sh");
+    let tag = std::env::var("RIFT_LIVE_TAG").unwrap();
+    let computer = Computer::new();
+    let rift = |folder: &str, ring: &Ring| {
+        Accounts::new(
+            Some(project.clone()),
+            network.clone(),
+            Box::new(ring.clone()),
+            Places {
+                data: computer.dir.path().join(folder),
+                cache: computer.dir.path().join(folder),
+            },
+            Box::new(|_| ()),
+            Box::new(|_| ()),
+        )
+    };
+    let server = Server::new(project.clone(), network.clone());
+    let email = |who: &str| format!("{who}-{tag}@example.com");
+    let (ring, other_ring) = (Ring::default(), Ring::default());
+    let (ann, bob) = (rift("ann", &ring), rift("bob", &other_ring));
+
+    // Signing in, with a wrong code first.
+    let why = ann.verify(&email("ann"), "00000000").await.unwrap_err();
+    assert!(why.contains("wrong, or too old"), "{why}");
+    assert!(ann.verify(&email("ann"), &code).await.unwrap());
+    assert!(bob.verify(&email("bob"), &code).await.unwrap());
+    assert_eq!(
+        (stage(&ann), stage(&bob)),
+        (AccountStage::New, AccountStage::New)
+    );
+
+    // Names.
+    let name = format!("ann_{tag}");
+    assert_eq!(ann.username_state("r1ft").await.unwrap(), "reserved");
+    assert_eq!(ann.username_state(&name).await.unwrap(), "free");
+    for (username, shown) in [("r1ft", "Ann"), (name.as_str(), "Rift Support")] {
+        let why = ann.save_profile(username, shown, "").await.unwrap_err();
+        assert!(why.contains("reserved for Rift"), "{why}");
+    }
+    ann.save_profile(&name, "Ann", "Hello").await.unwrap();
+    ann.save_profile(&name, "Ann B", "Hello again")
+        .await
+        .unwrap();
+    assert_eq!(bob.username_state(&name).await.unwrap(), "taken");
+    let why = bob.save_profile(&name, "Bob", "").await.unwrap_err();
+    assert!(why.contains("taken"), "{why}");
+    bob.save_profile(&format!("bob_{tag}"), "Bob", "")
+        .await
+        .unwrap();
+
+    // A picture, twice, seen by someone who is signed out.
+    ann.set_picture(computer.picture(300)).await.unwrap();
+    ann.set_picture(computer.picture(700)).await.unwrap();
+    let guest = rift("guest", &Ring::default());
+    let seen = guest.profile(&name).await.unwrap().unwrap();
+    assert_eq!(
+        (seen.display_name.as_str(), seen.official),
+        ("Ann B", false)
+    );
+    assert!(guest.picture(&seen.picture).await.is_some());
+
+    // What Bob may not do to Ann, or for himself.
+    let (token, bobs) = bob.token().await.unwrap();
+    let anns = seen.id.clone();
+    assert!(
+        server
+            .change(&token, &anns, json!({ "bio": "x" }))
+            .await
+            .is_err()
+    );
+    for values in [
+        json!({ "is_official": true }),
+        json!({ "created_at": "2000-01-01" }),
+    ] {
+        assert!(server.change(&token, &bobs, values).await.is_err());
+    }
+    let jpeg = covers::square(&fs::read(computer.picture(20)).unwrap(), 8).unwrap();
+    let path = server::picture_path(&anns);
+    assert!(server.upload(&token, &path, jpeg.clone()).await.is_err());
+    let path = server::picture_path(&bobs).replace(".jpg", ".html");
+    assert!(server.upload(&token, &path, jpeg).await.is_err());
+    let _ = server.tidy(&token, &anns, "").await;
+    let sent = Some(("DELETE", json!({ "prefixes": [seen.picture] })));
+    let _ = server
+        .ask("storage/v1/object/avatars", Some(&token), sent)
+        .await;
+    fs::remove_dir_all(computer.dir.path().join("guest")).unwrap();
+    assert!(guest.picture(&seen.picture).await.is_some(), "still there");
+    assert_eq!(guest.profile(&name).await.unwrap().unwrap(), seen);
+
+    // Reviews can be read, and nobody can write one yet.
+    for who in [None, Some(token.as_str())] {
+        for path in ["reviews?select=id", "project_ratings"] {
+            server
+                .ask(&format!("rest/v1/{path}"), who, None)
+                .await
+                .unwrap();
+        }
+        let review = json!({ "user_id": bobs, "project": "a/b", "score": 90 });
+        let sent = Some(("POST", review));
+        assert!(server.ask("rest/v1/reviews", who, sent).await.is_err());
+        assert!(server.ask("rest/v1/sync_records", who, None).await.is_err());
+    }
+    for path in ["profiles?select=*", "rpc/username_state"] {
+        let sent = path
+            .contains("rpc")
+            .then(|| ("POST", json!({ "wanted": "x" })));
+        assert!(
+            server
+                .ask(&format!("rest/v1/{path}"), None, sent)
+                .await
+                .is_err()
+        );
+    }
+
+    // After a restart the sign-in is renewed, and the old one is replaced.
+    let before = ring.secret().unwrap();
+    let ann = rift("ann", &ring);
+    ann.reload().await;
+    assert_eq!(
+        (stage(&ann), ann.view().problem),
+        (AccountStage::In, String::new())
+    );
+    assert_ne!(ring.secret().unwrap(), before);
+
+    // Signing out ends it on the server too.
+    let last = other_ring.secret().unwrap();
+    bob.sign_out().await;
+    let ended = server.refresh(&last).await.err().expect("it has ended");
+    assert!(ended.ends_session(), "{ended:?}");
+
+    ann.delete(&name).await.unwrap();
+    assert_eq!(stage(&ann), AccountStage::Out);
+    assert_eq!(guest.profile(&name).await.unwrap(), None);
+    // Copies that Supabase spread over the world go a few seconds later.
+    let gone = async {
+        while server.picture(&seen.picture).await.is_ok() {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+    };
+    timeout(Duration::from_secs(90), gone).await.unwrap();
+}

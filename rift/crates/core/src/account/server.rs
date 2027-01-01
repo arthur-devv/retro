@@ -425,7 +425,7 @@ impl Server {
         })
     }
 
-    async fn ask(
+    pub async fn ask(
         &self,
         path: &str,
         token: Option<&str>,

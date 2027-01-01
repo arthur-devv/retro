@@ -11,7 +11,7 @@ Open **SQL Editor**, then paste and run these files in this order:
 1. [`supabase/migrations/20270101000000_accounts.sql`](../supabase/migrations/20270101000000_accounts.sql)
 2. [`supabase/migrations/20270101000100_community.sql`](../supabase/migrations/20270101000100_community.sql)
 
-With the Supabase CLI, `supabase link` and `supabase db push` do the same.
+With the Supabase CLI, `supabase link` and `supabase db push --remote` do the same.
 
 ### 2. Allow the way back to Rift
 
@@ -33,9 +33,11 @@ The browser hands the sign-in back to Rift on this computer. The port is another
 
 ### 4. Email
 
+Email needs your own mail service. Supabase's built-in one sends only to members of the project, two messages an hour, and on the free plan its templates cannot be changed, so it sends a link where Rift needs a code.
+
 1. Under **Sign In / Providers → Email**, keep **Email** and **Confirm email** on.
-2. Under **Emails → Templates**, paste [`supabase/templates/code.html`](../supabase/templates/code.html) into both **Magic link or OTP** and **Confirm sign up**. New addresses get the second one. Without `{{ .Token }}` the email has a link and no code, and Rift cannot use it.
-3. Under **Emails → SMTP Settings**, set up your own mail service. Supabase's built-in one sends only to members of the project, and two messages an hour.
+2. Under **Emails → SMTP Settings**, enter your mail service.
+3. Under **Emails → Templates**, paste [`supabase/templates/code.html`](../supabase/templates/code.html) into both **Magic link or OTP** and **Confirm sign up**. New addresses get the second one.
 
 ### 5. GitHub, if you want it
 
@@ -58,7 +60,7 @@ Put two public values from **Project Settings → API Keys** into [`project.json
 
 Without them, Rift says that accounts are not set up. To try another project without a new build, start Rift with `RIFT_SUPABASE_URL` and `RIFT_SUPABASE_KEY`.
 
-To see whether the project is ready, run `cargo test --workspace --lib the_real_server -- --ignored` in `rift/`. It only reads.
+To see whether the project is ready, run `cargo test --workspace --lib the_real_server_is_ready -- --ignored` in `rift/`. It only reads.
 
 The publishable key is made to be public. **Never put the secret key, the `service_role` key, the database password or a provider's client secret in this repository or in Rift.** Nothing here needs them. Rift refuses a key that is not publishable, and a test checks the file.
 
@@ -97,6 +99,8 @@ Test the rules on a real Postgres, without Docker or a Supabase project:
 ```sh
 cd supabase/tests && npm ci && npm test
 ```
+
+`supabase/tests/live.sh` tries the real project with Rift's own code. It makes two accounts, without sending an email, and removes them again. It needs the Supabase CLI, signed in and linked with `supabase link`.
 
 ## In Rift
 
