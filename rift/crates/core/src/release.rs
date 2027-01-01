@@ -189,6 +189,7 @@ mod tests {
                 Ok(Reply {
                     status: 200,
                     wait: None,
+                    spent: false,
                     body,
                 })
             })

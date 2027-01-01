@@ -5,6 +5,7 @@
 //! The games stay with their developers. Nothing is installed from what this
 //! says: the release is asked for at GitHub first, by `Manager::confirmed`.
 
+use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::time::Duration;
 
@@ -75,16 +76,14 @@ fn is_sound(repository: &Repository) -> bool {
             .all(|f| f.url.to_lowercase().starts_with(&home))
 }
 
-/// The file that is published, from everything that was found.
-pub fn pack(index: &Index) -> Result<Vec<u8>, String> {
+/// The file that is published: everything that was found, and what was
+/// published before unless a look at it said no. So one can be made at any
+/// time, also in the middle of a search.
+pub fn pack(index: &Index, before: Option<Catalogue>) -> Result<Vec<u8>, String> {
     let seen = index.seen().map_err(|e| e.to_string())?;
     let found = index.accepted().map_err(|e| e.to_string())?;
     let projects = found.into_iter().filter_map(|repository| {
         let seen = seen.get(&repository.id)?.clone();
-        // Not there any more when the last run asked again.
-        if seen.checked == 0 {
-            return None;
-        }
         Some(Entry {
             node: seen.node,
             released: seen.released,
@@ -92,9 +91,22 @@ pub fn pack(index: &Index) -> Result<Vec<u8>, String> {
             repository: trimmed(repository),
         })
     });
+    let mut projects: BTreeMap<u64, Entry> = projects
+        .filter(|e: &Entry| is_sound(&e.repository))
+        .map(|e| (e.repository.id, e))
+        .collect();
+    for old in before.into_iter().flat_map(|c| c.projects) {
+        let id = old.repository.id;
+        match projects.get_mut(&id) {
+            // A new run has yet to look at it, so this says when it did last.
+            Some(now) => now.checked = now.checked.max(old.checked),
+            None if seen.contains_key(&id) || !is_sound(&old.repository) => {}
+            None => drop(projects.insert(id, old)),
+        }
+    }
     let catalogue = Catalogue {
         format: FORMAT,
-        projects: projects.filter(|e| is_sound(&e.repository)).collect(),
+        projects: projects.into_values().collect(),
     };
     let text = serde_json::to_vec(&catalogue).map_err(|e| e.to_string())?;
     let mut packed = GzEncoder::new(Vec::new(), Compression::best());
@@ -216,13 +228,12 @@ mod tests {
             (project(1, "a/one", "v2"), 20),
             (project(2, "a/two", "v2"), 20),
             (elsewhere, 20),
-            (project(4, "a/gone", "v1"), 0),
         ]);
-        let catalogue = unpack(&pack(&made).unwrap()).unwrap();
+        let catalogue = unpack(&pack(&made, None).unwrap()).unwrap();
         assert_eq!(
             catalogue.projects.len(),
             2,
-            "files only from their own home, and nothing that is gone"
+            "files only from their own home"
         );
         let releases = &catalogue.projects[0].repository.releases;
         assert_eq!(releases.len(), 1);
@@ -238,6 +249,35 @@ mod tests {
         let tags: Vec<_> = tags.iter().map(|r| r.releases[0].tag.as_str()).collect();
         assert_eq!(tags, ["v2", "v3"]);
         assert_eq!(merge(&mut here, &catalogue), Ok(0), "nothing new");
+    }
+
+    #[test]
+    fn what_was_published_stays_until_a_look_says_no() {
+        let published = |all: &[(Repository, i64)]| {
+            let (_dir, index) = index(all);
+            unpack(&pack(&index, None).unwrap()).unwrap()
+        };
+        let before = published(&[
+            (project(1, "a/one", "v1"), 10),
+            (project(2, "a/two", "v1"), 10),
+            (project(3, "a/three", "v1"), 10),
+        ]);
+        // A search that has just begun: one is known, one is gone, one is new.
+        let (_dir, mut now) = index(&[
+            (project(1, "a/one", "v1"), 0),
+            (project(4, "a/four", "v1"), 20),
+        ]);
+        let gone = Seen {
+            node: "n".into(),
+            released: String::new(),
+            accepted: false,
+            checked: 20,
+        };
+        now.store(&[(2, gone, None)]).unwrap();
+        let after = unpack(&pack(&now, Some(before)).unwrap()).unwrap();
+        let after: Vec<_> = after.projects.iter().collect();
+        let after: Vec<_> = after.iter().map(|e| (e.repository.id, e.checked)).collect();
+        assert_eq!(after, [(1, 10), (3, 10), (4, 20)]);
     }
 
     #[test]

@@ -64,6 +64,8 @@ const WORDS: [&str; 38] = [
 ];
 /// Who names a launcher for such projects has made one, or works with them.
 const HINT: &str = "recomplauncher in:readme";
+/// Kept among the searches: the one for setup files.
+const FILES: &str = "filename:recomplauncher.json";
 /// GitHub shows no more than this of one search.
 const DEEPEST: u64 = 1000;
 /// Before GitHub there was nothing.
@@ -91,6 +93,8 @@ pub struct Run<'a> {
     pub report: &'a mut (dyn FnMut(&Tally) -> bool + Send),
     pub tally: Tally,
     seen: HashMap<u64, Seen>,
+    /// Drop what GitHub says is gone. Your own list keeps what you installed.
+    pub forgets: bool,
     /// When this run began, or the one it goes on with.
     since: i64,
 }
@@ -223,6 +227,7 @@ impl<'a> Run<'a> {
             report,
             tally: Tally::default(),
             seen,
+            forgets: false,
             since: 0,
         })
     }
@@ -310,6 +315,19 @@ impl<'a> Run<'a> {
     }
 
     async fn described(&mut self) -> Result<bool, Trouble> {
+        let last = self.index.searched(FILES).map_err(stored)?;
+        if last.is_some_and(|t| t >= self.since) {
+            return Ok(true);
+        }
+        let whole = self.described_pages().await?;
+        if whole {
+            let now = Utc::now().timestamp();
+            self.index.set_searched(FILES, now).map_err(stored)?;
+        }
+        Ok(whole)
+    }
+
+    async fn described_pages(&mut self) -> Result<bool, Trouble> {
         let known = |run: &Self| -> HashSet<String> {
             let fresh = run.seen.values().filter(|s| s.checked > 0);
             fresh.map(|s| s.node.clone()).collect()
@@ -435,13 +453,31 @@ impl<'a> Run<'a> {
         }
     }
 
+    fn forget(&mut self, gone: &[String], now: i64) -> Result<(), Trouble> {
+        let gone: HashSet<_> = gone.iter().collect();
+        let mut entries = Vec::new();
+        for (id, seen) in &mut self.seen {
+            if seen.accepted && gone.contains(&seen.node) {
+                seen.accepted = false;
+                seen.released.clear();
+                seen.checked = now;
+                entries.push((*id, seen.clone(), None));
+            }
+        }
+        self.tally.found -= entries.len();
+        self.index.store(&entries).map_err(stored)
+    }
+
     /// See what these released, and read more about the new and changed ones.
     async fn look_at(&mut self, nodes: &[String], hinted: bool) -> Result<(), Trouble> {
         if nodes.is_empty() {
             return Ok(());
         }
-        let found = self.github.sight(nodes).await?;
+        let (found, gone) = self.github.sight(nodes).await?;
         let now = Utc::now().timestamp();
+        if self.forgets {
+            self.forget(&gone, now)?;
+        }
         let mut unique = HashSet::new();
         let mut same = Vec::new();
         let mut rest = Vec::new();
@@ -659,6 +695,7 @@ mod tests {
     struct Many {
         broken: Mutex<bool>,
         asked: Mutex<Vec<String>>,
+        gone: Mutex<Option<u64>>,
     }
 
     const WORD: &str = "topic:recomp ";
@@ -702,7 +739,17 @@ mod tests {
                                 "downloadUrl": "https://github.com/a/b/releases/download/1/star-linux-x64.zip" }] } }] } })
                 })
                 .collect();
-            Some(json!({ "data": { "nodes": nodes } }))
+            let gone = self.gone.lock().unwrap().map(|id| id.to_string());
+            let place = nodes
+                .iter()
+                .position(|n| n["id"].as_str() == gone.as_deref());
+            let Some(place) = place else {
+                return Some(json!({ "data": { "nodes": nodes } }));
+            };
+            let mut nodes = nodes;
+            nodes[place] = Value::Null;
+            let why = json!([{ "type": "NOT_FOUND", "path": ["nodes", place] }]);
+            Some(json!({ "data": { "nodes": nodes }, "errors": why }))
         }
     }
 
@@ -717,6 +764,7 @@ mod tests {
                 Ok(Reply {
                     status,
                     wait: None,
+                    spent: false,
                     body,
                 })
             })
@@ -766,5 +814,22 @@ mod tests {
         looked_at.sort();
         let new: Vec<u64> = (200..250).filter(|n| n % 10 != 0).collect();
         assert_eq!(looked_at, new);
+    }
+
+    #[tokio::test]
+    async fn forgets_what_is_gone_only_when_told_to() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut index = Index::open(&dir.path().join("index.db")).unwrap();
+        let network = Arc::new(Many::default());
+        let github = GitHub::new(network.clone(), "x".into());
+        let mut report = |_: &Tally| true;
+        for (forgets, left) in [(false, 225), (false, 225), (true, 224)] {
+            let mut run = Run::new(&github, &mut index, &mut report).unwrap();
+            run.forgets = forgets;
+            assert!(run.everywhere().await.unwrap());
+            assert_eq!(run.tally.found, left);
+            assert_eq!(index.accepted().unwrap().len(), left);
+            *network.gone.lock().unwrap() = Some(7);
+        }
     }
 }

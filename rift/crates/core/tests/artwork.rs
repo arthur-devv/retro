@@ -80,6 +80,7 @@ impl Network for Pages {
             let _ = sender.send(Ok(body.unwrap_or_default())).await;
             Ok(Reply {
                 wait: None,
+                spent: false,
                 status,
                 body: receiver,
             })

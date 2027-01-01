@@ -53,6 +53,10 @@ async fn main() {
             || said.elapsed().as_secs() >= 30
         {
             println!("{:>5} s  {tally:?}", began.elapsed().as_secs());
+            github
+                .usage()
+                .iter()
+                .for_each(|line| println!("        {line}"));
             last = tally.clone();
             said = Instant::now();
         }
@@ -60,9 +64,14 @@ async fn main() {
     };
     loop {
         let mut run = Run::new(&github, &mut index, &mut report).expect("the index is readable");
+        run.forgets = true;
         let outcome = run.everywhere().await;
         let tally = run.tally.clone();
         println!("{:>5} s  {tally:?} {outcome:?}", began.elapsed().as_secs());
+        github
+            .usage()
+            .iter()
+            .for_each(|line| println!("        {line}"));
         match outcome {
             Ok(_) => return,
             Err(Trouble::SignIn) => std::process::exit(1),

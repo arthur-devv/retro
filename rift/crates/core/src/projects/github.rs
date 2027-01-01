@@ -1,7 +1,7 @@
 //! Asking GitHub. Requests go out one after another, and a request to wait is
 //! honoured: https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -109,11 +109,13 @@ impl Trouble {
 enum Later {
     /// GitHub asks to wait this many seconds.
     Wait(u64),
+    /// The same, but only with this kind of question.
+    Spent(u64),
     Broken(Failure),
 }
 
 /// GitHub counts these apart.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 enum Desk {
     Graph,
     Code,
@@ -134,6 +136,16 @@ struct Pace {
     spent: VecDeque<(Instant, Duration, Desk)>,
     /// Nothing more to be had here until then.
     empty: HashMap<Desk, Instant>,
+    usage: BTreeMap<Desk, Usage>,
+}
+
+/// What was asked of one desk, to see where the time goes.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Usage {
+    pub asked: u32,
+    pub took: Duration,
+    /// How long requests were held back.
+    pub held: Duration,
 }
 
 impl Pace {
@@ -199,6 +211,19 @@ impl GitHub {
         !self.token.is_empty()
     }
 
+    /// Where the time went so far, one line for each kind of question.
+    pub fn usage(&self) -> Vec<String> {
+        let pace = self.pace.lock().unwrap_or_else(|e| e.into_inner());
+        let lines = pace.usage.iter().map(|(desk, u)| {
+            let (took, held) = (u.took.as_secs_f32(), u.held.as_secs_f32());
+            format!(
+                "{desk:?}: {} asked, {took:.0} s answering, {held:.0} s held back",
+                u.asked
+            )
+        });
+        lines.collect()
+    }
+
     /// Wait for a turn, ask, and remember what it took.
     async fn paced(
         &self,
@@ -218,7 +243,10 @@ impl GitHub {
                 Some(hold) if hold > Duration::from_secs(PATIENCE) => {
                     return Err(Trouble::Other(LIMITED.into()));
                 }
-                Some(hold) => tokio::time::sleep(hold).await,
+                Some(hold) => {
+                    pace().usage.entry(desk).or_default().held += hold;
+                    tokio::time::sleep(hold).await;
+                }
                 None => break,
             }
         }
@@ -227,12 +255,19 @@ impl GitHub {
         let now = Instant::now();
         let mut pace = pace();
         pace.spent.push_back((now, now - began, desk));
+        let usage = pace.usage.entry(desk).or_default();
+        usage.asked += 1;
+        usage.took += now - began;
         let mut close = |desk, seconds| {
             let until = now + Duration::from_secs(seconds + 1);
             pace.empty.insert(desk, until);
         };
         if let Some(seconds) = empty {
             close(desk, seconds);
+        }
+        if let Err(Later::Spent(seconds)) = &answer {
+            log::debug!("nothing left for {desk:?} for {seconds} s");
+            close(desk, *seconds);
         }
         if let Err(Later::Wait(seconds)) = &answer {
             // Asked to slow down, so nothing goes out for that long.
@@ -276,7 +311,14 @@ impl GitHub {
             403 if reply.wait.is_none() && path.starts_with("search/code") => {
                 return Err(other("GitHub does not let this token search code.".into()));
             }
-            403 | 429 => return Ok((Err(Later::Wait(reply.wait.unwrap_or(60))), None)),
+            403 | 429 => {
+                let wait = reply.wait.unwrap_or(60);
+                let later = match reply.spent {
+                    true => Later::Spent(wait),
+                    false => Later::Wait(wait),
+                };
+                return Ok((Err(later), None));
+            }
             // Moved, gone or blocked. One such project must not end a search.
             301 | 302 | 307 | 308 | 404 | 410 | 451 => return Ok((Ok(Value::Null), None)),
             // The search gives up on a hard question. It may manage later.
@@ -296,7 +338,7 @@ impl GitHub {
         let value: Value = serde_json::from_slice(&bytes).unwrap_or_default();
         let limited = list(&value["errors"]).any(|e| e["type"] == "RATE_LIMITED");
         Ok(if limited {
-            (Err(Later::Wait(reply.wait.unwrap_or(60))), None)
+            (Err(Later::Spent(reply.wait.unwrap_or(60))), None)
         } else {
             (Ok(value), reply.wait)
         })
@@ -308,7 +350,9 @@ impl GitHub {
         loop {
             let (pause, why) = match self.paced(path, post.clone()).await? {
                 Ok(value) => return Ok(value),
-                Err(Later::Wait(wait)) => (pauses.next().map(|_| wait + 1), LIMITED.into()),
+                Err(Later::Wait(wait) | Later::Spent(wait)) => {
+                    (pauses.next().map(|_| wait + 1), LIMITED.into())
+                }
                 Err(Later::Broken(why)) => (pauses.next(), explain(why, "GitHub")),
             };
             match pause {
@@ -321,6 +365,14 @@ impl GitHub {
     }
 
     async fn graph(&self, query: &str, variables: Value) -> Result<Value, Trouble> {
+        Ok(self.graph_with_errors(query, variables).await?.0)
+    }
+
+    async fn graph_with_errors(
+        &self,
+        query: &str,
+        variables: Value,
+    ) -> Result<(Value, Value), Trouble> {
         let body = json!({ "query": query, "variables": variables });
         let mut answer = self.ask("graphql", Some(body)).await?;
         match answer["data"].take() {
@@ -328,7 +380,7 @@ impl GitHub {
                 let why = text(&answer["errors"][0]["message"]);
                 Err(Trouble::Other(format!("GitHub could not answer: {why}")))
             }
-            data => Ok(data),
+            data => Ok((data, answer["errors"].take())),
         }
     }
 
@@ -354,11 +406,17 @@ impl GitHub {
         Ok(names.filter(|n| !n.is_empty()).collect())
     }
 
-    /// Look again at repositories that are known.
-    pub async fn sight(&self, nodes: &[String]) -> Result<Vec<Sighting>, Trouble> {
+    /// Look again at repositories that are known. Also which of them GitHub
+    /// says do not exist, or not for everyone. Just missing is not enough.
+    pub async fn sight(&self, nodes: &[String]) -> Result<(Vec<Sighting>, Vec<String>), Trouble> {
         let query = format!("query($ids:[ID!]!){{nodes(ids:$ids){{...S}}}} {SIGHTING}");
-        let data = self.graph(&query, json!({ "ids": nodes })).await?;
-        Ok(list(&data["nodes"]).filter_map(sighting).collect())
+        let ids = json!({ "ids": nodes });
+        let (data, errors) = self.graph_with_errors(&query, ids).await?;
+        let gone = list(&errors)
+            .filter(|e| e["type"] == "NOT_FOUND" && e["path"][0] == "nodes")
+            .filter_map(|e| nodes.get(e["path"][1].as_u64()? as usize).cloned());
+        let found = list(&data["nodes"]).filter_map(sighting).collect();
+        Ok((found, gone.collect()))
     }
 
     /// Everything about these.
@@ -566,6 +624,7 @@ mod tests {
                 Ok(Reply {
                     status: 200,
                     wait: None,
+                    spent: false,
                     body,
                 })
             })
@@ -609,7 +668,7 @@ mod tests {
     }
 
     /// Says 403 to everything, with what the headers say about waiting.
-    struct Refusing(Option<u64>, AtomicUsize);
+    struct Refusing(Option<u64>, AtomicUsize, bool);
 
     impl Network for Refusing {
         fn get(&self, _: Request) -> Answer<'_> {
@@ -619,6 +678,7 @@ mod tests {
                 Ok(Reply {
                     status: 403,
                     wait: self.0,
+                    spent: self.2,
                     body,
                 })
             })
@@ -628,12 +688,22 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_refused_code_search_holds_nothing_up() {
         for (wait, asked) in [(None, 1), (Some(5), 4)] {
-            let network = Arc::new(Refusing(wait, AtomicUsize::new(0)));
+            let network = Arc::new(Refusing(wait, AtomicUsize::new(0), false));
             let github = GitHub::new(network.clone(), "token".into());
             assert!(github.with_manifest(1).await.is_err());
             assert_eq!(network.1.load(Ordering::Relaxed), asked);
             let free = github.pace.lock().unwrap().empty.is_empty();
             assert_eq!(free, wait.is_none());
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn one_used_allowance_leaves_the_others() {
+        for (spent, closed) in [(true, 1), (false, 4)] {
+            let network = Refusing(Some(5), AtomicUsize::new(0), spent);
+            let github = GitHub::new(Arc::new(network), "token".into());
+            assert!(github.search("recomp", 1).await.is_err());
+            assert_eq!(github.pace.lock().unwrap().empty.len(), closed);
         }
     }
 }

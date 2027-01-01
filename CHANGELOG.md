@@ -5,7 +5,7 @@
 Native gaming and reliability. Rift keeps the list of projects, what is known about them and the reviews. The games themselves come from their developers' own GitHub pages, and your builds, game files and saves stay on your computer. [Who keeps what](docs/GUIDE.md#who-keeps-what)
 
 - **Guided installs on Windows.** All nine projects Rift has a guide for, such as Ship of Harkinian and Zelda 64: Recompiled, can now be installed, updated and removed there too, with the same checks and save backups as on Linux. They have not been played on a real Windows PC yet.
-- **Discover fills itself.** Rift fetches a list of the native games on GitHub that is made anew every day, so you no longer need a GitHub account or a long search to see them. [How](docs/GUIDE.md#the-catalogue)
+- **Discover fills itself.** Rift fetches a list of the native games on GitHub that is updated several times a day, so you no longer need a GitHub account or a long search to see them. [How](docs/GUIDE.md#the-catalogue)
 - **Nothing outdated gets installed.** Before every install from Discover, Rift asks GitHub for the project's current release and checksum. If GitHub cannot be reached, nothing is installed.
 - **Compatibility for your system.** A project's reviews are also counted for Linux and Windows apart, with yours first.
 - **Tested on both systems.** Changes to Rift's core are now tested on Windows as well as Linux, and once a week every guided project is installed from its real release on both.

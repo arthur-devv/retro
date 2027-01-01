@@ -114,7 +114,7 @@ A recompilation translates the original game code for a PC. A decompilation reco
 
 ### The catalogue
 
-Discover shows Rift's own list of native games on GitHub. It is made anew every day and holds names, descriptions, releases and setup files, never a game. Rift fetches it once a day while **Check for updates daily** is on, or when you choose **Discover → Refresh catalogue**. No account is needed. It is the same file for everyone, and fetching it sends nothing about you or your library.
+Discover shows Rift's own list of native games on GitHub. It is updated several times a day and holds names, descriptions, releases and setup files, never a game. Rift fetches it once a day while **Check for updates daily** is on, or when you choose **Discover → Refresh catalogue**. No account is needed. It is the same file for everyone, and fetching it sends nothing about you or your library.
 
 The list only says what there is. Before Rift installs a project, it asks GitHub for its current release and checksum, and installs nothing if GitHub does not answer.
 
