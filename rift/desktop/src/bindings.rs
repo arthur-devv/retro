@@ -22,6 +22,7 @@ use rift_core::projects::manifest::Role;
 use rift_core::projects::matching::Evidence;
 use rift_core::projects::opinion::Review;
 use rift_core::query::{Facet, Facets, GameQuery, Sort};
+use rift_core::release::NewRelease;
 use rift_core::saves::Backup;
 use rift_core::setup::{ConsoleChoice, FoundConsole, FoundGames, GamesPlace, Unsorted};
 use rift_core::store::{LastSession, Status};
@@ -68,6 +69,7 @@ fn the_interface_has_the_current_types() {
         Backup,
         Importable,
         PortDetails,
+        GameSaves,
         Graphics,
         Helper,
         Hardware,
@@ -105,6 +107,9 @@ fn the_interface_has_the_current_types() {
         EditionView,
         ProjectDetails,
         ProjectChange,
+        NewRelease,
+        FileMatch,
+        LostGame,
         LibraryKind,
         Snapshot,
         GamesPlace,
@@ -114,6 +119,7 @@ fn the_interface_has_the_current_types() {
         FoundGames,
         ProblemKind,
         Problem,
+        Report,
         Event,
         Sort,
         GameQuery,

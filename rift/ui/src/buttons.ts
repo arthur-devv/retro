@@ -46,8 +46,13 @@ const ACTIONS: [key: string, action: string][] = [
   ["s", "Sort games, or change a game’s status"],
   ["c", "Change the cover"],
   ["i", "Details"],
+  ["h", "Search with the on-screen keyboard"],
+  ["/", "Search with the on-screen keyboard"],
   [",", "Settings"],
 ];
+
+/** The first button that stands for a key. */
+export const buttonOf = (map: Record<string, string>, key: string) => BUTTONS[ORDER.find((button) => map[button] === key) ?? ""] ?? "";
 
 /** Each action that has a button, with its buttons. */
 export function buttonActions(map: Record<string, string>, meaning = (key: string) => key): [action: string, buttons: string[]][] {

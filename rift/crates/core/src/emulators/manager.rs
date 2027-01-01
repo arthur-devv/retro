@@ -117,6 +117,8 @@ pub struct Emulators {
     pub checking: bool,
     pub auto_check: bool,
     pub fullscreen: bool,
+    /// Copy the saves before and after playing.
+    pub back_up_saves: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -235,6 +237,7 @@ struct State {
     active: Option<Active>,
     auto_check: bool,
     fullscreen: bool,
+    back_up_saves: bool,
     checked: Option<DateTime<Utc>>,
     checking: bool,
     /// Someone waits for the result of the check.
@@ -480,6 +483,8 @@ impl State {
         let on = |key: &str| settings.get(key).and_then(Value::as_bool).unwrap_or(true);
         self.auto_check = on("autoCheck");
         self.fullscreen = on("fullscreen");
+        // Only when you asked for it.
+        self.back_up_saves = settings.get("backUpSaves") == Some(&Value::Bool(true));
         self.checked = settings
             .get("checked")
             .and_then(Value::as_str)
@@ -741,6 +746,7 @@ impl Manager {
             active: None,
             auto_check: true,
             fullscreen: true,
+            back_up_saves: false,
             checked: None,
             checking: false,
             asked: false,
@@ -787,6 +793,7 @@ impl Manager {
             checking: state.checking,
             auto_check: state.auto_check,
             fullscreen: state.fullscreen,
+            back_up_saves: state.back_up_saves,
         }
     }
 
@@ -824,6 +831,14 @@ impl Manager {
     pub fn set_auto_check(&self, on: bool) {
         self.save(|s| drop(s.insert("autoCheck".into(), on.into())));
         self.changed();
+    }
+
+    pub fn backs_up_saves(&self) -> bool {
+        self.state().back_up_saves
+    }
+
+    pub fn set_back_up_saves(&self, on: bool) {
+        self.save(|s| drop(s.insert("backUpSaves".into(), on.into())));
     }
 
     pub fn set_fullscreen(&self, on: bool) {

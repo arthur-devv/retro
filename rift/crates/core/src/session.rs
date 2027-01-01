@@ -10,6 +10,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use rustix::process::{Pid, Signal, kill_process};
 
 use crate::launch::Command;
+use crate::output::Output;
 
 const MARKER: &str = "RIFT_SESSION";
 
@@ -33,11 +34,13 @@ pub struct Handle {
     stopped: Arc<AtomicBool>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Exit {
     /// `None` when a signal ended it.
     pub code: Option<i32>,
     pub seconds: u32,
+    /// The end of what it wrote.
+    pub output: String,
 }
 
 /// Start a game. The future resolves when it has closed.
@@ -53,13 +56,25 @@ pub fn start(
         .unwrap_or_default()
         .as_nanos();
     let marker = format!("{MARKER}={}-{stamp}", std::process::id());
-    let mut child = tokio::process::Command::new(&command.program)
+    let mut process = tokio::process::Command::new(&command.program);
+    process
         .args(&command.arguments)
         .current_dir(&command.directory)
         .envs(command.environment.iter().map(|(k, v)| (k, v)))
         .env(MARKER, &marker[MARKER.len() + 1..])
         .stdin(Stdio::null())
-        .spawn()?;
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    // Should Rift end first, a game that still writes must go on.
+    // `signal` is safe between fork and exec.
+    unsafe {
+        process.pre_exec(|| {
+            libc::signal(libc::SIGPIPE, libc::SIG_IGN);
+            Ok(())
+        });
+    }
+    let mut child = process.spawn()?;
+    let output = Output::of(&mut child);
     let handle = Handle {
         root: child.id().unwrap_or(0),
         marker,
@@ -86,9 +101,11 @@ pub fn start(
             tokio::time::sleep(Duration::from_secs(1)).await;
             signal(watched.wine_helpers(), Signal::KILL);
         }
+        let played = started.elapsed();
         Exit {
             code,
-            seconds: started.elapsed().as_secs().min(i32::MAX as u64) as u32,
+            seconds: played.as_secs().min(i32::MAX as u64) as u32,
+            output: output.end().await,
         }
     };
     Ok((handle, done))
@@ -213,6 +230,21 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[tokio::test]
+    async fn keeps_what_a_game_wrote() {
+        let (_, done) = start(&shell("echo one; echo two >&2; exit 1"), false).unwrap();
+        let output = done.await.output;
+        assert!(output.contains("one") && output.contains("two"), "{output}");
+
+        // What is left behind holds on to the output, but not to Rift.
+        let (handle, done) = start(&shell("echo start; sleep 60 & exit 1"), false).unwrap();
+        let exit = tokio::time::timeout(Duration::from_secs(5), done)
+            .await
+            .expect("closed");
+        assert_eq!(exit.output, "start");
+        handle.stop(true);
     }
 
     #[tokio::test]

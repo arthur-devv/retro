@@ -24,6 +24,10 @@ use crate::state_file::{self, Object};
 /// A shorter session is a launch that failed or a mistake, not play.
 pub const MINIMUM_SESSION: u32 = 5;
 
+/// A program that fails can show why for a while. After this long, the game
+/// was being played when it crashed.
+pub const MINIMUM_CRASHED_SESSION: u32 = 60;
+
 const MIGRATIONS: &[&str] = &[
     "
     CREATE TABLE progress (
@@ -65,6 +69,17 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE sessions ADD COLUMN processor REAL;
     ALTER TABLE sessions ADD COLUMN memory INTEGER;
     ALTER TABLE sessions ADD COLUMN graphics REAL;
+",
+    "
+    CREATE TABLE files (
+        game_id     TEXT PRIMARY KEY,
+        title       TEXT NOT NULL,
+        console     TEXT NOT NULL,
+        file        TEXT NOT NULL,
+        size        INTEGER NOT NULL,
+        modified    INTEGER NOT NULL,
+        fingerprint TEXT NOT NULL
+    ) WITHOUT ROWID;
 ",
 ];
 
@@ -141,10 +156,64 @@ enum Change {
         seconds: u32,
         ended: String,
     },
+    /// Add the progress of a game whose file got another name or folder.
+    Moved {
+        from: String,
+    },
+}
+
+/// For a game that was counted twice. What you chose yourself wins over what
+/// follows from playing, and the further of two choices wins.
+fn join(old: &Object, new: &mut Object) {
+    let sum = |a: u32, b: u32| a.saturating_add(b).min(i32::MAX as u32);
+    let (a, b) = (
+        Progress::read(&Value::Object(old.clone())),
+        Progress::read(&Value::Object(new.clone())),
+    );
+    for (key, value) in old {
+        new.entry(key.clone()).or_insert_with(|| value.clone());
+    }
+    new.insert("favorite".into(), (a.favorite || b.favorite).into());
+    new.insert("playCount".into(), sum(a.play_count, b.play_count).into());
+    new.insert("playTime".into(), sum(a.play_time, b.play_time).into());
+    if a.last_played > b.last_played {
+        new.insert("lastPlayed".into(), old["lastPlayed"].clone());
+    }
+    if b.time_to_beat == 0 && a.time_to_beat > 0 {
+        new.insert("timeToBeat".into(), a.time_to_beat.into());
+    }
+    let order = [
+        Status::Unplayed,
+        Status::Playing,
+        Status::Beaten,
+        Status::Completed,
+    ];
+    let chosen = [a.chosen, b.chosen].into_iter().flatten();
+    let chosen = chosen.max_by_key(|s| order.iter().position(|o| o == s));
+    match chosen {
+        Some(status) => drop(new.insert("status".into(), json!(status))),
+        None => drop(new.remove("status")),
+    }
+    new.insert(
+        "completed".into(),
+        (chosen == Some(Status::Completed)).into(),
+    );
 }
 
 impl Change {
     fn apply(&self, root: &mut Object, game: &str) {
+        if let Change::Moved { from } = self {
+            // Without it, this was done already.
+            let Some(Value::Object(old)) = root.remove(from) else {
+                return;
+            };
+            let entry = root.entry(game).or_insert_with(|| json!({}));
+            match entry.as_object_mut() {
+                Some(new) => join(&old, new),
+                None => *entry = Value::Object(old),
+            }
+            return;
+        }
         let entry = root.entry(game).or_insert_with(|| json!({}));
         if !entry.is_object() {
             *entry = json!({});
@@ -152,6 +221,7 @@ impl Change {
         let before = Progress::read(entry);
         let state = entry.as_object_mut().expect("made one above");
         match self {
+            Change::Moved { .. } => unreachable!("done above"),
             Change::Fields(fields) => {
                 for (key, value) in fields {
                     if value.is_null() {
@@ -193,6 +263,18 @@ pub struct Session<'a> {
     pub seconds: u32,
     pub outcome: Outcome,
     pub performance: Option<Performance>,
+}
+
+/// The file of a game you did something with, to know it by later.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Known {
+    pub game: String,
+    pub title: String,
+    pub console: String,
+    pub file: PathBuf,
+    pub size: u64,
+    pub modified: i64,
+    pub fingerprint: String,
 }
 
 /// How a game ran the last time it was measured.
@@ -290,6 +372,12 @@ impl Store {
         match shared {
             Ok(root) => {
                 self.remember(&root)?;
+                for (_, _, change) in &pending {
+                    if let Change::Moved { from } = change {
+                        self.db
+                            .execute("DELETE FROM progress WHERE game_id = ?1", [from])?;
+                    }
+                }
                 if let Some((last, ..)) = pending.last() {
                     self.db
                         .execute("DELETE FROM outbox WHERE id <= ?1", [last])?;
@@ -402,7 +490,11 @@ impl Store {
                 measured.and_then(|p| p.graphics),
             ],
         )?;
-        if session.outcome == Outcome::Failed || session.seconds < MINIMUM_SESSION {
+        let minimum = match session.outcome {
+            Outcome::Failed => MINIMUM_CRASHED_SESSION,
+            Outcome::Finished | Outcome::Stopped => MINIMUM_SESSION,
+        };
+        if session.seconds < minimum {
             return Ok(());
         }
         let ended = Local::now().format("%Y-%m-%dT%H:%M:%S").to_string();
@@ -438,11 +530,82 @@ impl Store {
 
     /// Seconds played with each version, by its name.
     pub fn played(&self, game: &str) -> Result<HashMap<String, u32>> {
-        let mut query = self
-            .db
-            .prepare("SELECT name, SUM(seconds) FROM sessions WHERE game_id = ?1 GROUP BY name")?;
-        let rows = query.query_map([game], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        // What counts here is what `record` counts.
+        let mut query = self.db.prepare(
+            "SELECT name, SUM(seconds) FROM sessions WHERE game_id = ?1
+             AND seconds >= CASE outcome WHEN 'failed' THEN ?2 ELSE ?3 END GROUP BY name",
+        )?;
+        let least = params![game, MINIMUM_CRASHED_SESSION, MINIMUM_SESSION];
+        let rows = query.query_map(least, |r| Ok((r.get(0)?, r.get(1)?)))?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    // ── files that got another name ──────────────────────────────────
+
+    pub fn known(&self) -> Result<Vec<Known>> {
+        let mut query = self.db.prepare("SELECT * FROM files ORDER BY title")?;
+        let rows = query.query_map([], |r| {
+            Ok(Known {
+                game: r.get("game_id")?,
+                title: r.get("title")?,
+                console: r.get("console")?,
+                file: r.get::<_, String>("file")?.into(),
+                size: r.get::<_, i64>("size")? as u64,
+                modified: r.get("modified")?,
+                fingerprint: r.get("fingerprint")?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    pub fn remember_files(&mut self, files: &[Known]) -> Result<()> {
+        let change = self.db.transaction()?;
+        for f in files {
+            change.execute(
+                "REPLACE INTO files (game_id, title, console, file, size, modified, fingerprint)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    f.game,
+                    f.title,
+                    f.console,
+                    f.file.to_string_lossy(),
+                    f.size as i64,
+                    f.modified,
+                    f.fingerprint
+                ],
+            )?;
+        }
+        Ok(change.commit()?)
+    }
+
+    pub fn forget_file(&mut self, game: &str) -> Result<()> {
+        self.db
+            .execute("DELETE FROM files WHERE game_id = ?1", [game])?;
+        Ok(())
+    }
+
+    /// Give everything that is kept about one game to another.
+    pub fn reconnect(&mut self, from: &str, to: &str) -> Result<()> {
+        let moved = Change::Moved { from: from.into() };
+        let text = serde_json::to_string(&moved).expect("plain data");
+        let change = self.db.transaction()?;
+        for step in [
+            "UPDATE native_versions SET game_id = ?2 WHERE game_id = ?1",
+            "UPDATE sessions SET game_id = ?2 WHERE game_id = ?1",
+            // What the other one starts as is the later choice.
+            "UPDATE OR IGNORE preferences SET game_id = ?2 WHERE game_id = ?1",
+        ] {
+            change.execute(step, [from, to])?;
+        }
+        for table in ["preferences", "files"] {
+            change.execute(&format!("DELETE FROM {table} WHERE game_id = ?1"), [from])?;
+        }
+        change.execute(
+            "INSERT INTO outbox (game_id, change) VALUES (?1, ?2)",
+            [to, &text],
+        )?;
+        change.commit()?;
+        self.sync()
     }
 
     // ── native versions ──────────────────────────────────────────────
@@ -629,10 +792,22 @@ mod tests {
         let f = Fixture::new();
         let (mut store, _) = f.open();
         store.record(&session(4, Outcome::Finished)).unwrap();
-        store.record(&session(400, Outcome::Failed)).unwrap();
+        store.record(&session(59, Outcome::Failed)).unwrap();
         assert_eq!(store.progress("a"), Progress::default());
+        assert!(store.played("a").unwrap().is_empty());
         store.record(&session(9, Outcome::Stopped)).unwrap();
         assert_eq!(store.progress("a").play_time, 9);
+    }
+
+    #[test]
+    fn a_long_session_counts_when_it_ends_in_a_crash() {
+        let f = Fixture::new();
+        let (mut store, _) = f.open();
+        store.record(&session(7200, Outcome::Failed)).unwrap();
+        let progress = store.progress("a");
+        assert_eq!((progress.play_count, progress.play_time), (1, 7200));
+        assert!(progress.last_played > 0);
+        assert_eq!(store.played("a").unwrap().values().sum::<u32>(), 7200);
     }
 
     #[test]
@@ -757,6 +932,46 @@ mod tests {
         let (store, _) = f.open();
         let version = &store.native_versions("a").unwrap()[0];
         assert_eq!((version.id, version.port.as_str()), (4, ""));
+    }
+
+    #[test]
+    fn a_game_that_got_another_name_keeps_everything() {
+        let f = Fixture::new();
+        fs::write(
+            f.state(),
+            r#"{"old": {"completed": false, "favorite": true, "future": 7, "playCount": 3,
+                "lastPlayed": "2026-11-09T23:46:32", "playTime": 9000, "status": "beaten"},
+            "new": {"playCount": 1, "playTime": 60, "lastPlayed": "2026-12-01T10:00:00"}}"#,
+        )
+        .unwrap();
+        let (mut store, _) = f.open();
+        let version = NativeVersion {
+            id: 0,
+            game: "old".into(),
+            name: "Port".into(),
+            program: "/p".into(),
+            arguments: vec![],
+            runner: Runner::Linux,
+            proton: String::new(),
+            port: String::new(),
+        };
+        let native = store.add_native(&version).unwrap();
+        store.set_preferred("old", Some(native)).unwrap();
+        store.reconnect("old", "new").unwrap();
+
+        let progress = store.progress("new");
+        assert!(progress.favorite);
+        assert_eq!(progress.chosen, Some(Status::Beaten));
+        assert_eq!((progress.play_count, progress.play_time), (4, 9060));
+        assert_eq!(store.progress("old"), Progress::default());
+        assert_eq!(store.preferred("new").unwrap(), Some(native));
+        let state = state_file::read(&f.state()).unwrap();
+        assert!(!state.contains_key("old"));
+        assert_eq!(state["new"]["future"], 7, "what a later version wrote");
+        assert_eq!(state["new"]["lastPlayed"], "2026-12-01T10:00:00");
+        // Asked twice, nothing counts twice.
+        store.reconnect("old", "new").unwrap();
+        assert_eq!(store.progress("new").play_time, 9060);
     }
 
     #[test]

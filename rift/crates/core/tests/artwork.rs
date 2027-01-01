@@ -55,7 +55,10 @@ impl Pages {
             let sent = request.headers.iter().find(|(name, _)| *name == header);
             let expected = request.url.as_str().starts_with(api).then_some(value);
             assert_eq!(sent.map(|(_, v)| v.as_str()), expected, "{}", request.url);
-            assert!(!request.redirects && request.url.scheme() == "https");
+            assert_eq!(request.url.scheme(), "https");
+            // Looking for a newer Rift may be sent elsewhere by GitHub.
+            let github = request.url.host_str() == Some("api.github.com");
+            assert!(!request.redirects || github, "{}", request.url);
         }
     }
 }
@@ -182,7 +185,11 @@ async fn portraits_are_fetched_once_and_only_where_needed() {
     app.network.put(art, png(600, 900));
 
     app.engine.begin();
-    assert_eq!(app.network.count(), 0, "nothing is sent without a key");
+    let to_steamgriddb = |r: &Request| r.url.as_str().contains("steamgriddb");
+    assert!(
+        !app.network.asked.lock().unwrap().iter().any(to_steamgriddb),
+        "nothing is sent without a key"
+    );
     assert!(app.engine.portraits().set_key("no good").is_err());
     app.engine.portraits().set_key(&format!(" {KEY} ")).unwrap();
     let key = app.root.join("config/steamgriddb.json");

@@ -22,10 +22,10 @@ Rift is a Rust core with a TypeScript interface in Tauri 2, in [`rift/`](../rift
 | Keyboard shortcuts | `keys.json` next to it, as Qt key codes | You; both apps read it |
 | Releases in each series | `catalogue.json` beside the library | You; both apps read it |
 | Emulators | `~/.local/share/retro/retro/emulators` | Both apps, one at a time under `.lock`, with the same receipts |
-| Emulator settings, latest versions | `emulators.json` next to `state.json` | Both apps |
-| Native versions, sessions, unsaved progress | `~/.local/share/rift/rift.db` (SQLite) | The new app |
+| Emulator settings, latest versions, also of Rift | `emulators.json` next to `state.json` | Both apps |
+| Native versions, sessions, unsaved progress, what the files of played games were | `~/.local/share/rift/rift.db` (SQLite) | The new app |
 | Native versions Rift installed, their latest versions | `~/.local/share/rift/ports` | The new app, in the same form as emulators |
-| Backups of native saves | `~/.local/share/rift/backups` | The new app |
+| Backups of native and emulator saves | `~/.local/share/rift/backups` | The new app |
 | Wine and Proton prefixes | `~/.local/share/rift/prefixes/<version>` | One for each native version |
 | Projects found on GitHub | `~/.local/share/rift/projects/index.db` | The new app. Only a cache: deleting it costs a new search |
 | Projects Rift installed, with their settings, saves and prefix | `~/.local/share/rift/projects` | The new app, one folder each |
@@ -49,6 +49,22 @@ Rift is a Rust core with a TypeScript interface in Tauri 2, in [`rift/`](../rift
 
 An official release is installed only from GitHub, over HTTPS, with a published SHA-256 that matches. It is unpacked in a temporary folder and then moved into place. Removal deletes only the files listed in the receipt. A change that runs as root is never interrupted: Rift waits for it before quitting.
 
+## Playing and progress
+
+| Module | Does |
+| --- | --- |
+| `launch`, `session` | Starts a game and follows its processes until it ends |
+| `output` | Passes on what a game writes and keeps the last 64 KiB to explain a failure |
+| `store` | Progress in `state.json`, and everything in `rift.db` |
+| `identity` | Recognises a file by its size and three samples of 256 KB |
+| `engine/lost` | Games with progress whose file is gone, and giving their progress to another |
+| `engine/saves` | Which saves belong to a game in an emulator, and their backups |
+| `release` | Whether there is a newer Rift |
+
+- **Missing folders.** A console whose folder cannot be read stays in the library with its `problem` and no games. Its games are not counted as lost.
+- **Moved files.** Only games with progress are fingerprinted, in the background and only when the size or date changed. Nothing is reconnected without being confirmed, because two games can have the same title.
+- **Emulator saves** use `saves` too, and are off by default. The registry names each emulator's folders, what to leave out (`savesExclude`) and why some cannot be copied (`savesUnavailable`). Links are not followed out of a folder and nothing is restored through one.
+
 ## Native versions
 
 | Module | Does |
@@ -64,7 +80,7 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 `ports.json` lists the projects. One with a `guide` can be installed by Rift. The others publish no checksum or need steps of their own, so Rift only links to their page. `cargo test --test ports -- --ignored` installs every guided project from its real release.
 
 - **Your copy.** Cartridges are compared by SHA-1 in any byte order, discs only by their ID. A project that wants the game in its own folder gets a copy, never a link, because some write to it. Your file is only read.
-- **Saves.** Rift backs them up before and after playing and before an update, removal, restore or import. A backup is made only when something changed. The newest 30 made around playing are kept, and all others stay. Removing a project leaves its saves alone.
+- **Saves.** Rift backs them up before and after playing and before an update, removal, restore or import. A backup is made only when something changed. Of those made around playing, the newest 30 are kept within 1 GB, and never fewer than five. All others stay. Files that did not change are hard links to the previous backup. Removing a project leaves its saves alone.
 - **Conversion.** Two formats are supported, both from RMG: Majora's Mask to Zelda 64: Recompiled and Star Fox 64 to Starfox 64: Recompiled. The save has to pass the game's own checksum. Save states are never converted.
 - **Overlay.** MangoHud is off until you turn it on under **Settings → General**.
 
@@ -139,7 +155,8 @@ Which releases you own is worked out on every refresh and never stored. The keyb
 | Hardware detection, performance monitoring | None | New |
 | Finding, setting up and updating projects from GitHub | None | New |
 | Backup and conversion of native saves | None | New |
-| Backup of emulator saves | None | **Missing** here; written on the branch `feature/storage-management` |
+| Backup of emulator saves | None | New |
+| Finding moved or renamed games, on-screen keyboard | None | New |
 
 ## Phases
 
@@ -151,7 +168,7 @@ Each phase ends with both apps working and the tests passing.
 4. **Artwork and collections.** Done: cover picker, SteamGridDB, iiDB, catalogue, missing games, wishlist, custom keys.
 5. **Native versions.** Done: guided installs, version checks, save backups, two save conversions, hardware and performance information.
    Extended with discovery on GitHub and the open setup format.
-6. **Cutover.** Packaging and CI for the new app are done. Still to do: SQLite becomes the record and the Qt app is retired. This needs every **Missing** row above closed.
+6. **Cutover.** Packaging and CI for the new app are done. Still to do: SQLite becomes the record and the Qt app is retired. No row above is missing any more.
 
 ## Known limits
 
@@ -162,7 +179,8 @@ Each phase ends with both apps working and the tests passing.
 - Emulator saves and native saves are kept apart. Bringing one over copies it once; the two are not kept in sync.
 - The save conversions were tested with made-up saves only, since no real one was at hand.
 - Memory is measured every 10 seconds, because counting it pauses a large game for a moment. A game in a Flatpak shows no overlay.
-- A build from before phase 5 cannot open `rift.db` once a newer one has.
+- An older build cannot open `rift.db` once a newer one has changed its layout. v0.3.0 and earlier cannot after the version that finds renamed games.
+- xemu's saves are inside a disk image and are not backed up.
 - Discovery on GitHub is by words, so it lists some projects that are not games and misses some that are.
 - Setup programs of projects run only in bubblewrap. On a system that forbids unprivileged user namespaces they stop with an error, and Rift never runs them without it.
 - Some projects' setup programs do not work under Proton. You can cancel them; the end of their output is shown and all of it is in `setup.log`.

@@ -1,4 +1,4 @@
-import { artworkOrigin } from "./platform";
+import { artworkOrigin, windows } from "./platform";
 // The only file that talks to Rust. Each function mirrors a command in
 // desktop/src/commands.rs, with types generated from Rust.
 import { invoke } from "@tauri-apps/api/core";
@@ -14,8 +14,10 @@ import type {
   FoundGames,
   GameDetails,
   GameQuery,
+  GameSaves,
   GamesPlace,
   Hardware,
+  LostGame,
   Place,
   Plan,
   PortDetails,
@@ -65,6 +67,8 @@ export const addNative = (version: {
 export const removeNative = (id: number) => invoke<void>("remove_native", { id });
 export const setPreferred = (game: string, option: string) => invoke<void>("set_preferred", { game, option });
 export const pickProgram = () => invoke<string | null>("pick_program");
+/** WebKitGTK lets a page copy only after a click, which a controller is not. */
+export const copyText = (text: string) => (windows ? navigator.clipboard.writeText(text) : invoke<void>("copy_text", { text }));
 export const openWebsite = (url: string) => invoke<void>("open_website", { url });
 
 export const portDetails = (port: string, game: string) => invoke<PortDetails | null>("port_details", { port, game });
@@ -75,6 +79,16 @@ export const checkPorts = () => invoke<void>("check_ports");
 export const linkPort = (port: string, game: string) => invoke<void>("link_port", { port, game });
 export const backUpSaves = (port: string) => invoke<void>("back_up_saves", { port });
 export const restoreSaves = (port: string, backup: string) => invoke<void>("restore_saves", { port, backup });
+/** What an emulator saved for a game. Null when Rift does not know where. */
+export const gameSaves = (game: string) => invoke<GameSaves | null>("game_saves", { game });
+export const backUpGame = (game: string) => invoke<void>("back_up_game", { game });
+export const restoreGame = (game: string, backup: string) => invoke<void>("restore_game", { game, backup });
+/** Games you did something with whose file is gone, and what they could be now. */
+export const lostGames = () => invoke<LostGame[]>("lost_games");
+export const reconnectGame = (lost: string, game: string) => invoke<void>("reconnect_game", { lost, game });
+export const forgetLost = (lost: string) => invoke<void>("forget_lost", { lost });
+/** Look for a newer Rift. */
+export const checkRelease = () => invoke<void>("check_release");
 export const importSave = (port: string, game: string) => invoke<void>("import_save", { port, game });
 export const openPortFolder = (port: string) => invoke<void>("open_port_folder", { port });
 export const hardware = () => invoke<Hardware>("hardware");
@@ -114,6 +128,7 @@ export const refreshEmulators = () => invoke<void>("refresh_emulators");
 export const checkForUpdates = () => invoke<void>("check_for_updates");
 export const setAutoCheck = (on: boolean) => invoke<void>("set_auto_check", { on });
 export const setFullscreen = (on: boolean) => invoke<void>("set_fullscreen", { on });
+export const setBackUpSaves = (on: boolean) => invoke<void>("set_back_up_saves", { on });
 export const openEmulator = (id: string) => invoke<void>("open_emulator", { id });
 export const openEmulatorWebsite = (id: string) => invoke<void>("open_emulator_website", { id });
 export const openEmulatorFolder = (id: string, index: number) => invoke<void>("open_emulator_folder", { id, index });

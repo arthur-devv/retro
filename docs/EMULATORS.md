@@ -161,6 +161,8 @@ Each emulator keeps its own files. The details page lists the exact folders for 
 | BlastEm saves | `blastem` in the data folder, one folder per game |
 | Rift's own emulator preferences | `~/.config/retro/retro/emulators.json` |
 
+Rift can [back up in-game saves](GUIDE.md#emulator-saves) before and after you play, for every emulator except xemu.
+
 An emulator from Flathub does not see the settings and saves of one from another source. Move them yourself if you switch.
 
 ## For contributors

@@ -28,7 +28,10 @@ pub fn check(config: &Path, host: &Host) -> (String, bool) {
             String::new(),
         );
         row("Folder", console.directory.display().to_string());
-        if console.count == 0 {
+        if !console.problem.is_empty() {
+            problems += 1;
+            row("Games", format!("PROBLEM: {}", console.problem));
+        } else if console.count == 0 {
             warnings += 1;
             row(
                 "Games",

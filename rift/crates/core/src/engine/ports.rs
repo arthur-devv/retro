@@ -136,6 +136,7 @@ impl Engine {
             name: port.name.clone(),
             roots: vec![Root::new(guide.folder(&self.host), guide.save_patterns())],
             largest: None,
+            shared: false,
         }
     }
 

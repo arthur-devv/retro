@@ -7,6 +7,7 @@ import * as ipc from "./ipc";
 import { isAccept, isCancel, moveFocus, useKeys } from "./keys";
 import { Cover, Selection } from "./Poster";
 import { useCollections, useReleases } from "./store";
+import { useTyping } from "./typing";
 import { Tiles, useSelected, type Edge, type Layout } from "./Tiles";
 
 const page = "absolute inset-0 z-20 flex flex-col bg-ground pb-10";
@@ -192,6 +193,8 @@ export function MissingPage(props: { active: boolean; rows: number; onOpen: (gam
     } else return false;
     return true;
   }, active && !menu && !asking);
+
+  useTyping({ label: "Search missing games", text: query.search, onText: (search) => change({ search }), onOpen: () => setMenu("") }, active && !asking);
 
   const pick = (name: "console" | "series" | "decade", title: string, any: string, choices: ReleaseChoice[]) => {
     const value = query[name];

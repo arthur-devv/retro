@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 import { moveFocus, useFocusKeys } from "./keys";
 import { useGlide } from "./scroll";
+import { useNoTyping } from "./typing";
 
 export function PillButton(props: {
   children: ReactNode;
@@ -45,11 +46,12 @@ export function PageHeader(props: { title: string; facts: (string | false)[]; ba
 }
 
 /** A dialog over everything. The first control is selected when it opens. */
-export function Sheet(props: { title: string; onClose: () => void; children?: ReactNode; actions: ReactNode }) {
+export function Sheet(props: { title: string; onClose: () => void; children?: ReactNode; actions: ReactNode; wide?: boolean }) {
   const card = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   useGlide(body, () => 80);
   useFocusKeys(card, props.onClose, true);
+  useNoTyping();
   useEffect(() => {
     const before = document.activeElement;
     if (!card.current?.contains(before)) moveFocus(card.current, 1);
@@ -68,7 +70,7 @@ export function Sheet(props: { title: string; onClose: () => void; children?: Re
         role="dialog"
         aria-label={props.title}
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[86vh] w-560 max-w-[calc(100vw-var(--spacing)*60)] animate-pop flex-col gap-14 rounded-panel border border-stroke bg-surface p-24 shadow-[0_12px_40px_#000a]"
+        className={`flex max-h-[86vh] ${props.wide ? "w-760" : "w-560"} max-w-[calc(100vw-var(--spacing)*60)] animate-pop flex-col gap-14 rounded-panel border border-stroke bg-surface p-24 shadow-[0_12px_40px_#000a]`}
       >
         <h2 className="font-display text-large leading-tight font-bold">{props.title}</h2>
         <div ref={body} className="min-h-0 overflow-y-auto text-body leading-[1.5] text-mid">

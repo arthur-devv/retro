@@ -860,6 +860,12 @@
                     ]
                 }
             ],
+            "savesExclude": [
+                "content",
+                "shared1",
+                "import",
+                "ticket"
+            ],
             "evidence": "plays",
             "executables": [
                 "dolphin-emu"
@@ -928,6 +934,7 @@
                     ]
                 }
             ],
+            "savesUnavailable": "xemu keeps every save inside the disk image of the console, which is too large to copy each time. Copy that file yourself.",
             "evidence": "starts",
             "executables": [
                 "xemu"
@@ -1152,6 +1159,14 @@
                     ]
                 }
             ],
+            "savesExclude": [
+                "00000002",
+                "00004000",
+                "00007000",
+                "00080000",
+                "000b0000",
+                "000d0000"
+            ],
             "evidence": "starts",
             "executables": [
                 "xenia_canary",
@@ -1305,6 +1320,11 @@
                         "azahar-emu/qt-config.ini"
                     ]
                 }
+            ],
+            "savesExclude": [
+                "content",
+                "title.db",
+                "import.db"
             ],
             "evidence": "plays",
             "executables": [
@@ -1785,6 +1805,9 @@
                         "blastem/blastem.cfg"
                     ]
                 }
+            ],
+            "savesExclude": [
+                "*.state"
             ],
             "evidence": "plays",
             "executables": [

@@ -133,6 +133,18 @@ impl Covers {
     }
 
     /// Back to the cover the library found.
+    /// Give the cover you chose, and the portrait that was found, to another
+    /// game. One that has its own keeps it.
+    pub fn hand_over(&self, from: &str, to: &str) -> std::io::Result<()> {
+        for path in [Self::own_path, Self::portrait_path] {
+            let (from, to) = (path(self, from), path(self, to));
+            if from.exists() && !to.exists() {
+                fs::rename(from, to)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn remove_own(&self, id: &str) -> Result<(), String> {
         let gone = self
             .place(self.own_path(id))

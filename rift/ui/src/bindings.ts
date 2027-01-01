@@ -66,7 +66,11 @@ ownCover: boolean, screenshots: number, options: Array<PlayOption>, preferred: s
  */
 lastSession: LastSession | null, };
 
-export type Console = { shortName: string, name: string, abbr: string, brand: string, year: number, date: string, note: string, order: number, count: number, hasIcon: boolean, };
+export type Console = { shortName: string, name: string, abbr: string, brand: string, year: number, date: string, note: string, order: number, count: number, hasIcon: boolean, 
+/**
+ * Why its games are not here now, or empty.
+ */
+problem: string, };
 
 export type Facet = { name: string, count: number, };
 
@@ -122,7 +126,11 @@ sources: Array<SourceChoice>, firmware: Array<FirmwareView>, firmwareStatus: str
  */
 installsPackages: boolean, folders: Array<FolderView>, limitations: string, evidence: string, };
 
-export type Emulators = { items: Array<EmulatorView>, installed: number, updates: number, requiredMissing: number, checking: boolean, autoCheck: boolean, fullscreen: boolean, };
+export type Emulators = { items: Array<EmulatorView>, installed: number, updates: number, requiredMissing: number, checking: boolean, autoCheck: boolean, fullscreen: boolean, 
+/**
+ * Copy the saves before and after playing.
+ */
+backUpSaves: boolean, };
 
 export type Action = "install" | "update" | "uninstall";
 
@@ -197,6 +205,20 @@ backups: Array<Backup>, importable: Importable | null,
  * How this game starts with it, or empty when it is not linked.
  */
 option: string, };
+
+export type GameSaves = { emulator: string, 
+/**
+ * The emulator keeps the saves of all its games together.
+ */
+shared: boolean, 
+/**
+ * Why they cannot be backed up, or empty.
+ */
+unavailable: string, files: number, 
+/**
+ * Newest first.
+ */
+backups: Array<Backup>, };
 
 export type Graphics = { name: string, driver: string, 
 /**
@@ -413,6 +435,28 @@ backups: Array<Backup>, };
 
 export type ProjectChange = { "type": "input", id: string, path: string | null, } | { "type": "option", id: string, on: boolean, } | { "type": "setting", id: string, value: string, } | { "type": "binding", key: string, value: string, };
 
+export type NewRelease = { 
+/**
+ * The newer version, or empty.
+ */
+newer: string, checking: boolean, };
+
+export type FileMatch = { game: string, file: string, 
+/**
+ * The files have the same contents, and not just the same title.
+ */
+sameFile: boolean, };
+
+export type LostGame = { id: string, title: string, console: string, 
+/**
+ * Where it was, below the folder of its console.
+ */
+file: string, favorite: boolean, status: Status, playTime: number, lastPlayed: number, 
+/**
+ * What it could be now, the most likely first.
+ */
+matches: Array<FileMatch>, };
+
 export type LibraryKind = "new" | "folders" | "export";
 
 export type Snapshot = { version: string, 
@@ -423,7 +467,11 @@ beta: boolean,
 /**
  * The name of the connected controller, or empty.
  */
-controller: string, library: LibraryKind, games: Array<Game>, consoles: Array<Console>, facets: Facets, running: Running | null, refreshing: boolean, error: string, emulators: Emulators, portraits: Portraits, iidb: Iidb, ports: Ports, projects: Projects, };
+controller: string, library: LibraryKind, games: Array<Game>, consoles: Array<Console>, facets: Facets, running: Running | null, refreshing: boolean, error: string, 
+/**
+ * How many games you did something with are no longer where they were.
+ */
+lost: number, release: NewRelease, emulators: Emulators, portraits: Portraits, iidb: Iidb, ports: Ports, projects: Projects, };
 
 export type GamesPlace = { folder: string, games: number, consoles: Array<string>, };
 
@@ -447,15 +495,29 @@ export type FoundGames = { folder: string, consoles: Array<FoundConsole>, unsort
  */
 partial: boolean, };
 
-export type ProblemKind = "failed" | "notInstalled" | "missingFirmware" | "needsInstall" | "missingLicence";
+export type ProblemKind = "failed" | "notInstalled" | "missingFirmware" | "savesNotBackedUp" | "needsInstall" | "missingLicence";
 
 export type Problem = { kind: ProblemKind, message: string, };
 
-export type Event = { "type": "libraryChanged" } | { "type": "gamesChanged", games: Array<Game>, } | { "type": "runningChanged", running: Running | null, } | { "type": "refreshingChanged", refreshing: boolean, } | { "type": "emulatorsChanged", emulators: Emulators, } | { "type": "portsChanged", ports: Ports, } | { "type": "projectsChanged", projects: Projects, } | { "type": "performanceChanged", performance: Performance, } | { "type": "portraitsChanged", portraits: Portraits, } | { "type": "iidbChanged", iidb: Iidb, } | { "type": "controllerChanged", name: string, } | { "type": "collectionsChanged" } | { "type": "launchProblem", game: string, option: string, 
+export type Report = { 
+/**
+ * How it was started.
+ */
+command: string, 
+/**
+ * The end of what it wrote, or empty.
+ */
+output: string, };
+
+export type Event = { "type": "libraryChanged" } | { "type": "gamesChanged", games: Array<Game>, } | { "type": "runningChanged", running: Running | null, } | { "type": "refreshingChanged", refreshing: boolean, } | { "type": "emulatorsChanged", emulators: Emulators, } | { "type": "releaseChanged", release: NewRelease, } | { "type": "portsChanged", ports: Ports, } | { "type": "projectsChanged", projects: Projects, } | { "type": "performanceChanged", performance: Performance, } | { "type": "portraitsChanged", portraits: Portraits, } | { "type": "iidbChanged", iidb: Iidb, } | { "type": "controllerChanged", name: string, } | { "type": "collectionsChanged" } | { "type": "launchProblem", game: string, option: string, 
 /**
  * The emulator it is about, or empty.
  */
-emulator: string, problem: Problem, } | { "type": "notice", text: string, } | { "type": "key", key: string, };
+emulator: string, problem: Problem, 
+/**
+ * What the program said, when it started at all.
+ */
+report: Report | null, } | { "type": "notice", text: string, } | { "type": "key", key: string, };
 
 export type Sort = "status" | "franchise" | "title" | "releaseYear" | "lastPlayed" | "playTime" | "added";
 

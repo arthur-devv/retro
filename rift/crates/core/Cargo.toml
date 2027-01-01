@@ -26,6 +26,7 @@ url = "2"
 walkdir = "2"
 
 [target.'cfg(unix)'.dependencies]
+libc = "0.2"
 rustix = { version = "1", features = ["fs", "param", "process", "system"] }
 
 [target.'cfg(windows)'.dependencies]

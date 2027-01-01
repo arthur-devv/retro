@@ -51,6 +51,8 @@ pub struct Console {
     pub order: i32,
     pub count: u32,
     pub has_icon: bool,
+    /// Why its games are not here now, or empty.
+    pub problem: String,
     #[serde(skip)]
     pub icon: Option<PathBuf>,
     #[serde(skip)]
@@ -502,6 +504,17 @@ fn read_player(value: Option<&Value>, system: &str) -> Option<Player> {
     })
 }
 
+/// Without the number the system adds.
+fn reason(error: &std::io::Error) -> String {
+    let text = error.to_string();
+    let end = text.find(" (os error").unwrap_or(text.len());
+    let mut text = text[..end].trim_end_matches('.').to_owned();
+    if let Some(first) = text.get_mut(..1) {
+        first.make_ascii_lowercase();
+    }
+    text
+}
+
 /// Installed PS3, PS4 and Vita games are all called eboot; their folder has
 /// the name.
 fn game_name(file: &Path) -> String {
@@ -687,12 +700,11 @@ fn scan(path: &Path, previous: &HashMap<String, Arc<titles::Clean>>) -> Result<L
         };
 
         let root = clean_path(&config_dir.join(&directory));
-        if fs::read_dir(&root).is_err() {
-            return Err(format!(
-                "Cannot scan the ROM directory for '{id}': {}",
-                root.display()
-            ));
-        }
+        // A drive that is not connected must not take the other consoles along.
+        let problem = match fs::read_dir(&root) {
+            Ok(_) => String::new(),
+            Err(e) => format!("Cannot open {}: {}.", root.display(), reason(&e)),
+        };
         let folders = |field: &str, usual: &[&str]| {
             artwork_folders(system.get(field), config_dir, &root, usual)
         };
@@ -805,6 +817,7 @@ fn scan(path: &Path, previous: &HashMap<String, Arc<titles::Clean>>) -> Result<L
             emulator: player.managed,
             covers: covered,
             short_name: id,
+            problem,
             ..Default::default()
         });
     }

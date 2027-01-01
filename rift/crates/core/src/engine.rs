@@ -1,7 +1,9 @@
 //! What the interface talks to: one open library and at most one game.
 
+mod lost;
 mod ports;
 mod projects;
+mod saves;
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -34,6 +36,7 @@ use crate::ports::manager::{Manager as PortManager, Ports};
 use crate::projects::art::Art;
 use crate::projects::manager::{Manager as ProjectManager, Projects};
 use crate::query::{Facets, GameQuery, facets};
+use crate::release::{NewRelease, Releases as RiftReleases};
 use crate::saves::{Reason, Saves};
 use crate::session::{self, Exit, Handle};
 use crate::setup::{self, FoundGames, GamesPlace, Search as GameSearch};
@@ -41,7 +44,9 @@ use crate::state_file;
 use crate::store::{LastSession, Outcome, Progress, Session, Status, Store, StoreError};
 use crate::version::{VERSION, is_beta};
 
+pub use lost::{FileMatch, LostGame};
 pub use ports::{Importable, PortDetails};
+pub use saves::GameSaves;
 
 const COVER_CACHE: u64 = 512 * 1024 * 1024;
 
@@ -143,11 +148,23 @@ pub struct Snapshot {
     pub running: Option<Running>,
     pub refreshing: bool,
     pub error: String,
+    /// How many games you did something with are no longer where they were.
+    pub lost: u32,
+    pub release: NewRelease,
     pub emulators: Emulators,
     pub portraits: Portraits,
     pub iidb: Iidb,
     pub ports: Ports,
     pub projects: Projects,
+}
+
+/// What helps to find out why a program failed.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct Report {
+    /// How it was started.
+    pub command: String,
+    /// The end of what it wrote, or empty.
+    pub output: String,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -166,6 +183,10 @@ pub enum Event {
     /// Something was installed, removed or got further.
     EmulatorsChanged {
         emulators: Emulators,
+    },
+    /// There is a newer Rift, or it is being looked for.
+    ReleaseChanged {
+        release: NewRelease,
     },
     /// The same for native versions.
     PortsChanged {
@@ -198,6 +219,8 @@ pub enum Event {
         /// The emulator it is about, or empty.
         emulator: String,
         problem: Problem,
+        /// What the program said, when it started at all.
+        report: Option<Report>,
     },
     Notice {
         text: String,
@@ -237,6 +260,7 @@ struct Setup {
 }
 
 pub struct Engine {
+    this: Weak<Self>,
     host: Host,
     source: Source,
     config: PathBuf,
@@ -247,6 +271,7 @@ pub struct Engine {
     /// Whether to look for portraits after a refresh.
     begun: AtomicBool,
     emulators: Arc<Manager>,
+    releases: Arc<RiftReleases>,
     ports: Arc<PortManager>,
     projects: Arc<ProjectManager>,
     saves: Saves,
@@ -319,6 +344,7 @@ impl Engine {
                 )
             };
             Self {
+                this: this.clone(),
                 portraits: portraits.clone(),
                 iidb: {
                     let (sink, this) = (sink.clone(), this.clone());
@@ -346,6 +372,15 @@ impl Engine {
                     network.clone(),
                     sink.clone(),
                 ),
+                releases: {
+                    let (sink, told) = (sink.clone(), sink.clone());
+                    RiftReleases::new(
+                        network.clone(),
+                        config.join("emulators.json"),
+                        Box::new(move |release| sink(Event::ReleaseChanged { release })),
+                        Box::new(move |text| told(Event::Notice { text })),
+                    )
+                },
                 ports: PortManager::new(
                     &host,
                     network.clone(),
@@ -462,12 +497,18 @@ impl Engine {
             running: state.active.as_ref().map(|a| a.running.clone()),
             refreshing: state.refreshing,
             error: state.error.clone(),
+            lost: self.count_lost(&state),
+            release: self.releases.view(),
             emulators: self.emulators.view(),
             portraits: self.portraits.view(),
             iidb: self.iidb.view(),
             ports: self.ports.view(),
             projects: self.projects.view(),
         }
+    }
+
+    pub fn releases_of_rift(&self) -> &Arc<RiftReleases> {
+        &self.releases
     }
 
     pub fn emulators(&self) -> &Arc<Manager> {
@@ -654,6 +695,7 @@ impl Engine {
         self.emit(Event::GamesChanged {
             games: game.into_iter().collect(),
         });
+        self.remember_one(id);
     }
 
     pub fn portraits(&self) -> &Arc<Finder> {
@@ -716,9 +758,13 @@ impl Engine {
     /// runtime.
     pub fn begin(&self) {
         self.emulators.begin();
+        if self.emulators.auto_check() {
+            self.releases.begin();
+        }
         self.ports.begin(self.emulators.auto_check());
         self.projects.begin_with(self.owned_games());
         self.begun.store(true, Relaxed);
+        self.remember_all();
         self.find_portraits();
     }
 
@@ -766,6 +812,7 @@ impl Engine {
         if let Err(e) = result {
             self.report(&e);
         }
+        self.remember_one(id);
     }
 
     fn current(&self, state: &State, id: &str) -> Option<Game> {
@@ -830,6 +877,7 @@ impl Engine {
         self.emit(Event::GamesChanged {
             games: game.into_iter().collect(),
         });
+        self.remember_one(&version.game);
         Ok(())
     }
 
@@ -880,7 +928,7 @@ impl Engine {
         state: &State,
         id: &str,
         native: Option<i64>,
-        ignore_firmware: bool,
+        anyway: bool,
     ) -> Result<(Command, bool), Problem> {
         if let Some(project) = projects::number(id) {
             let windows = self
@@ -936,7 +984,7 @@ impl Engine {
                 .get("fullscreen")
                 .and_then(Value::as_bool)
                 .unwrap_or(true),
-            ignore_firmware,
+            ignore_firmware: anyway,
             controller: state.controller.1.clone(),
         };
         Ok((launch::emulation(game, &options, &self.host)?, false))
@@ -945,7 +993,7 @@ impl Engine {
     /// Start a game the way `option` says, or as it is preferred. A project
     /// that plays none of your games starts as `project:<id>`, and has no
     /// play time. Must be called inside a Tokio runtime.
-    pub fn launch(self: &Arc<Self>, id: &str, option: Option<&str>, ignore_firmware: bool) {
+    pub fn launch(self: &Arc<Self>, id: &str, option: Option<&str>, anyway: bool) {
         let mut state = self.state();
         if state.active.is_some() {
             drop(state);
@@ -960,12 +1008,20 @@ impl Engine {
             None => state.store.preferred(id).map_err(|e| e.to_string()),
         };
         let started = native.map_err(Problem::failed).and_then(|native| {
-            let (mut command, follow) = self.prepare(&state, id, native, ignore_firmware)?;
+            let (mut command, follow) = self.prepare(&state, id, native, anyway)?;
             if let Some(port) = played_with(&state, id, native) {
                 // Playing goes on without one, but never silently.
                 if let Err(why) = self.back_up(&port, Reason::Playing) {
                     self.notice(why);
                 }
+            }
+            if let Some(place) = self.place_to_back_up(&state, id, native)
+                && let Err(why) = self.saves.back_up(&place, Reason::Playing)
+            {
+                if !anyway {
+                    return Err(Problem::new(ProblemKind::SavesNotBackedUp, why));
+                }
+                self.notice(why);
             }
             self.add_overlay(&mut command);
             let begun = session::start(&command, follow)
@@ -983,6 +1039,7 @@ impl Engine {
                     option: option.unwrap_or("emulation").into(),
                     emulator,
                     problem,
+                    report: None,
                 });
             }
         };
@@ -1049,6 +1106,7 @@ impl Engine {
     ) {
         let mut state = self.state();
         let port = played_with(&state, id, native);
+        let place = self.place_to_back_up(&state, id, native);
         let active = state.active.take();
         let stopped = active.as_ref().is_some_and(|a| a.running.stopping);
         let performance = active.and_then(|a| {
@@ -1081,6 +1139,9 @@ impl Engine {
         if let Some(Err(why)) = port.map(|port| self.back_up(&port, Reason::Played)) {
             self.notice(why);
         }
+        if let Some(Err(why)) = place.map(|p| self.saves.back_up(&p, Reason::Played)) {
+            self.notice(why);
+        }
 
         self.emit(Event::RunningChanged { running: None });
         self.emit(Event::GamesChanged {
@@ -1106,8 +1167,13 @@ impl Engine {
                 option: option_key(native),
                 emulator: String::new(),
                 problem,
+                report: Some(Report {
+                    command: command.line(),
+                    output: exit.output,
+                }),
             });
         }
+        self.remember_one(id);
     }
 
     /// Close the running game. Asking again while it is closing ends it.
@@ -1149,10 +1215,25 @@ impl Engine {
         state.refreshing = false;
         let text = match loaded {
             Ok(library) => {
-                let added = library
-                    .games
-                    .len()
-                    .saturating_sub(state.library.games.len());
+                // Games of a drive that came back are not new.
+                let away: HashSet<_> = library
+                    .consoles
+                    .iter()
+                    .chain(&state.library.consoles)
+                    .filter(|c| !c.problem.is_empty())
+                    .map(|c| c.short_name.clone())
+                    .collect();
+                let count = |l: &Library| {
+                    let games = l.games.iter();
+                    games.filter(|g| !away.contains(&g.console)).count()
+                };
+                let added = count(&library).saturating_sub(count(&state.library));
+                let missing: Vec<_> = library
+                    .consoles
+                    .iter()
+                    .filter(|c| !c.problem.is_empty())
+                    .map(|c| c.name.clone())
+                    .collect();
                 state.library = library;
                 state.error.clear();
                 let State {
@@ -1165,6 +1246,9 @@ impl Engine {
                 }
                 match added {
                     _ if !problem.is_empty() => problem,
+                    _ if !missing.is_empty() => {
+                        format!("Could not open the games of {}", missing.join(", "))
+                    }
                     0 => "Library refreshed".into(),
                     1 => "1 new game".into(),
                     n => format!("{n} new games"),
@@ -1183,6 +1267,7 @@ impl Engine {
         self.emit(Event::LibraryChanged);
         self.notice(text);
         if self.begun.load(Relaxed) {
+            self.remember_all();
             self.find_portraits();
         }
     }
