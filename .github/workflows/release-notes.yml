@@ -1,0 +1,36 @@
+name: Release notes
+
+# Puts the download links at the top of every Rift release. Changes made with
+# the workflow's own token start no workflows, so this does not repeat itself.
+on:
+  release:
+    types: [published, edited]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to update, for example rift-v0.4.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-notes-${{ inputs.tag || github.event.release.tag_name }}
+
+jobs:
+  downloads:
+    name: Add the download links
+    # Releases of the earlier Qt app have other files.
+    if: startsWith(inputs.tag || github.event.release.tag_name, 'rift-v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: python3 .github/scripts/release_notes.py "$TAG"
