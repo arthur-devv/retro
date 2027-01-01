@@ -14,7 +14,7 @@ import { toast, useRift } from "./store";
 import type { View } from "./view";
 
 const CATEGORIES = [
-  { key: "general", label: "General", icon: "sliders", about: "Games you play, and the computer they run on" },
+  { key: "general", label: "General", icon: "sliders", about: "The window, and the computer your games run on" },
   { key: "appearance", label: "Appearance", icon: "palette", about: "Covers, and how large they are" },
   { key: "library", label: "Game Library", icon: "shelf", about: "Which games are shown, and in what order" },
   { key: "emulation", label: "Emulation", icon: "chip", about: "The emulators that play your games" },
@@ -26,7 +26,7 @@ const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number]["key"];
 
 /** Where a setting leads. */
-export type Destination = "setup" | "portraits" | "filters" | "collections" | "missing" | "lost" | "emulators" | "native" | "discover";
+export type Destination = "setup" | "portraits" | "filters" | "collections" | "missing" | "lost" | "consoles" | "pc" | "emulators" | "native" | "discover";
 
 interface Pane {
   view: View;
@@ -282,10 +282,38 @@ function LinkRow(props: { title: string; note: string; state?: string; icon?: Ic
 function General() {
   const hardware = useHardware();
   const [overlay, setOverlay] = useState<boolean | null>(null);
-  useEffect(() => void ipc.preferences().then((p) => setOverlay(p["overlay"] === true)), []);
+  useEffect(() => void ipc.preferences().then((p) => {
+    setOverlay(p["overlay"] === true);
+    setFull(p["startFullscreen"] === true);
+  }), []);
+  const [full, setFull] = useState<boolean | null>(null);
+  const [inMenu, setInMenu] = useState<boolean | null>(null);
+  useEffect(() => void ipc.appMenu().then(setInMenu), []);
   const mangohud = hardware?.helpers.some((h) => h.name === "MangoHud" && h.present);
   return (
     <>
+      <Group title="Window">
+        <SwitchRow
+          title="Open fullscreen"
+          note="Rift fills the screen when it starts. F11 switches at any time."
+          on={full === true}
+          disabled={full === null}
+          onChange={(on) => {
+            setFull(on);
+            ipc.setPreference("startFullscreen", on);
+            ipc.fillScreen(on).catch(complain);
+          }}
+        />
+        {inMenu !== null && (
+          <SwitchRow
+            title="Show Rift in the application menu"
+            note="Adds an entry for you only. It finds the new version after you update."
+            on={inMenu}
+            onChange={(on) => void ipc.setAppMenu(on).then(() => setInMenu(on), complain)}
+          />
+        )}
+        <LinkRow title="Quit Rift" note="Also from here with a controller." icon="close" onClick={() => void ipc.quit().catch(complain)} />
+      </Group>
       {!windows && (
         <Group title="While you play">
           <SwitchRow
@@ -419,6 +447,10 @@ function Library({ view, onView, onOpen }: Pane) {
         {library !== "export" && (
           <LinkRow title="Add games" note="Choose a folder. Rift recognises the consoles and installs their emulators." icon="add" onClick={() => onOpen("setup")} />
         )}
+        <LinkRow title="Add a PC game" note="Anything that runs on this computer, without a ROM." icon="add" onClick={() => onOpen("pc")} />
+        {library === "folders" && (
+          <LinkRow title="Consoles" note="Change a folder or an emulator, or take a console out of the library." onClick={() => onOpen("consoles")} />
+        )}
         <LinkRow title="More filters" note="Show only some genres, decades or series." onClick={() => onOpen("filters")} />
         <LinkRow title="Collections" note="Your progress through each series." onClick={() => onOpen("collections")} />
         <LinkRow title="Missing Games" note="Releases you do not have, and your wishlist." onClick={() => onOpen("missing")} />
@@ -468,6 +500,7 @@ function Native({ onOpen }: Pane) {
           state={updates ? plural(updates, "update", "updates") : ""}
           onClick={() => onOpen("native")}
         />
+        <LinkRow title="Add a PC game" note="Anything that runs on this computer, without a ROM." icon="add" onClick={() => onOpen("pc")} />
         <LinkRow
           title="Discover"
           note={total ? `${plural(total, "project", "projects")} found on GitHub.` : "Find ports, decompilations and recompilations on GitHub."}

@@ -5,7 +5,7 @@ Rift is a Rust core with a TypeScript interface in Tauri 2, in [`rift/`](../rift
 ## Rules
 
 - The core (`rift/crates/core`) decides; the interface shows. Scanning, sorting, filtering, launching and saving happen in Rust only.
-- The interface never sends a file path to be read or run, except the program you pick for a native version. Pictures are requested by game ID, your own images by their row in a folder Rust has listed, and firmware files and games folders are chosen in a dialog that Rust opens. Folders and unsorted games found during setup (`setup`) are chosen by their row as well.
+- The interface never sends a file path to be read or run, except the program you pick for a native version, a PC game or a console. Pictures are requested by game ID, your own images by their row in a folder Rust has listed, and firmware files and games folders are chosen in a dialog that Rust opens. Folders and unsorted games found during setup (`setup`) are chosen by their row as well.
 - IPC types are generated from Rust into `rift/ui/src/bindings.ts`. A test fails when they are out of date.
 - One entry per game. Emulation and native versions are ways to play it.
 - Both apps share your data. The new one never needs a one-way import.
@@ -23,7 +23,7 @@ Rift is a Rust core with a TypeScript interface in Tauri 2, in [`rift/`](../rift
 | Releases in each series | `catalogue.json` beside the library | You; both apps read it |
 | Emulators | `~/.local/share/retro/retro/emulators` | Both apps, one at a time under `.lock`, with the same receipts |
 | Emulator settings, latest versions, also of Rift | `emulators.json` next to `state.json` | Both apps |
-| Native versions, sessions, unsaved progress, what the files of played games were | `~/.local/share/rift/rift.db` (SQLite) | The new app |
+| Native versions, sessions, unsaved progress, what the files of played games were, PC games you added, the disc of each game | `~/.local/share/rift/rift.db` (SQLite) | The new app |
 | Native versions Rift installed, their latest versions | `~/.local/share/rift/ports` | The new app, in the same form as emulators |
 | Backups of native and emulator saves | `~/.local/share/rift/backups` | The new app |
 | Wine and Proton prefixes | `~/.local/share/rift/prefixes/<version>` | One for each native version |
@@ -58,6 +58,8 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 | `store` | Progress in `state.json`, and everything in `rift.db` |
 | `identity` | Recognises a file by its size and three samples of 256 KB |
 | `engine/lost` | Games with progress whose file is gone, and giving their progress to another |
+| `engine/own` | PC games: a title in `rift.db` with a native version, and an ID that is never used twice |
+| `engine/consoles` | Changes one console in `library.json` and leaves the rest as it is |
 | `engine/saves` | Which saves belong to a game in an emulator, and their backups |
 | `release` | Whether there is a newer Rift |
 
@@ -157,6 +159,7 @@ Which releases you own is worked out on every refresh and never stored. The keyb
 | Backup and conversion of native saves | None | New |
 | Backup of emulator saves | None | New |
 | Finding moved or renamed games, on-screen keyboard | None | New |
+| PC games, one entry for several discs, changing consoles in the app | None | New. The Qt app lists each disc |
 
 ## Phases
 

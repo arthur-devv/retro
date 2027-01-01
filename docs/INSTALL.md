@@ -21,15 +21,15 @@ tar -xzf rift-0.3.0-linux-x86_64.tar.gz
 ./rift-0.3.0-linux-x86_64/bin/rift
 ```
 
-The first time, Rift asks for your games folder and [sets up your library](GUIDE.md#library-setup). If you have used Retro, its library is already there. To look around without games of your own, add `--config rift-0.3.0-linux-x86_64/share/doc/rift/examples/sample/library.json`.
+The first time, Rift asks for your games folder and [sets up your library](GUIDE.md#library-setup). If you have used Retro, its library is already there. To find Rift in your application menu, turn on **Settings → General → Show Rift in the application menu**. To look around without games of your own, add `--config rift-0.3.0-linux-x86_64/share/doc/rift/examples/sample/library.json`.
 
 Discover starts empty. Choose **Refresh catalogue** to look on GitHub. A GitHub account is optional; without one, the search is slow and downloads are counted only for projects you open.
 
 ### Update or uninstall
 
-Back up [your configuration](GUIDE.md#backups) first. To update, unpack the new archive beside the old one, check `./bin/rift --version`, then delete the old folder.
+Back up [your configuration](GUIDE.md#backups) first. To update, unpack the new archive beside the old one, check `./bin/rift --version`, then delete the old folder. An entry in the application menu follows when you start the new version.
 
-To remove Rift, delete its folder. Its own data is in `~/.local/share/rift`, including native versions you installed and backups of their saves. Your configuration, covers, ROMs and emulator saves are kept elsewhere, and so are the emulators Rift installed: uninstall those under **Emulators** first if you no longer want them.
+To remove Rift, turn off its entry in the application menu and delete its folder. Its own data is in `~/.local/share/rift`, including native versions you installed and backups of their saves. Your configuration, covers, ROMs and emulator saves are kept elsewhere, and so are the emulators Rift installed: uninstall those under **Emulators** first if you no longer want them.
 
 ## Windows
 

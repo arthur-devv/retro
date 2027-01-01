@@ -8,6 +8,7 @@ import type {
   Action,
   ArtKind,
   Collections,
+  ConsoleSetup,
   Decision,
   Event,
   Folder,
@@ -48,6 +49,14 @@ export const findGames = (place: number | null) => invoke<FoundGames | null>("fi
 export const sortGames = (row: number, console: string) => invoke<FoundGames>("sort_games", { row, console });
 export const planGames = (skip: string[]) => invoke<Plan>("plan_games", { skip });
 export const addGames = (skip: string[]) => invoke<void>("add_games", { skip });
+/** Empty for a library another program keeps. */
+export const consoleSetups = () => invoke<ConsoleSetup[]>("console_setups");
+/** Asks for the folder itself. False when none was chosen. */
+export const moveConsole = (console: string) => invoke<boolean>("move_console", { console });
+/** Without a program, the emulator Rift has for it plays it again. */
+export const setConsoleProgram = (console: string, program: string, args: string) =>
+  invoke<void>("set_console_program", { console, program, arguments: args });
+export const removeConsole = (console: string) => invoke<void>("remove_console", { console });
 /** Without an option, the game starts the way you prefer. */
 export const launch = (game: string, option: string | null = null, anyway = false) =>
   invoke<void>("launch", { game, option, anyway });
@@ -64,9 +73,22 @@ export const addNative = (version: {
   runner: Runner;
   proton: string;
 }) => invoke<void>("add_native", version);
+/** A game without a ROM. Its ID. */
+export const addOwn = (game: { title: string; program: string; arguments: string; runner: Runner; proton: string }) => invoke<string>("add_own", game);
+export const renameOwn = (game: string, title: string) => invoke<void>("rename_own", { game, title });
+export const removeOwn = (game: string) => invoke<void>("remove_own", { game });
+/** Put an installed project on the shelf that plays none of your games. Its ID there. */
+export const addProject = (id: string, title: string) => invoke<string>("add_project", { id, title });
+export const setDisc = (game: string, disc: number) => invoke<void>("set_disc", { game, disc });
 export const removeNative = (id: number) => invoke<void>("remove_native", { id });
 export const setPreferred = (game: string, option: string) => invoke<void>("set_preferred", { game, option });
 export const pickProgram = () => invoke<string | null>("pick_program");
+/** Whether Rift is in the application menu. Null when it cannot add itself. */
+export const appMenu = () => invoke<boolean | null>("app_menu");
+export const setAppMenu = (on: boolean) => invoke<void>("set_app_menu", { on });
+/** Without a value, the other way round. */
+export const fillScreen = (on: boolean | null = null) => invoke<boolean>("fill_screen", { on });
+export const quit = () => invoke<void>("quit");
 /** WebKitGTK lets a page copy only after a click, which a controller is not. */
 export const copyText = (text: string) => (windows ? navigator.clipboard.writeText(text) : invoke<void>("copy_text", { text }));
 export const openWebsite = (url: string) => invoke<void>("open_website", { url });

@@ -8,12 +8,22 @@ import { toast } from "./store";
 
 const LINUX: WindowsRunner = { runner: "linux", name: "Directly, it is a Linux program", path: "" };
 
-/** Link a port or a recompilation you installed to a game you have. */
-export function AddNative(props: { game: Game; ports: PortView[]; onClose: () => void; onAdded: () => void }) {
-  const { game, ports, onClose, onAdded } = props;
+/** "My Game" for /games/My Game/game.exe, as programs seldom have the name. */
+export function titleOf(program: string): string {
+  const parts = program.split(/[\\/]/).filter(Boolean);
+  const file = (parts.at(-1) ?? "").replace(/\.(exe|bat|msi|sh|appimage|x86_64|x86)$/i, "");
+  const folder = parts.at(-2) ?? "";
+  const plain = /^(bin|bin64|x64|win64|linux|build|release|games?|apps?|applications|downloads|desktop|opt|home|documents)$/i;
+  const name = !folder || plain.test(folder) || parts.length < 4 ? file : folder;
+  return name.replace(/_/g, " ").trim();
+}
+
+/** Link a port or a recompilation you installed to a game you have, or add it as a game of its own. */
+export function AddNative(props: { game?: Game; ports?: PortView[]; onClose: () => void; onAdded: (id: string) => void }) {
+  const { game, ports = [], onClose, onAdded } = props;
   const [runners, setRunners] = useState<WindowsRunner[]>([]);
   const [program, setProgram] = useState("");
-  const [name, setName] = useState(ports[0]?.name ?? `${game.title} (native)`);
+  const [name, setName] = useState(game ? (ports[0]?.name ?? `${game.title} (native)`) : "");
   const [args, setArgs] = useState("");
   const [runner, setRunner] = useState(0);
   const [error, setError] = useState("");
@@ -28,6 +38,7 @@ export function AddNative(props: { game: Game; ports: PortView[]; onClose: () =>
     const picked = await ipc.pickProgram().finally(() => (choosing.current = false));
     if (!picked) return;
     setProgram(picked);
+    if (!game && !name.trim()) setName(titleOf(picked));
     setError("");
     if (windows) return;
     const windowsFile = /\.(exe|bat|msi)$/i.test(picked);
@@ -35,12 +46,15 @@ export function AddNative(props: { game: Game; ports: PortView[]; onClose: () =>
   };
   const add = () => {
     const { runner: how, path } = choices[runner] ?? LINUX;
-    ipc.addNative({ game: game.id, name, program, arguments: args, runner: how, proton: path }).then(onAdded, (why) => setError(String(why)));
+    const added = game
+      ? ipc.addNative({ game: game.id, name, program, arguments: args, runner: how, proton: path }).then(() => game.id)
+      : ipc.addOwn({ title: name, program, arguments: args, runner: how, proton: path });
+    added.then(onAdded, (why) => setError(String(why)));
   };
   const input = "h-34 w-full rounded-button border border-stroke bg-surface-soft px-12 text-text placeholder:text-dim focus:border-accent";
   return (
     <Sheet
-      title={`Add a native version of ${game.title}`}
+      title={game ? `Add a native version of ${game.title}` : "Add a PC game"}
       onClose={onClose}
       actions={
         <>
@@ -52,8 +66,9 @@ export function AddNative(props: { game: Game; ports: PortView[]; onClose: () =>
       }
     >
       <p>
-        Link a port, decompilation or recompilation you have installed. Its saves stay its own: Rift never mixes them with
-        the emulator's.
+        {game
+          ? "Link a port, decompilation or recompilation you have installed. Its saves stay its own: Rift never mixes them with the emulator's."
+          : "Choose the program that starts it. It gets a place in your library, with its play time, status and a cover. It stays where it is installed."}
       </p>
       {ports.length > 0 && (
         <div className="mt-14 rounded-button border border-stroke-soft bg-surface-soft px-14 py-10">

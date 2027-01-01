@@ -6,7 +6,11 @@ export type Game = { id: string, title: string, version: string, ambiguous: bool
 /**
  * Changes with the cover; empty when there is none.
  */
-cover: string, playable: boolean, native: boolean, favorite: boolean, status: Status, playCount: number, playTime: number, lastPlayed: number, timeToBeat: number, timeToBeatIsYours: boolean, };
+cover: string, playable: boolean, native: boolean, 
+/**
+ * You added it, so it has no emulator.
+ */
+own: boolean, favorite: boolean, status: Status, playCount: number, playTime: number, lastPlayed: number, timeToBeat: number, timeToBeatIsYours: boolean, };
 
 export type Runner = "windows" | "linux" | "wine" | "proton";
 
@@ -60,7 +64,15 @@ export type GameDetails = { id: string, description: string, developer: string, 
 /**
  * You chose the cover it has.
  */
-ownCover: boolean, screenshots: number, options: Array<PlayOption>, preferred: string, 
+ownCover: boolean, screenshots: number, options: Array<PlayOption>, 
+/**
+ * What its discs are called, when there are several.
+ */
+discs: Array<string>, 
+/**
+ * Which of them it starts with.
+ */
+disc: number, preferred: string, 
 /**
  * The last one that was measured.
  */
@@ -205,6 +217,24 @@ backups: Array<Backup>, importable: Importable | null,
  * How this game starts with it, or empty when it is not linked.
  */
 option: string, };
+
+export type ConsoleSetup = { id: string, name: string, folder: string, games: number, 
+/**
+ * Why the folder cannot be opened, or empty.
+ */
+problem: string, 
+/**
+ * The emulator Rift would use, or empty when it has none.
+ */
+usual: string, 
+/**
+ * The emulator Rift uses, or empty.
+ */
+emulator: string, 
+/**
+ * A program of your own that is used instead, or empty.
+ */
+program: string, arguments: string, };
 
 export type GameSaves = { emulator: string, 
 /**
@@ -411,7 +441,11 @@ export type ActionView = { id: string, label: string, help: string, clears: bool
 
 export type EditionView = { id: string, name: string, console: string, };
 
-export type ProjectDetails = { row: ProjectRow, game: string, website: string, licence: string, stars: number, archived: boolean, version: string, published: string, builds: Array<BuildView>, 
+export type ProjectDetails = { row: ProjectRow, game: string, 
+/**
+ * The game it is in the library as, when it plays none of yours.
+ */
+shelf: string, website: string, licence: string, stars: number, archived: boolean, version: string, published: string, builds: Array<BuildView>, 
 /**
  * What it will ask for, or asks for once it is installed.
  */

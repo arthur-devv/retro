@@ -36,7 +36,7 @@ export function Ways(props: {
   // Those Rift has a guide for, but no list speaks of yet.
   const alone = guides.filter((g) => !linked.has(g.id) && !projects.some((p) => p.port === g.id));
   const natives = others.length + alone.length + details.options.length - 1;
-  if (!natives) return null;
+  if (!natives || details.options.every((o) => o.version)) return null;
 
   const best = bestNative(props.game, projects, details.options);
   const about = (p: ProjectRow) => ({

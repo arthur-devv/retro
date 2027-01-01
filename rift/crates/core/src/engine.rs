@@ -1,10 +1,13 @@
 //! What the interface talks to: one open library and at most one game.
 
+mod consoles;
 mod lost;
+mod own;
 mod ports;
 mod projects;
 mod saves;
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -44,6 +47,7 @@ use crate::state_file;
 use crate::store::{LastSession, Outcome, Progress, Session, Status, Store, StoreError};
 use crate::version::{VERSION, is_beta};
 
+pub use consoles::ConsoleSetup;
 pub use lost::{FileMatch, LostGame};
 pub use ports::{Importable, PortDetails};
 pub use saves::GameSaves;
@@ -63,6 +67,8 @@ pub struct Game {
     pub cover: String,
     pub playable: bool,
     pub native: bool,
+    /// You added it, so it has no emulator.
+    pub own: bool,
     pub favorite: bool,
     pub status: Status,
     pub play_count: u32,
@@ -108,6 +114,10 @@ pub struct GameDetails {
     pub own_cover: bool,
     pub screenshots: u32,
     pub options: Vec<PlayOption>,
+    /// What its discs are called, when there are several.
+    pub discs: Vec<String>,
+    /// Which of them it starts with.
+    pub disc: u32,
     pub preferred: String,
     /// The last one that was measured.
     pub last_session: Option<LastSession>,
@@ -414,6 +424,7 @@ impl Engine {
                 sink,
             }
         });
+        engine.state().show_own();
         engine.covers.trim(COVER_CACHE);
         engine.tell_required();
         engine.tell_ports();
@@ -458,6 +469,7 @@ impl Engine {
             cover: self.covers.version(game),
             playable: native || emulation_blocked(game).is_empty(),
             native,
+            own: own::is_own(&game.id),
             favorite: progress.favorite,
             status: progress.status(),
             play_count: progress.play_count,
@@ -568,6 +580,9 @@ impl Engine {
             },
             version: None,
         }];
+        if own::is_own(id) {
+            options.clear();
+        }
         for version in state.store.native_versions(id).unwrap_or_default() {
             options.push(PlayOption {
                 key: option_key(Some(version.id)),
@@ -620,7 +635,9 @@ impl Engine {
             own_cover: self.covers.has_own(id),
             screenshots: game.assets.screenshots.len() as u32,
             options,
-            preferred: option_key(state.store.preferred(id).unwrap_or_default()),
+            discs: game.discs.iter().map(|d| d.label.clone()).collect(),
+            disc: self.disc(&state, game) as u32,
+            preferred: own::first_option(&state, id),
             last_session: state.store.last_session(id).unwrap_or_default(),
         })
     }
@@ -893,6 +910,9 @@ impl Engine {
         let Some(version) = state.store.native_version(id).map_err(|e| e.to_string())? else {
             return Ok(());
         };
+        if self.is_last(&state, &version) {
+            return Err("The game starts with it. Remove the game instead.".into());
+        }
         state.store.remove_native(id).map_err(|e| e.to_string())?;
         let game = self.current(&state, &version.game);
         drop(state);
@@ -987,7 +1007,12 @@ impl Engine {
             ignore_firmware: anyway,
             controller: state.controller.1.clone(),
         };
-        Ok((launch::emulation(game, &options, &self.host)?, false))
+        let mut game = Cow::Borrowed(game);
+        let disc = self.disc(state, &game);
+        if let Some(disc) = game.discs.get(disc).map(|d| d.file.clone()) {
+            game.to_mut().file = disc;
+        }
+        Ok((launch::emulation(&game, &options, &self.host)?, false))
     }
 
     /// Start a game the way `option` says, or as it is preferred. A project
@@ -1005,7 +1030,7 @@ impl Engine {
         }
         let native = match option {
             Some(key) => parse_option(key),
-            None => state.store.preferred(id).map_err(|e| e.to_string()),
+            None => Ok(state.preferred(id)),
         };
         let started = native.map_err(Problem::failed).and_then(|native| {
             let (mut command, follow) = self.prepare(&state, id, native, anyway)?;
@@ -1214,7 +1239,8 @@ impl Engine {
         let mut state = self.state();
         state.refreshing = false;
         let text = match loaded {
-            Ok(library) => {
+            Ok(mut library) => {
+                library.set_own(state.store.own_games().unwrap_or_default());
                 // Games of a drive that came back are not new.
                 let away: HashSet<_> = library
                     .consoles
@@ -1352,7 +1378,8 @@ impl Engine {
     /// The games a command-line query names, as ID and file name.
     pub fn matching(&self, query: &str) -> Result<Vec<(String, String)>, String> {
         let state = self.state();
-        if !state.error.is_empty() {
+        // Those you added yourself are there without a library.
+        if !state.error.is_empty() && state.library.matching(query).is_empty() {
             return Err(state.error.clone());
         }
         let name = |g: &library::Game| {

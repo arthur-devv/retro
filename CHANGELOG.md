@@ -2,6 +2,10 @@
 
 ## Rift, unreleased
 
+- **PC games.** Add anything that runs on your computer, also with Proton or Wine, and it gets a place on the shelf with play time, status and cover. Projects from Discover can be added too. [How](docs/GUIDE.md#pc-games)
+- **One entry for a game on several discs**, with the disc to start on its page. [Details](docs/GUIDE.md#games-on-several-discs)
+- **Change consoles in the app.** Pick another folder, use your own emulator such as RetroArch, or remove a console, without editing a file.
+- **At home on your desktop.** Rift can add itself to the application menu, open fullscreen, switch with F11 and be quit with a controller.
 - **Save backups for emulators.** Rift can copy in-game saves before and after you play, and restore them from the game's page. Off until you turn it on under **Settings → Emulation**. [What is covered](docs/GUIDE.md#emulator-saves)
 - **Renamed and moved games keep their progress.** Rift finds the file again and asks before it gives it the status, play time, cover and backups. [How](docs/GUIDE.md#moved-or-renamed-games)
 - **Search with a controller.** Click the right stick for an on-screen keyboard.

@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Weak};
 
+use super::own::is_own;
 use super::{Engine, Event, option_key};
 use crate::covers::{Kind, Picture};
 use crate::emulators::manager::EmulatorStatus;
@@ -55,7 +56,8 @@ impl Engine {
 
     pub(super) fn owned_games(&self) -> Vec<Owned> {
         let state = self.state();
-        let games = state.library.games.iter();
+        // A game you added is one already, not a copy to play one with.
+        let games = state.library.games.iter().filter(|g| !is_own(&g.id));
         games
             .map(|g| Owned {
                 id: g.id.clone(),
@@ -102,6 +104,11 @@ impl Engine {
         let linked = versions.unwrap_or_default().into_iter();
         let linked = linked.filter(|v| v.port == port).map(|v| v.id).next();
         details.option = linked.map(|v| option_key(Some(v))).unwrap_or_default();
+        let state = self.state();
+        let shelf = state.store.versions_of_port(&port).unwrap_or_default();
+        let shelf = shelf.into_iter().find(|v| is_own(&v.game));
+        drop(state);
+        details.shelf = shelf.map(|v| v.game).unwrap_or_default();
         details.backups = self.saves.backups(&port);
         Some(details)
     }
@@ -114,9 +121,8 @@ impl Engine {
         }
     }
 
-    /// Make a game start with an installed project.
-    pub fn link_project(&self, installed: &Installed, game: &str) -> Result<(), String> {
-        let port = format!("{PREFIX}{}", installed.setup.repository);
+    /// Without the game it is a version of.
+    pub(super) fn version_of_project(&self, installed: &Installed) -> NativeVersion {
         let (runner, proton) = if installed.windows() {
             installed
                 .runner(&self.host)
@@ -124,6 +130,21 @@ impl Engine {
         } else {
             (Runner::Linux, String::new())
         };
+        NativeVersion {
+            id: 0,
+            game: String::new(),
+            name: installed.setup.title.clone(),
+            program: installed.program.to_string_lossy().into_owned(),
+            arguments: vec![],
+            runner,
+            proton,
+            port: format!("{PREFIX}{}", installed.setup.repository),
+        }
+    }
+
+    /// Make a game start with an installed project.
+    pub fn link_project(&self, installed: &Installed, game: &str) -> Result<(), String> {
+        let mut version = self.version_of_project(installed);
         let mut state = self.state();
         state
             .library
@@ -131,19 +152,10 @@ impl Engine {
             .ok_or("This game is no longer in the library.")?;
         let linked = state.store.native_versions(game);
         let mut linked = linked.map_err(|e| e.to_string())?.into_iter();
-        let version = match linked.find(|v| v.port == port) {
-            Some(version) => version.id,
+        let version = match linked.find(|v| v.port == version.port) {
+            Some(linked) => linked.id,
             None => {
-                let version = NativeVersion {
-                    id: 0,
-                    game: game.into(),
-                    name: installed.setup.title.clone(),
-                    program: installed.program.to_string_lossy().into_owned(),
-                    arguments: vec![],
-                    runner,
-                    proton,
-                    port,
-                };
+                version.game = game.into();
                 let added = state.store.add_native(&version);
                 added.map_err(|e| e.to_string())?
             }

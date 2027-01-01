@@ -20,11 +20,15 @@ use tauri::{
 use tokio::sync::Semaphore;
 
 use crate::cli::Options;
+use crate::menu::AppMenu;
 use crate::{commands, gamepad};
 
 const EVENT: &str = "rift";
 
 pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Result<(), String> {
+    let program = std::env::current_exe().unwrap_or_default();
+    let menu = AppMenu::new(&host, program, options.library_arguments());
+    menu.follow();
     let app = Arc::new(OnceLock::<AppHandle>::new());
     let sink = app.clone();
     let engine = Engine::open(
@@ -57,6 +61,7 @@ pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Res
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(engine.clone())
+        .manage(menu)
         .register_asynchronous_uri_scheme_protocol("rift", move |_, request, responder| {
             let (engine, turns) = (pictures.clone(), turns.clone());
             tauri::async_runtime::spawn(async move {
@@ -92,6 +97,10 @@ pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Res
             commands::sort_games,
             commands::plan_games,
             commands::add_games,
+            commands::console_setups,
+            commands::move_console,
+            commands::set_console_program,
+            commands::remove_console,
             commands::launch,
             commands::stop,
             commands::set_favorite,
@@ -99,9 +108,18 @@ pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Res
             commands::set_time_to_beat,
             commands::windows_runners,
             commands::add_native,
+            commands::add_own,
+            commands::rename_own,
+            commands::remove_own,
+            commands::add_project,
+            commands::set_disc,
             commands::remove_native,
             commands::set_preferred,
             commands::pick_program,
+            commands::app_menu,
+            commands::set_app_menu,
+            commands::fill_screen,
+            commands::quit,
             commands::copy_text,
             commands::open_website,
             commands::port_details,
@@ -220,7 +238,8 @@ fn open(app: &AppHandle, options: &Options, engine: &Arc<Engine>) -> tauri::Resu
         (None, None) => (1600.0, 900.0),
     };
     let shot = options.shot.clone();
-    let fullscreen = options.fullscreen;
+    let always = engine.preferences().get("startFullscreen") == Some(&true.into());
+    let fullscreen = options.fullscreen || always;
     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
         .title("Rift")
         .inner_size(width, height)

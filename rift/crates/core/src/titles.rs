@@ -26,6 +26,14 @@ pattern!(
     r"^(.+?), (The|A|An|Le|La|Les|Die|Der|Das|El|Il)((?: - |: ).*)?$"
 );
 pattern!(LEADING_ARTICLE, r"^(?:The|A|An) (\S)");
+pattern!(
+    DISC,
+    r"(?i)^(?:disc|disk|cd|dvd)\s*([0-9]{1,2}|[a-z])(?:\s*of\s*[0-9]+)?$"
+);
+pattern!(
+    DISC_GROUP,
+    r"(?i)\s*[(\[](?:disc|disk|cd|dvd)\s*(?:[0-9]{1,2}|[a-z])(?:\s*of\s*[0-9]+)?[)\]]"
+);
 pattern!(GROUP, r"\(([^()]*)\)|\[([^\[\]]*)\]");
 
 /// GoodTools marks dumps with short bracketed codes. "[!]", a verified dump,
@@ -115,12 +123,30 @@ pub fn from_file_name(base: &str) -> Clean {
             found.get(3).map_or("", |m| m.as_str())
         );
     }
-    let sort_title = LEADING_ARTICLE.replace(&title, "$1").into_owned();
+    let sort_title = sort_title(&title);
     Clean {
         title,
         sort_title,
         tags,
     }
+}
+
+/// Which disc of a game a tag such as "Disc 2" or "Disc B" says it is.
+pub fn disc(tag: &str) -> Option<u32> {
+    let number = DISC.captures(tag.trim())?[1].to_lowercase();
+    number.parse().ok().or_else(|| {
+        let letter = number.chars().next()?;
+        Some(letter as u32 - 'a' as u32 + 1)
+    })
+}
+
+/// The name of a file or folder without which disc it is.
+pub fn without_disc(name: &str) -> String {
+    DISC_GROUP.replace(name, "").into_owned()
+}
+
+pub fn sort_title(title: &str) -> String {
+    LEADING_ARTICLE.replace(title, "$1").into_owned()
 }
 
 /// The name libretro's thumbnail packs give a title.

@@ -69,6 +69,7 @@ fn the_interface_has_the_current_types() {
         Backup,
         Importable,
         PortDetails,
+        ConsoleSetup,
         GameSaves,
         Graphics,
         Helper,

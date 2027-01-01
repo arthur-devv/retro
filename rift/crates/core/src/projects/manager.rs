@@ -369,6 +369,8 @@ pub struct EditionView {
 pub struct ProjectDetails {
     pub row: ProjectRow,
     pub game: String,
+    /// The game it is in the library as, when it plays none of yours.
+    pub shelf: String,
     pub website: String,
     pub licence: String,
     pub stars: u32,
@@ -1541,6 +1543,7 @@ impl Manager {
         let mut details = ProjectDetails {
             row,
             game,
+            shelf: String::new(),
             website: format!("{GITHUB}{}", repository.name),
             licence: repository.licence,
             stars: repository.stars,

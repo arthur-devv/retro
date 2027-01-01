@@ -19,6 +19,7 @@ use crate::emulators::host::Host;
 use crate::emulators::registry::{self, Console};
 use crate::library::starts_a_game;
 use crate::state_file;
+use crate::titles;
 
 /// Enough for any collection, and an end for a whole disk.
 const MOST_ENTRIES: usize = 200_000;
@@ -490,11 +491,14 @@ impl Search {
                     extensions.remove(&file.extension);
                 }
             }
-            let mut games = 0;
+            // The discs of one game are one in the library.
+            let mut games = HashSet::new();
             for &i in &entry.files {
                 let file = &self.files[i];
                 if extensions.contains(&file.extension) {
-                    games += 1;
+                    let name = file.path.file_stem().unwrap_or_default();
+                    let name = titles::without_disc(&name.to_string_lossy());
+                    games.insert((file.path.parent(), name, &file.extension));
                 } else {
                     leave(
                         file,
@@ -506,6 +510,7 @@ impl Search {
                     );
                 }
             }
+            let games = games.len() as u32;
             if games > 0 {
                 shelves.push(Shelf {
                     console,
@@ -657,7 +662,7 @@ fn known(config: &Path) -> HashMap<&'static str, PathBuf> {
         .collect()
 }
 
-fn shown(path: &Path, host: &Host) -> String {
+pub(crate) fn shown(path: &Path, host: &Host) -> String {
     match path.strip_prefix(&host.home) {
         Ok(rest) if host.os != "windows" && !rest.as_os_str().is_empty() => {
             format!("~/{}", rest.display())
