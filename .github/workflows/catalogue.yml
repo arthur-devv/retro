@@ -19,6 +19,8 @@ permissions:
 
 concurrency:
   group: catalogue-${{ github.ref }}
+  # A newer push makes the trial of the one before pointless.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   RUST: 1.100.1
@@ -39,6 +41,7 @@ jobs:
         with:
           workspaces: rift
           shared-key: catalogue
+          cache-on-failure: true
       # What was found before, so that only what changed is asked for.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -48,7 +51,7 @@ jobs:
       - name: Search GitHub
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          TIME: ${{ github.event_name == 'pull_request' && '5m' || '90m' }}
+          TIME: ${{ github.event_name == 'pull_request' && '3m' || '90m' }}
         run: |
           mkdir -p index
           cargo build --locked --manifest-path rift/Cargo.toml -p rift-core --example discover --example catalogue
