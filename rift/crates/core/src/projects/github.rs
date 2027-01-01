@@ -236,6 +236,7 @@ impl GitHub {
         }
         if let Err(Later::Wait(seconds)) = &answer {
             // Asked to slow down, so nothing goes out for that long.
+            log::debug!("GitHub asks to wait {seconds} s ({desk:?})");
             for desk in [Desk::Graph, Desk::Code, Desk::Search, Desk::Other] {
                 close(desk, *seconds);
             }
@@ -271,6 +272,10 @@ impl GitHub {
         match reply.status {
             200 => {}
             401 => return Err(Trouble::SignIn),
+            // Not every token may search code. Asking again changes nothing.
+            403 if reply.wait.is_none() && path.starts_with("search/code") => {
+                return Err(other("GitHub does not let this token search code.".into()));
+            }
             403 | 429 => return Ok((Err(Later::Wait(reply.wait.unwrap_or(60))), None)),
             // Moved, gone or blocked. One such project must not end a search.
             301 | 302 | 307 | 308 | 404 | 410 | 451 => return Ok((Ok(Value::Null), None)),
@@ -600,6 +605,35 @@ mod tests {
             if let Err(why) = answer {
                 assert_eq!(why.text(), explain(Failure::Unreachable, "GitHub"));
             }
+        }
+    }
+
+    /// Says 403 to everything, with what the headers say about waiting.
+    struct Refusing(Option<u64>, AtomicUsize);
+
+    impl Network for Refusing {
+        fn get(&self, _: Request) -> Answer<'_> {
+            Box::pin(async move {
+                self.1.fetch_add(1, Ordering::Relaxed);
+                let (_, body) = tokio::sync::mpsc::channel(1);
+                Ok(Reply {
+                    status: 403,
+                    wait: self.0,
+                    body,
+                })
+            })
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_refused_code_search_holds_nothing_up() {
+        for (wait, asked) in [(None, 1), (Some(5), 4)] {
+            let network = Arc::new(Refusing(wait, AtomicUsize::new(0)));
+            let github = GitHub::new(network.clone(), "token".into());
+            assert!(github.with_manifest(1).await.is_err());
+            assert_eq!(network.1.load(Ordering::Relaxed), asked);
+            let free = github.pace.lock().unwrap().empty.is_empty();
+            assert_eq!(free, wait.is_none());
         }
     }
 }

@@ -11,7 +11,8 @@ on:
   pull_request:
     paths:
       - '.github/workflows/catalogue.yml'
-      - 'rift/crates/core/src/projects/shared.rs'
+      - 'rift/crates/core/src/projects/**'
+      - 'rift/crates/core/examples/**'
 
 permissions:
   contents: read
