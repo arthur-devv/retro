@@ -26,7 +26,7 @@ const selects = [
       <span class="count">
         {games.length} {games.length === 1 ? 'game' : 'games'}
       </span>
-      <a class="button small primary" href={base + 'submit/'}>
+      <a class="button small" href={base + 'submit/'}>
         <Plus size={18} />
         Submit a Recomp
       </a>
@@ -95,9 +95,7 @@ const selects = [
               style={game.focus && `object-position:${game.focus}`}
             />
             <Systems systems={game.systems} />
-            <span class="badge">
-              {game.projects.length} {game.projects.length === 1 ? 'project' : 'projects'}
-            </span>
+            {game.projects.length > 1 && <span class="badge">{game.projects.length} projects</span>}
           </span>
           <h2>{game.title}</h2>
           <span class="names">{game.projects.map((p) => p.name).join(', ')}</span>

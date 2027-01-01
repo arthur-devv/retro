@@ -32,6 +32,18 @@ test('release, screenshot and platform selection', async ({ page }) => {
   await page.locator('#version').click();
   await expect(page.locator('#notes')).toHaveText('<b>Changelog</b>');
 });
+test('the hero links to GitHub and Discord', async ({ page }) => {
+  await page.goto('./');
+  const actions = page.locator('.hero .actions');
+  await expect(actions.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
+    'href',
+    'https://github.com/arthur-devv/rift',
+  );
+  await expect(actions.getByRole('link', { name: 'Join Discord' })).toHaveAttribute(
+    'href',
+    'https://discord.gg/kwhmEfx2vA',
+  );
+});
 test('rate limit keeps a link to releases', async ({ page }) => {
   await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 403 }));
   await page.goto('./#download');
