@@ -20,7 +20,7 @@ export function Avatar({ profile, className }: { profile: Profile; className: st
   const [broken, setBroken] = useState("");
   const shown = profile.picture && profile.picture !== broken;
   return (
-    <span className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-linear-to-br from-accent to-purple font-display leading-none font-bold text-ground-deep ${className}`}>
+    <span className={`grid shrink-0 place-items-center overflow-hidden rounded-[9%] bg-linear-to-br from-accent to-purple font-display leading-none font-bold text-ground-deep ${className}`}>
       {shown ? (
         <img src={ipc.picture("avatar", profile.picture)} alt="" draggable={false} onError={() => setBroken(profile.picture)} className="size-full object-cover" />
       ) : (
@@ -62,12 +62,12 @@ export function AccountButton({ onClick }: { onClick: () => void }) {
     <button
       aria-label={label}
       onClick={onClick}
-      className={`group relative grid size-38 shrink-0 place-items-center rounded-full border transition duration-150 active:scale-94 ${
+      className={`group relative grid size-38 shrink-0 place-items-center rounded-[calc(var(--spacing)*5)] border transition duration-150 active:scale-94 ${
         profile ? "border-stroke hover:border-accent" : "border-stroke bg-surface-soft text-mid hover:bg-surface-press hover:text-text"
       }`}
     >
-      {profile ? <Avatar profile={profile} className="size-32 text-body" /> : <Icon name="person" className="size-18" />}
-      {stage === "new" && <i className="absolute top-0 right-0 size-9 rounded-full border-2 border-surface bg-gold" />}
+      {profile ? <Avatar profile={profile} className="size-full text-medium" /> : <Icon name="person" className="size-18" />}
+      {stage === "new" && <i className="absolute top-2 right-2 size-9 rounded-full border-2 border-surface bg-gold" />}
       <span className="pointer-events-none absolute top-[calc(100%+var(--spacing)*8)] right-0 z-40 max-w-240 truncate rounded-[calc(var(--spacing)*8)] bg-surface-up px-9 py-5 text-small whitespace-nowrap text-text opacity-0 transition-opacity group-hover:opacity-100 group-hover:delay-450">
         {label}
       </span>
@@ -541,7 +541,7 @@ export function AccountPane() {
 function Banner({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
   return (
     <div className="flex items-start gap-20 rounded-panel border border-stroke-soft bg-linear-to-br from-accent/14 via-surface to-purple/16 px-24 py-22">
-      <span className="grid size-64 shrink-0 place-items-center rounded-full bg-linear-to-br from-accent to-purple text-ground-deep">
+      <span className="grid size-64 shrink-0 place-items-center rounded-[9%] bg-linear-to-br from-accent to-purple text-ground-deep">
         <Icon name="person" className="size-34" />
       </span>
       <div className="min-w-0 flex-1">
