@@ -3,10 +3,18 @@ name: Catalogue
 # Rift's own catalogue: a list of the native games on GitHub, so that nobody
 # has to search GitHub for it. It holds no games. Rift fetches it from the
 # branch `catalogue`, which has one commit and nothing else.
+#
+# A search goes in rounds of ten minutes. Each one keeps its place, publishes
+# what there is by then and starts the next, until everything was looked at.
+# Releases of Rift have nothing to do with it.
 on:
   schedule:
-    - cron: "17 4 * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
+    inputs:
+      round:
+        description: Set by the workflow itself
+        default: "1"
   # Builds the list, but does not publish it.
   pull_request:
     paths:
@@ -28,7 +36,9 @@ env:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 340
+    timeout-minutes: 30
+    outputs:
+      finished: ${{ steps.search.outputs.finished }}
     steps:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
@@ -48,31 +58,43 @@ jobs:
           path: index
           key: catalogue-index-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: catalogue-index-
-      # Should the cache be gone, what was published is the start.
+      # Should the cache be gone, this is the start. Nothing in it gets lost.
       - name: Get what is published
-        run: curl -fsS --retry 3 -o published.json.gz "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/catalogue/projects.json.gz" || echo "Nothing is published yet"
-      - name: Search GitHub
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          TIME: ${{ github.event_name == 'pull_request' && '3m' || '300m' }}
+        run: |
+          status=$(curl -sS --retry 5 --retry-all-errors -o published.json.gz -w '%{http_code}' \
+            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/catalogue/projects.json.gz")
+          case "$status" in
+            200) ;;
+            404) rm -f published.json.gz; echo "Nothing is published yet" ;;
+            *) echo "::error::GitHub answered $status"; exit 1 ;;
+          esac
+      - name: Build
         run: |
           mkdir -p index
           cargo build --locked --manifest-path rift/Cargo.toml -p rift-core --example discover --example catalogue
-          # Most days take minutes. Cut short it goes on tomorrow. What was found until then counts.
-          timeout --signal=INT "$TIME" rift/target/debug/examples/discover index/index.db published.json.gz || echo "::warning::The search did not finish"
-      - name: Keep what was found
+      - name: Search GitHub
+        id: search
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TIME: ${{ github.event_name == 'pull_request' && '4m' || '10m' }}
+        run: |
+          code=0
+          timeout --signal=INT "$TIME" rift/target/debug/examples/discover index/index.db published.json.gz || code=$?
+          case "$code" in
+            0) echo "finished=true" >> "$GITHUB_OUTPUT" ;;
+            124) echo "finished=false" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+      - name: Keep the place
         if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: index
           key: catalogue-index-${{ github.run_id }}-${{ github.run_attempt }}
-      # A catalogue that lost most of its projects is not published.
       - name: Pack
-        env:
-          LEAST: ${{ github.event_name == 'pull_request' && 1 || 3000 }}
         run: |
           mkdir out
-          rift/target/debug/examples/catalogue index/index.db out/projects.json.gz "$LEAST" published.json.gz
+          rift/target/debug/examples/catalogue index/index.db out/projects.json.gz published.json.gz | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: catalogue
@@ -86,6 +108,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with:
@@ -95,10 +118,17 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           printf '%s\n' '# Rift catalogue' '' \
-            'Made daily by `.github/workflows/catalogue.yml` on `main`. A list of projects on GitHub: no games, and no downloads of them.' > README.md
+            'Made by `.github/workflows/catalogue.yml` on `main`. A list of projects on GitHub: no games, and no downloads of them.' > README.md
           git init -q -b catalogue
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add README.md projects.json.gz
-          git commit -qm "Catalogue of $(date -u +%F)"
+          git commit -qm "Catalogue of $(date -u +'%F %H:%M')"
           git push -q --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" catalogue
+      # The limit is there in case it never gets done.
+      - name: Go on
+        if: needs.build.outputs.finished == 'false' && fromJSON(inputs.round || '1') < 40
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROUND: ${{ inputs.round || '1' }}
+        run: gh workflow run catalogue.yml --repo "$GITHUB_REPOSITORY" --ref main -f round=$((ROUND + 1))

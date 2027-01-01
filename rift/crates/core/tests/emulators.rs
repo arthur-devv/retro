@@ -110,6 +110,7 @@ impl Network for Pages {
             Ok(Reply {
                 status,
                 wait: None,
+                spent: false,
                 body,
             })
         })

@@ -60,6 +60,8 @@ pub struct Reply {
     pub status: u16,
     /// Seconds the server wants to be left alone, if it says so.
     pub wait: Option<u64>,
+    /// Only the allowance for this kind of request is used up. Others may go.
+    pub spent: bool,
     pub body: mpsc::Receiver<Result<Vec<u8>, Failure>>,
 }
 
@@ -96,6 +98,15 @@ impl From<reqwest::Error> for Failure {
             Self::Unreachable
         }
     }
+}
+
+/// Nothing is left of one allowance. When everything is to slow down, GitHub
+/// says `retry-after` instead, or nothing.
+fn spent(headers: &reqwest::header::HeaderMap) -> bool {
+    !headers.contains_key("retry-after")
+        && headers
+            .get("x-ratelimit-remaining")
+            .is_some_and(|n| n.as_bytes() == b"0")
 }
 
 /// GitHub's two ways to say it: a number of seconds, or when an empty
@@ -136,6 +147,7 @@ impl Network for Https {
             let mut response = builder.send().await?;
             let status = response.status().as_u16();
             let wait = wait(response.headers());
+            let spent = spent(response.headers());
             let (sender, body) = mpsc::channel(8);
             tokio::spawn(async move {
                 loop {
@@ -150,7 +162,12 @@ impl Network for Https {
                     }
                 }
             });
-            Ok(Reply { status, wait, body })
+            Ok(Reply {
+                status,
+                wait,
+                spent,
+                body,
+            })
         })
     }
 }

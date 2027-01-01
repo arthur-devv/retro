@@ -190,6 +190,7 @@ async fn verifies_installs_and_removes_a_windows_release_without_losing_saves() 
                 Ok(Reply {
                     status: 200,
                     wait: None,
+                    spent: false,
                     body,
                 })
             })
@@ -295,6 +296,7 @@ async fn sets_up_backs_up_and_removes_a_guided_project() {
                 Ok(Reply {
                     status,
                     wait: None,
+                    spent: false,
                     body,
                 })
             })

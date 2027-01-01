@@ -210,7 +210,12 @@ impl Network for Supabase {
             let (sender, body) = tokio::sync::mpsc::channel(1);
             sender.try_send(Ok(bytes)).unwrap();
             let wait = None;
-            Ok(Reply { status, wait, body })
+            Ok(Reply {
+                status,
+                wait,
+                spent: false,
+                body,
+            })
         })
     }
 }
