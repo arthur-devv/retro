@@ -37,7 +37,8 @@ The usual paths are below.
 | Artwork cache and save backups | `%LOCALAPPDATA%\rift\cache` and `backups` |
 | ROMs | Existing folders selected in the library configuration |
 
-Create `%APPDATA%\rift\library.json` or use `--config` with a different file.
+Rift writes `%APPDATA%\rift\library.json` when you choose your games folder.
+You can also write it yourself, or use `--config` with a different file.
 For example, use an existing Dolphin installation and a GameCube folder.
 
 ```json

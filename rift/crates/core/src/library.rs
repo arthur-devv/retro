@@ -520,6 +520,15 @@ fn game_name(file: &Path) -> String {
         .map_or(base, |n| n.to_string_lossy().into_owned())
 }
 
+/// Installed PS3, PS4 and Vita games have many .bin files, and start from one.
+pub(crate) fn starts_a_game(console: &registry::Console, file: &Path) -> bool {
+    !["ps3", "ps4", "psvita"].contains(&console.id.as_str())
+        || suffix(file) != "bin"
+        || file
+            .file_stem()
+            .is_some_and(|n| n.eq_ignore_ascii_case("eboot"))
+}
+
 fn game_id(system: &str, relative: &Path) -> String {
     let mut hash = Sha256::new();
     hash.update(system);
@@ -616,7 +625,7 @@ fn scan(path: &Path, previous: &HashMap<String, Arc<titles::Clean>>) -> Result<L
     let path = &std::path::absolute(path).map_err(|e| e.to_string())?;
     if !path.exists() {
         return Err(format!(
-            "Set up your library by creating {}, then click Refresh.",
+            "There is no library yet. Choose your games folder in Rift, or create {}.",
             path.display()
         ));
     }
@@ -710,6 +719,7 @@ fn scan(path: &Path, previous: &HashMap<String, Arc<titles::Clean>>) -> Result<L
 
         // Links out of the tree are not followed, and archives not opened.
         // Images on the way may be covers saved beside their game.
+        let managed = registry::console(&id).filter(|_| !player.managed.is_empty());
         let mut files = Vec::new();
         let mut beside = HashMap::<PathBuf, Images>::new();
         let visible = |e: &walkdir::DirEntry| {
@@ -724,7 +734,9 @@ fn scan(path: &Path, previous: &HashMap<String, Arc<titles::Clean>>) -> Result<L
                 continue;
             }
             if extensions.contains(&suffix(entry.path())) {
-                files.push(entry);
+                if managed.is_none_or(|c| starts_a_game(c, entry.path())) {
+                    files.push(entry);
+                }
             } else if image_rank(entry.path()).is_some() {
                 let folder = entry.path().parent().unwrap_or(&root).to_owned();
                 add_image(beside.entry(folder).or_default(), entry.into_path());

@@ -413,6 +413,8 @@ backups: Array<Backup>, };
 
 export type ProjectChange = { "type": "input", id: string, path: string | null, } | { "type": "option", id: string, on: boolean, } | { "type": "setting", id: string, value: string, } | { "type": "binding", key: string, value: string, };
 
+export type LibraryKind = "new" | "folders" | "export";
+
 export type Snapshot = { version: string, 
 /**
  * This release is not a final one.
@@ -421,7 +423,29 @@ beta: boolean,
 /**
  * The name of the connected controller, or empty.
  */
-controller: string, games: Array<Game>, consoles: Array<Console>, facets: Facets, running: Running | null, refreshing: boolean, error: string, emulators: Emulators, portraits: Portraits, iidb: Iidb, ports: Ports, projects: Projects, };
+controller: string, library: LibraryKind, games: Array<Game>, consoles: Array<Console>, facets: Facets, running: Running | null, refreshing: boolean, error: string, emulators: Emulators, portraits: Portraits, iidb: Iidb, ports: Ports, projects: Projects, };
+
+export type GamesPlace = { folder: string, games: number, consoles: Array<string>, };
+
+export type FoundConsole = { id: string, name: string, emulator: string, games: number, folder: string, 
+/**
+ * Where the library has this console already, or empty.
+ */
+known: string, };
+
+export type ConsoleChoice = { id: string, name: string, };
+
+export type Unsorted = { folder: string, games: number, extensions: Array<string>, 
+/**
+ * What to do about them, when choosing a console does not help.
+ */
+note: string, choices: Array<ConsoleChoice>, };
+
+export type FoundGames = { folder: string, consoles: Array<FoundConsole>, unsorted: Array<Unsorted>, 
+/**
+ * The folder holds too much to read all of it.
+ */
+partial: boolean, };
 
 export type ProblemKind = "failed" | "notInstalled" | "missingFirmware" | "needsInstall" | "missingLicence";
 

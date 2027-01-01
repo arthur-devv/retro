@@ -9,6 +9,7 @@ import type {
   Game,
   GameQuery,
   Iidb,
+  LibraryKind,
   Performance,
   Portraits,
   Ports,
@@ -29,6 +30,8 @@ export interface State {
   beta: boolean;
   /** The name of the connected one, or empty. */
   controller: string;
+  /** Where the games come from. Nothing can be added to an export. */
+  library: LibraryKind;
   games: Map<string, Game>;
   /** Changes when any game does, so that views ask Rust for their order again. */
   revision: number;
@@ -58,6 +61,7 @@ let state: State = {
   version: "",
   beta: false,
   controller: "",
+  library: "folders",
   games: new Map(),
   revision: 0,
   consoles: [],

@@ -23,6 +23,7 @@ use rift_core::projects::matching::Evidence;
 use rift_core::projects::opinion::Review;
 use rift_core::query::{Facet, Facets, GameQuery, Sort};
 use rift_core::saves::Backup;
+use rift_core::setup::{ConsoleChoice, FoundConsole, FoundGames, GamesPlace, Unsorted};
 use rift_core::store::{LastSession, Status};
 use ts_rs::{Config, TS};
 
@@ -104,7 +105,13 @@ fn the_interface_has_the_current_types() {
         EditionView,
         ProjectDetails,
         ProjectChange,
+        LibraryKind,
         Snapshot,
+        GamesPlace,
+        FoundConsole,
+        ConsoleChoice,
+        Unsorted,
+        FoundGames,
         ProblemKind,
         Problem,
         Event,

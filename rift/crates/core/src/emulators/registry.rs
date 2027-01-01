@@ -212,6 +212,10 @@ pub fn emulator(id: &str) -> Option<&'static Emulator> {
     TABLES.emulators.iter().find(|e| e.id == id)
 }
 
+pub fn consoles() -> &'static [Console] {
+    &TABLES.consoles
+}
+
 /// By id or alias, ignoring case.
 pub fn console(id: &str) -> Option<&'static Console> {
     let key = id.to_lowercase();

@@ -23,6 +23,7 @@ pub mod query;
 pub mod saves;
 #[cfg_attr(windows, path = "session_windows.rs")]
 pub mod session;
+pub mod setup;
 pub mod state_file;
 pub mod store;
 pub mod titles;

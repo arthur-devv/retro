@@ -11,8 +11,10 @@ import type {
   Decision,
   Event,
   Folder,
+  FoundGames,
   GameDetails,
   GameQuery,
+  GamesPlace,
   Hardware,
   Place,
   Plan,
@@ -38,6 +40,12 @@ export const setPreference = (key: string, value: unknown) => invoke<void>("set_
 export const query = (query: GameQuery) => invoke<string[]>("query", { query });
 export const details = (game: string) => invoke<GameDetails | null>("details", { game });
 export const refresh = () => invoke<void>("refresh");
+export const gamesPlaces = () => invoke<GamesPlace[]>("games_places");
+/** Without a place from that list, it asks for a folder. Null when none was chosen. */
+export const findGames = (place: number | null) => invoke<FoundGames | null>("find_games", { place });
+export const sortGames = (row: number, console: string) => invoke<FoundGames>("sort_games", { row, console });
+export const planGames = (skip: string[]) => invoke<Plan>("plan_games", { skip });
+export const addGames = (skip: string[]) => invoke<void>("add_games", { skip });
 /** Without an option, the game starts the way you prefer. */
 export const launch = (game: string, option: string | null = null, anyway = false) =>
   invoke<void>("launch", { game, option, anyway });

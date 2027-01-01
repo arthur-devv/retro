@@ -19,6 +19,7 @@ use rift_core::projects::manager::{
     Account, ProjectChange, ProjectDetails, ProjectList, ProjectQuery, Work,
 };
 use rift_core::query::GameQuery;
+use rift_core::setup::{FoundGames, GamesPlace};
 use rift_core::store::Status;
 use serde_json::{Map, Value};
 use tauri::{AppHandle, State};
@@ -56,6 +57,47 @@ pub fn details(rift: Rift, game: String) -> Option<GameDetails> {
 #[tauri::command(async)]
 pub fn refresh(rift: Rift) {
     rift.refresh();
+}
+
+// ── adding games ─────────────────────────────────────────────────────
+
+#[tauri::command(async)]
+pub fn games_places(rift: Rift) -> Vec<GamesPlace> {
+    rift.games_places()
+}
+
+/// In a place that was listed, else in a folder to ask for here, so that no
+/// path comes from the interface. Nothing when none was chosen.
+#[tauri::command(async)]
+pub fn find_games(
+    app: AppHandle,
+    rift: Rift,
+    place: Option<usize>,
+) -> Result<Option<FoundGames>, String> {
+    let folder = match place {
+        Some(row) => Some(rift.games_place(row).ok_or("It is gone.")?),
+        None => {
+            let dialog = app.dialog().file().set_title("Choose your games folder");
+            let picked = dialog.blocking_pick_folder();
+            picked.and_then(|f| f.into_path().ok())
+        }
+    };
+    folder.map(|f| rift.find_games(&f)).transpose()
+}
+
+#[tauri::command(async)]
+pub fn sort_games(rift: Rift, row: usize, console: String) -> Result<FoundGames, String> {
+    rift.sort_games(row, &console)
+}
+
+#[tauri::command(async)]
+pub fn plan_games(rift: Rift, skip: Vec<String>) -> Result<Plan, String> {
+    rift.plan_games(&skip)
+}
+
+#[tauri::command(async)]
+pub fn add_games(rift: Rift, skip: Vec<String>) -> Result<(), String> {
+    rift.add_games(&skip)
 }
 
 #[tauri::command(async)]

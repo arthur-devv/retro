@@ -4,6 +4,22 @@
 
 ## Library setup
 
+Until you have games, **Home** asks where they are. It lists usual places that have some, such as `~/ROMs`, `~/Emulation/roms` or a USB drive. Pick one or choose another folder. Rift then shows each console it found and the emulators it would install. Nothing changes until you choose **Add games**, and your files are never moved.
+
+To add more consoles later, open **Settings → Game Library → Add games**. Games you put in a folder Rift already knows only need **Refresh library**, or **F5**.
+
+Rift looks at these, in this order:
+
+1. **The folder's name**, such as `SNES`, `psx` or `Nintendo - Game Boy Advance`. This is the surest way, and the only one for most ZIP files.
+2. **The kind of file**, when only one console uses it, such as `.gba`.
+3. **The start of a disc image**, for GameCube, Wii, PlayStation, PlayStation 2 and PSP.
+
+Anything else is listed under **Not added yet**, where you can choose its console. A console has one folder in the library. If Rift says that games share a folder with other files of the same kind, give each console a folder of its own. Folders named `bios`, `firmware`, `saves`, `states`, `covers` or `screenshots` are not searched.
+
+### Setting it up by hand
+
+You can write the library file yourself, for example to use an emulator of your own. Rift adds to the same file and keeps what you wrote.
+
 Rift uses `$XDG_CONFIG_HOME/retro/retro/library.json` or, by default, `~/.config/retro/retro/library.json`. The folder keeps the name of Retro, the earlier version of Rift, so both share one library.
 
 Save [examples/library.json](../examples/library.json) there, creating the folder if needed, then edit it:

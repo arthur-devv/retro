@@ -5,7 +5,7 @@ Rift is a Rust core with a TypeScript interface in Tauri 2, in [`rift/`](../rift
 ## Rules
 
 - The core (`rift/crates/core`) decides; the interface shows. Scanning, sorting, filtering, launching and saving happen in Rust only.
-- The interface never sends a file path to be read or run, except the program you pick for a native version. Pictures are requested by game ID, your own images by their row in a folder Rust has listed, and firmware files are chosen in a dialog that Rust opens.
+- The interface never sends a file path to be read or run, except the program you pick for a native version. Pictures are requested by game ID, your own images by their row in a folder Rust has listed, and firmware files and games folders are chosen in a dialog that Rust opens. Folders and unsorted games found during setup (`setup`) are chosen by their row as well.
 - IPC types are generated from Rust into `rift/ui/src/bindings.ts`. A test fails when they are out of date.
 - One entry per game. Emulation and native versions are ways to play it.
 - Both apps share your data. The new one never needs a one-way import.
