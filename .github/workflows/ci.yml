@@ -217,7 +217,7 @@ jobs:
           echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/ci
           apt-get update
           apt-get install --no-install-recommends -y ca-certificates curl git python3 \
-            build-essential perl pkg-config libwebkit2gtk-4.1-dev libsdl2-dev desktop-file-utils
+            build-essential perl pkg-config libwebkit2gtk-4.1-dev libsdl2-dev desktop-file-utils openssl
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
           persist-credentials: false
@@ -239,6 +239,7 @@ jobs:
           cache-on-failure: true
       - name: Package
         run: |
+          python3 rift/test_sign_updates.py
           desktop-file-validate rift/desktop/rift.desktop
           npm --prefix rift/ui ci --prefer-offline --no-audit --no-fund
           rift/package.sh

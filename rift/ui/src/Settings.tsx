@@ -552,9 +552,17 @@ function Downloads({ onOpen }: Pane) {
   return (
     <>
       <Group title="Updates">
+        {release.supported && (
+          <SwitchRow
+            title="Update Rift automatically"
+            note="Check at startup and hourly while open. Signed updates take effect the next time you open Rift."
+            on={release.automatic}
+            onChange={(on) => void ipc.setAutomaticRift(on).catch(complain)}
+          />
+        )}
         <SwitchRow
           title="Check for updates daily"
-          note="When Rift starts, it looks for new releases of Rift itself, and of the emulators and native versions you have. Nothing is installed by itself."
+          note="Look for emulator and native game updates at startup. You choose which to install. If automatic Rift updates are off, this also checks for new Rift releases."
           on={emulators.autoCheck}
           onChange={ipc.setAutoCheck}
         />
@@ -598,12 +606,14 @@ function Downloads({ onOpen }: Pane) {
 const PROJECT = "https://github.com/arthur-devv/rift";
 const RIFT_RELEASES = `${PROJECT}/releases?q=Rift&expanded=true`;
 
-/** Where to get it. Rift does not replace itself. */
 function NewVersion({ version }: { version: string }) {
+  const release = useRift((s) => s.release);
+  if (release.ready) return <Row title={`Rift ${version} is installed`} note="Close and reopen Rift when you're ready to use the new version." />;
+  if (release.downloading) return <Row title={`Updating to Rift ${version}…`} note="Downloading and checking the signature. You can keep playing." />;
   return (
     <LinkRow
       title={`Rift ${version} is available`}
-      note="Opens Rift releases on GitHub, with changes and downloads."
+      note={release.problem ? `${release.problem} Download manually from GitHub.` : "Opens Rift releases on GitHub, with changes and downloads."}
       state="New"
       icon="external"
       onClick={() => void ipc.openWebsite(RIFT_RELEASES).catch(complain)}

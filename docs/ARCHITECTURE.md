@@ -63,7 +63,7 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 | `engine/own` | PC games: a title in `rift.db` with a native version, and an ID that is never used twice |
 | `engine/consoles` | Changes one console in `library.json` and leaves the rest as it is |
 | `engine/saves` | Which saves belong to a game in an emulator, and their backups |
-| `release` | Whether there is a newer Rift |
+| `release` | Rift releases, update preferences and signed executable replacement |
 
 - **Missing folders.** A console whose folder cannot be read stays in the library with its `problem` and no games. Its games are not counted as lost.
 - **Moved files.** Only games with progress are fingerprinted, in the background and only when the size or date changed. Nothing is reconnected without being confirmed, because two games can have the same title.
@@ -212,5 +212,15 @@ cd .. && cargo test && cargo build --release --features custom-protocol
 ```
 
 `rift/package.sh` builds the archive that is published, with the licences of everything in it.
+
+### Signing automatic updates
+
+Both official package scripts enable the `self-update` feature. Leave it off for downstream packages. Keep the private Ed25519 key outside the repository and back it up securely. Only the public key in `rift/crates/core/src/release/public-key.hex` ships with Rift. Losing the private key requires a manual upgrade to trust a new one.
+
+1. Build the Linux archive and Windows portable ZIP from the same reviewed release commit. Verify their hashes against the trusted build outputs. Put both in one clean directory. Check the workspace version and channel match the planned tag and GitHub prerelease flag.
+2. From the repository root, use Python 3.11+ and OpenSSL 3 to run `python3 rift/sign_updates.py /path/to/archives --key /secure/path/update.pem`. The tool extracts only the two executables. Each update starts with a 64-byte Ed25519 signature over the format, version, channel, platform and SHA-256 of the remaining bytes.
+3. Attach both generated `.update` files to the **draft** GitHub release alongside the normal downloads. Verify the assets before publishing. For releases that need new supporting files or a runtime migration, omit the affected update asset and give manual installation instructions.
+
+The updater takes only the executable. It leaves icons, launch arguments, configuration, saves, bundled documents and Windows installer metadata alone. Linux replaces the file atomically. Windows moves the running image to a versioned `.previous` file before placing the replacement and attempts to restore it on failure. After closing Rift you can remove old backups. If interrupted during that move, rename the previous image back to `rift.exe` or reinstall.
 
 After changing a type that crosses IPC, run `RIFT_BINDINGS=write cargo test`.

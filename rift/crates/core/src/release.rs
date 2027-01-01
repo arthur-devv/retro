@@ -1,4 +1,5 @@
-//! Says when there is a newer Rift. Getting it is up to you.
+//! Release discovery and optional signed desktop updates.
+mod update;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -25,6 +26,11 @@ pub struct NewRelease {
     /// The newer version, or empty.
     pub newer: String,
     pub checking: bool,
+    pub automatic: bool,
+    pub supported: bool,
+    pub downloading: bool,
+    pub ready: bool,
+    pub problem: String,
 }
 
 #[derive(Default)]
@@ -32,9 +38,14 @@ struct State {
     latest: String,
     checked: Option<DateTime<Utc>>,
     checking: bool,
+    automatic: bool,
+    downloading: bool,
+    ready: bool,
+    problem: String,
 }
 
 pub struct Releases {
+    target: Option<update::Target>,
     network: Arc<dyn Network>,
     settings: PathBuf,
     changed: Box<dyn Fn(NewRelease) + Send + Sync>,
@@ -43,14 +54,23 @@ pub struct Releases {
 }
 
 /// Betas are only for those who have one.
-fn latest(list: &Value, betas: bool) -> Option<String> {
-    let releases = list.as_array()?.iter();
-    releases
-        .filter(|r| r["draft"] == false && (betas || r["prerelease"] == false))
-        .filter_map(|r| r["tag_name"].as_str()?.strip_prefix(TAG))
-        .filter(|v| v.starts_with(|c: char| c.is_ascii_digit()) && v.len() < 32)
-        .max_by(|a, b| compare(a, b))
-        .map(str::to_owned)
+fn latest(list: &Value, betas: bool) -> Option<(String, bool)> {
+    list.as_array()?
+        .iter()
+        .filter(|r| r["draft"] == false)
+        .filter_map(|r| {
+            let beta = r["prerelease"].as_bool()?;
+            let version = r["tag_name"].as_str()?.strip_prefix(TAG)?;
+            // Only canonical release numbers may become URL components.
+            let valid = version.len() < 32
+                && version.split('.').count() == 3
+                && version
+                    .split('.')
+                    .all(|n| n.parse::<u32>().is_ok_and(|v| v.to_string() == n));
+            (valid && (betas || !beta)).then_some((version, beta))
+        })
+        .max_by(|a, b| compare(a.0, b.0))
+        .map(|(v, beta)| (v.to_owned(), beta))
 }
 
 impl Releases {
@@ -62,8 +82,16 @@ impl Releases {
         notice: Box<dyn Fn(String) + Send + Sync>,
     ) -> Arc<Self> {
         let saved = state_file::read(&settings).unwrap_or_default();
+        let target = update::Target::current();
+        let automatic = target.is_some()
+            && saved
+                .get("automaticRift")
+                .or_else(|| saved.get("autoCheck"))
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
         let saved = saved.get("rift").cloned().unwrap_or_default();
         Arc::new(Self {
+            target,
             network,
             settings,
             changed,
@@ -71,7 +99,8 @@ impl Releases {
             state: Mutex::new(State {
                 latest: saved["latest"].as_str().unwrap_or_default().into(),
                 checked: saved["checked"].as_str().and_then(|t| t.parse().ok()),
-                checking: false,
+                automatic,
+                ..State::default()
             }),
         })
     }
@@ -90,11 +119,46 @@ impl Releases {
                 String::new()
             },
             checking: state.checking,
+            automatic: state.automatic,
+            supported: self.target.is_some(),
+            downloading: state.downloading,
+            ready: state.ready,
+            problem: state.problem.clone(),
         }
     }
 
-    /// Once a day. Without a connection it says nothing.
+    /// Wait for a replacement already in progress. A pending download can
+    /// finish, but must not begin a replacement once the window is closing.
+    pub(crate) fn shut_down(&self) {
+        self.state().automatic = false;
+    }
+
+    pub fn set_automatic(self: &Arc<Self>, on: bool) -> Result<(), String> {
+        if self.target.is_none() {
+            return Err("This build uses manual updates.".into());
+        }
+        {
+            let mut state = self.state();
+            state_file::update(&self.settings, |s| {
+                drop(s.insert("automaticRift".into(), on.into()))
+            })
+            .map_err(|e| format!("Could not save update preferences: {e}"))?;
+            state.automatic = on;
+            state.problem.clear();
+        }
+        (self.changed)(self.view());
+        if on {
+            self.check();
+        }
+        Ok(())
+    }
+
+    /// Automatic installs check at launch and hourly. Notifications alone are daily.
     pub fn begin(self: &Arc<Self>) {
+        if self.state().automatic {
+            self.look(false);
+            return;
+        }
         let checked = self.state().checked;
         if checked.is_none_or(|t| (Utc::now() - t).num_hours() >= 24) {
             self.look(false);
@@ -107,31 +171,62 @@ impl Releases {
     }
 
     fn look(self: &Arc<Self>, asked: bool) {
-        if std::mem::replace(&mut self.state().checking, true) {
-            return;
+        {
+            let mut state = self.state();
+            if state.ready || state.checking {
+                return;
+            }
+            state.checking = true;
+            state.problem.clear();
         }
         (self.changed)(self.view());
         let this = self.clone();
         tokio::spawn(async move {
             let url = Url::parse(RELEASES).expect("a fixed address");
             let found = ask(&*this.network, url).await.and_then(|list| {
-                latest(&list, is_beta()).ok_or("The releases of Rift could not be read.".into())
+                latest(&list, is_beta())
+                    .ok_or_else(|| "The releases of Rift could not be read.".to_string())
             });
             let before = this.view().newer;
+            if let Ok((version, beta)) = &found {
+                let download = {
+                    let mut state = this.state();
+                    state.latest.clone_from(version);
+                    state.checked = Some(Utc::now());
+                    state.downloading = state.automatic && compare(version, VERSION).is_gt();
+                    state.downloading
+                };
+                this.save(version);
+                if let Some(target) = this.target.as_ref().filter(|_| download) {
+                    (this.changed)(this.view());
+                    let result = target.download(&*this.network, version, *beta).await;
+                    let mut state = this.state();
+                    if state.automatic {
+                        match result.and_then(|file| target.install(file)) {
+                            Ok(()) => state.ready = true,
+                            Err(e) => state.problem = e,
+                        }
+                    }
+                }
+            }
             {
                 let mut state = this.state();
                 state.checking = false;
-                if let Ok(version) = &found {
-                    state.latest.clone_from(version);
-                    state.checked = Some(Utc::now());
-                }
+                state.downloading = false;
             }
             let now = this.view();
             (this.changed)(now.clone());
             match found {
-                Ok(version) => {
-                    this.save(&version);
-                    if !now.newer.is_empty() && now.newer != before {
+                Ok((version, _)) => {
+                    if now.ready {
+                        (this.notice)(format!(
+                            "Rift {version} is installed. Reopen Rift when you’re ready."
+                        ));
+                    } else if !now.problem.is_empty() && (asked || now.newer != before) {
+                        (this.notice)(format!(
+                            "Rift {version} needs a manual update. See Settings → Downloads."
+                        ));
+                    } else if !now.newer.is_empty() && now.newer != before {
                         (this.notice)(format!(
                             "Rift {version} is available. Get it under Settings, About Rift"
                         ));
@@ -172,9 +267,11 @@ mod tests {
             release("rift-v0.9.1", false, true),
             release("rift-v0.8.0", false, false),
             release("rift-vnext", false, true),
+            release("rift-v900.0.0/other", false, false),
+            release("rift-v01.0.0", false, false),
         ]);
-        assert_eq!(latest(&list, true).as_deref(), Some("0.10.0"));
-        assert_eq!(latest(&list, false).as_deref(), Some("0.8.0"));
+        assert_eq!(latest(&list, true), Some(("0.10.0".into(), true)));
+        assert_eq!(latest(&list, false), Some(("0.8.0".into(), false)));
         assert_eq!(latest(&json!([]), true), None);
         assert_eq!(latest(&json!({ "message": "no" }), true), None);
     }

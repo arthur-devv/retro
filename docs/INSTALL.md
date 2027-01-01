@@ -2,6 +2,8 @@
 
 [Linux](#linux) · [Windows](#windows) · [Build from source](#build-from-source)
 
+Rift through 0.6.0 needs one more manual upgrade to a version with automatic updates. After that, official packages check for signed updates on launch and hourly while open. Change this in **Settings → Downloads → Update Rift automatically**. Keep the app in a folder you can write to. The instructions below also work for manual upgrades.
+
 ## Linux
 
 The archive is for Linux x86-64 with glibc 2.39 or newer, such as Arch Linux or Debian 13. It needs WebKitGTK 4.1, GTK 3, SDL 2 and bubblewrap:
@@ -13,21 +15,21 @@ sudo pacman -S --needed webkit2gtk-4.1 gtk3 sdl2-compat bubblewrap
 sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0 bubblewrap
 ```
 
-Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.6.0) into one folder, then:
+Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.7.0) into one folder, then:
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf rift-0.6.0-linux-x86_64.tar.gz
-./rift-0.6.0-linux-x86_64/bin/rift
+tar -xzf rift-0.7.0-linux-x86_64.tar.gz
+./rift-0.7.0-linux-x86_64/bin/rift
 ```
 
-The first time, Rift asks for your games folder and [sets up your library](GUIDE.md#library-setup). If you have used Retro, its library is already there. To find Rift in your application menu, turn on **Settings → General → Show Rift in the application menu**. To look around without games of your own, add `--config rift-0.6.0-linux-x86_64/share/doc/rift/examples/sample/library.json`.
+The first time, Rift asks for your games folder and [sets up your library](GUIDE.md#library-setup). If you have used Retro, its library is already there. To find Rift in your application menu, turn on **Settings → General → Show Rift in the application menu**. To look around without games of your own, add `--config rift-0.7.0-linux-x86_64/share/doc/rift/examples/sample/library.json`.
 
 Discover starts empty. Choose **Refresh catalogue** to look on GitHub. A GitHub account is optional; without one, the search is slow and downloads are counted only for projects you open.
 
 ### Update or uninstall
 
-Back up [your configuration](GUIDE.md#backups) first. To update, unpack the new archive beside the old one, check `./bin/rift --version`, then delete the old folder. An entry in the application menu follows when you start the new version.
+Back up [your configuration](GUIDE.md#backups) first. To update manually, unpack the new archive beside the old one, check `./bin/rift --version`, then delete the old folder. An entry in the application menu follows when you start the new version.
 
 To remove Rift, turn off its entry in the application menu and delete its folder. Its own data is in `~/.local/share/rift`, including native versions you installed and backups of their saves. Your configuration, covers, ROMs and emulator saves are kept elsewhere, and so are the emulators Rift installed: uninstall those under **Emulators** first if you no longer want them.
 
@@ -55,7 +57,7 @@ Both keep your settings and data in AppData. The first time, Rift asks for your 
 
 Close Rift and back up `%APPDATA%\rift` and `%LOCALAPPDATA%\rift` first.
 
-- **Installer.** Run the newer installer to update. To remove Rift, use **Settings → Apps** in Windows.
+- **Installer.** Run the newer installer to update manually. To remove Rift, use **Settings → Apps** in Windows.
 - **Portable.** Extract the newer ZIP to a new folder, then delete the old one. To remove Rift, delete its folder.
 
 Your ROMs are never removed. Native versions and emulators that Rift installed are in `%LOCALAPPDATA%\rift`.

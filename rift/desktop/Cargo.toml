@@ -8,6 +8,7 @@ license.workspace = true
 # Serve the built interface from the program itself. Without it, a debug
 # build loads it from the Vite development server.
 custom-protocol = ["tauri/custom-protocol"]
+self-update = ["rift-core/self-update"]
 
 [dependencies]
 rift-core = { path = "../crates/core" }

@@ -89,7 +89,7 @@ let state: State = {
   refreshing: false,
   error: "",
   lost: 0,
-  release: { newer: "", checking: false },
+  release: { newer: "", checking: false, automatic: false, supported: false, downloading: false, ready: false, problem: "" },
   toast: null,
   problem: null,
   emulators: {

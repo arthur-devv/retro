@@ -127,6 +127,7 @@ export const restoreGame = (game: string, backup: string) => invoke<void>("resto
 export const lostGames = () => invoke<LostGame[]>("lost_games");
 export const reconnectGame = (lost: string, game: string) => invoke<void>("reconnect_game", { lost, game });
 export const forgetLost = (lost: string) => invoke<void>("forget_lost", { lost });
+export const setAutomaticRift = (on: boolean) => invoke<void>("set_automatic_rift", { on });
 /** Look for a newer Rift. */
 export const checkRelease = () => invoke<void>("check_release");
 export const importSave = (port: string, game: string) => invoke<void>("import_save", { port, game });

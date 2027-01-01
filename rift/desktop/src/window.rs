@@ -142,6 +142,7 @@ pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Res
             commands::restore_game,
             commands::set_back_up_saves,
             commands::check_release,
+            commands::set_automatic_rift,
             commands::lost_games,
             commands::reconnect_game,
             commands::forget_lost,
@@ -238,6 +239,18 @@ pub fn run(options: Options, host: Host, config: PathBuf, source: Source) -> Res
                 // Its work goes on in the background.
                 let begun = engine.clone();
                 tauri::async_runtime::block_on(async move { begun.begin() });
+                let releases = Arc::downgrade(engine.releases_of_rift());
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+                        let Some(releases) = releases.upgrade() else {
+                            break;
+                        };
+                        if releases.view().automatic {
+                            releases.begin();
+                        }
+                    }
+                });
                 watch_controller(handle.handle(), engine, buttons);
             }
             Ok(())

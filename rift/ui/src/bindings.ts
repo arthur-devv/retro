@@ -475,7 +475,7 @@ export type NewRelease = {
 /**
  * The newer version, or empty.
  */
-newer: string, checking: boolean, };
+newer: string, checking: boolean, automatic: boolean, supported: boolean, downloading: boolean, ready: boolean, problem: string, };
 
 export type FileMatch = { game: string, file: string, 
 /**
