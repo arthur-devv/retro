@@ -58,7 +58,7 @@ Rift puts the games from all your ROM folders on one shelf. It installs the emul
 
 Rift runs on **Linux x86-64** distributions with glibc 2.36 or newer, such as Ubuntu 24.04, Debian 12, Fedora and Arch Linux.
 
-1. [Download the AppImage](https://arthur-devv.github.io/rift/?os=linux#download). Releases after 0.7.0 have one.
+1. [Download the AppImage](https://arthur-devv.github.io/rift/?os=linux#download).
 2. Allow it to run. In most file managers, open its **Properties** and turn on **Executable as Program**. In a terminal, use `chmod +x Rift-x86_64.AppImage`.
 3. Open it. To find Rift in your application menu, turn on **Settings → General → Show Rift in the application menu**.
 

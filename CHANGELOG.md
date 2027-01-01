@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## Rift v0.8.0 (public beta)
 
 - **One download for Linux.** Rift now comes as an AppImage with everything it needs, for Ubuntu 24.04, Debian 12, Fedora, Arch Linux and others. It updates itself. Your library, saves and settings stay where they are when you switch from the archive, which is still available. [Install it](docs/INSTALL.md#linux)
 - **A simpler download page.** The website shows one button for your system and keeps other formats out of the way.
@@ -75,7 +75,7 @@ The first public build of the new app, in Rust and Tauri. It installs beside Ret
 - **Guided installs** of native versions, with checked downloads and save backups.
 - **It is a beta.** Expect bugs, and back up your settings and saves first. Backing up emulator saves is not there yet. [Known limits](docs/ARCHITECTURE.md#known-limits)
 
-## Rift v0.7.0 (public beta)
+## Unreleased
 
 ### New
 
