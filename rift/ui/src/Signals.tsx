@@ -1,16 +1,18 @@
 import { system, systemName } from "./platform";
-import { useSyncExternalStore, type ReactNode } from "react";
-import type { ProjectRow } from "./bindings";
+import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import type { CommunityRating, ProjectRow } from "./bindings";
 import { PillButton } from "./controls";
 import { plural, short } from "./format";
 import { Icon, type IconName } from "./icons";
+import { freshenRatings, useRift } from "./store";
 
 /* The three things to choose a native version by: rating, downloads and
    whether Rift recommends it.
 
-   A rating is your own score, as there are no reviews by others yet. Without
-   one, GitHub's stars stand in its place, never as a score: they say how many
-   people follow a project, not how good it is.
+   A rating is your own score, or else the average of what people published
+   with a Rift account. Without either, GitHub's stars stand in its place,
+   never as a score: they say how many people follow a project, not how good
+   it is.
 
    To work on the design, a build with VITE_SAMPLES=1 makes up ratings, and
    downloads that were not counted. Known values always win. Never publish such
@@ -31,11 +33,29 @@ function setPreview(on: boolean) {
   listeners.forEach((changed) => changed());
 }
 
+/** What is known besides the project itself. */
+export interface Known {
+  preview: boolean;
+  ratings: Record<string, CommunityRating | undefined>;
+}
+export function useKnown(): Known {
+  const preview = usePreview();
+  const ratings = useRift((s) => s.ratings);
+  return useMemo(() => ({ preview, ratings }), [preview, ratings]);
+}
+/** For a page that shows projects: ask what others think of them. */
+export function useRatings() {
+  const ready = useRift((s) => s.account.stage !== "off");
+  useEffect(() => (ready ? freshenRatings() : undefined), [ready]);
+}
+
 export interface Signals {
   /** 0 to 100, or null when nobody rated it. */
   rating: number | null;
   /** It is your own review. */
   yours: boolean;
+  /** By everyone who published one, or null. */
+  community: CommunityRating | null;
   /** People who follow it on GitHub, or 0 when that is not known. */
   stars: number;
   downloads: number | null;
@@ -64,27 +84,29 @@ function sample(p: ProjectRow, recommended: boolean) {
 }
 
 /** For one game, or for whichever game it is recommended for. */
-export function signalsOf(p: ProjectRow, preview: boolean, game = ""): Signals {
+export function signalsOf(p: ProjectRow, { preview, ratings }: Known, game = ""): Signals {
   const recommended = p.games.find((g) => g.recommended && (!game || g.id === game))?.recommended ?? "";
   const made = preview ? sample(p, !!recommended) : null;
+  const community = ratings[p.repository] ?? null;
   return {
-    rating: p.review?.score ?? made?.rating ?? null,
+    rating: p.review?.score ?? community?.score ?? made?.rating ?? null,
     yours: !!p.review,
+    community,
     stars: p.stars,
     downloads: p.downloads ?? made?.downloads ?? null,
     more: p.moreDownloads,
     recommended,
-    sample: { rating: !p.review && !!made, downloads: p.downloads === null && !!made },
+    sample: { rating: !p.review && !community && !!made, downloads: p.downloads === null && !!made },
   };
 }
 
 export type Order = "" | "rated" | "downloaded" | "updated";
 
 /** In the order they came for an empty order. Unknown ones go last, most followed first. */
-export function ordered(items: ProjectRow[], order: Order, preview: boolean, game = ""): ProjectRow[] {
+export function ordered(items: ProjectRow[], order: Order, known: Known, game = ""): ProjectRow[] {
   if (!order) return items;
   if (order === "updated") return [...items].sort((a, b) => b.published.localeCompare(a.published));
-  const value = (p: ProjectRow) => signalsOf(p, preview, game)[order === "rated" ? "rating" : "downloads"] ?? -1;
+  const value = (p: ProjectRow) => signalsOf(p, known, game)[order === "rated" ? "rating" : "downloads"] ?? -1;
   return items
     .map((p) => [value(p), p] as const)
     .sort(([a, p], [b, q]) => b - a || q.stars - p.stars)
@@ -100,7 +122,9 @@ const QUALITIES = [
 const quality = (rating: number) => QUALITIES.find((q) => rating >= q.from)!;
 const count = (s: Signals) => (s.downloads === null ? "–" : `${short(s.downloads)}${s.more ? "+" : ""}`);
 const starsNote = (s: Signals) => `${plural(s.stars, "person", "people")} starred it on GitHub. That is how popular it is, not a score.`;
-const ratingNote = (s: Signals) => (s.sample.rating ? "Sample rating, not real" : "Your own score");
+const by = (r: CommunityRating) => `${short(r.count)} ${r.count === 1 ? "rating" : "ratings"}`;
+const communityNote = (r: CommunityRating) => `The average of ${plural(r.count, "rating", "ratings")} by people who use Rift`;
+const ratingNote = (s: Signals) => (s.yours ? "Your own score" : s.community ? communityNote(s.community) : "Sample rating, not real");
 const downloadsNote = (s: Signals) =>
   s.downloads === null ? "Not counted yet" : s.sample.downloads ? "Sample downloads, not real" : "Downloads on GitHub";
 
@@ -171,7 +195,7 @@ export function SignalColumns({ signals: s }: { signals: Signals }) {
       ) : (
         <span title={ratingNote(s)} className="w-72">
           <span className={`block text-large leading-tight font-bold ${quality(s.rating).text}`}>{s.rating}%</span>
-          <span className="block text-micro text-dim">{s.yours ? "your score" : "rating"}</span>
+          <span className="block text-micro text-dim">{s.yours ? "your score" : s.community ? by(s.community) : "rating"}</span>
         </span>
       )}
       <span title={downloadsNote(s)} className={`w-72 ${s.downloads === null ? "invisible" : ""}`}>
@@ -181,6 +205,13 @@ export function SignalColumns({ signals: s }: { signals: Signals }) {
     </span>
   );
 }
+
+/** A score by itself, beside a name. */
+export const ScoreTag = ({ score }: { score: number }) => (
+  <span title={quality(score).label} className={`tabular flex h-21 shrink-0 items-center rounded-full px-8 text-small font-bold text-ground-deep ${quality(score).fill}`}>
+    {score}%
+  </span>
+);
 
 function Ring({ rating }: { rating: number }) {
   const length = 2 * Math.PI * 27;
@@ -195,6 +226,18 @@ function Ring({ rating }: { rating: number }) {
   );
 }
 
+function Score(props: { score: number; title: string; caption: string; sample?: boolean; className?: string }) {
+  return (
+    <div title={props.title} className={`flex items-center gap-13 ${props.className ?? ""}`}>
+      <Ring rating={props.score} />
+      <div>
+        <div className="text-medium font-semibold">{quality(props.score).label}</div>
+        <Caption sample={!!props.sample}>{props.caption}</Caption>
+      </div>
+    </div>
+  );
+}
+
 /** All of them, large, on a project's own page, each with where it comes from. */
 export function SignalPanel({ signals: s }: { signals: Signals }) {
   if (s.rating === null && !s.stars && s.downloads === null && !s.recommended) return null;
@@ -202,14 +245,9 @@ export function SignalPanel({ signals: s }: { signals: Signals }) {
   const next = "not-first:border-l not-first:border-stroke not-first:pl-26";
   return (
     <div className="flex w-fit max-w-full flex-wrap items-center gap-x-26 gap-y-14 rounded-panel border border-stroke-soft bg-surface-soft/86 px-18 py-14">
-      {s.rating !== null && (
-        <div title={ratingNote(s)} className="flex items-center gap-13">
-          <Ring rating={s.rating} />
-          <div>
-            <div className="text-medium font-semibold">{quality(s.rating).label}</div>
-            <Caption sample={s.sample.rating}>{s.yours ? "Your score" : "Rating"}</Caption>
-          </div>
-        </div>
+      {s.community && <Score score={s.community.score} title={communityNote(s.community)} caption={by(s.community)} />}
+      {s.rating !== null && (s.yours || !s.community) && (
+        <Score score={s.rating} title={ratingNote(s)} caption={s.yours ? "Your score" : "Rating"} sample={s.sample.rating} className={next} />
       )}
       {s.stars > 0 && (
         <div title="How many people follow it on GitHub. That is how popular it is, not a score." className={next}>
@@ -278,8 +316,7 @@ export function PreviewSwitch() {
   );
 }
 
-/** Without samples there are only your own ratings. */
-export const RATED = SAMPLES ? "Highest rated" : "Your highest rated";
+export const RATED = "Highest rated";
 const ORDERS: { key: Order; label: string; icon: IconName }[] = [
   { key: "rated", label: RATED, icon: "star" },
   { key: "downloaded", label: "Most downloaded", icon: "download" },

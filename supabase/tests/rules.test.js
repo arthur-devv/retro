@@ -138,29 +138,69 @@ test("you delete your own account with everything in it", async () => {
   assert.equal(await as(ANN, "select id from profiles where id = $1", [ANN]).then((r) => r.length), 0);
 });
 
-test("reviews can be read but not written yet, and synchronisation is closed", async () => {
+const review = (who, project = "a/b", score = 90, body = "") =>
+  as(who, "insert into reviews (user_id, project, score, body) values ($1, $2, $3, $4) returning id", [who, project, score, body]);
+
+test("you publish one review for each project, and only as yourself", async () => {
+  await assert.rejects(review(ANN), /foreign key/, "no profile yet");
   await join(ANN, "ann");
-  await refused(ANN, "insert into reviews (user_id, project, score) values ($1, 'a/b', 90)", [ANN], DENIED);
+  await join(BOB, "bob");
+  await review(ANN);
+  await refused(null, "insert into reviews (user_id, project, score) values ($1, 'c/d', 90)", [ANN], DENIED);
+  await refused(BOB, "insert into reviews (user_id, project, score) values ($1, 'c/d', 90)", [ANN], POLICY);
+  await assert.rejects(review(ANN), /reviews_user_id_project_key/);
+  assert.equal((await as(BOB, "update reviews set score = 0 returning id")).length, 0);
+  assert.equal((await as(BOB, "delete from reviews returning id")).length, 0);
+  assert.equal((await as(ANN, "update reviews set score = 70, body = 'Runs well' returning id")).length, 1);
+  await review(BOB, "a/b", 50);
+  assert.deepEqual(await as(null, "select * from project_ratings"), [{ project: "a/b", score: 60, reviews: 2 }]);
+  assert.equal((await as(ANN, "delete from reviews returning id")).length, 1);
+});
+
+test("nobody sets what belongs to the server", async () => {
+  await join(ANN, "ann");
+  await refused(ANN, "insert into reviews (user_id, project, score, hidden) values ($1, 'a/b', 90, false)", [ANN], DENIED);
+  await refused(ANN, "insert into reviews (user_id, project, score, created_at) values ($1, 'a/b', 90, '2000-01-01')", [ANN], DENIED);
+  await review(ANN);
+  for (const change of ["hidden = false", "created_at = now()", "updated_at = now()", "project = 'c/d'", `user_id = '${BOB}'`])
+    await refused(ANN, `update reviews set ${change}`, [], DENIED);
+});
+
+test("a review that was taken down stays down", async () => {
+  await join(ANN, "ann");
+  await join(BOB, "bob");
+  await review(ANN);
+  await db.exec("update reviews set hidden = true");
+  assert.equal((await as(null, "select id from reviews")).length, 0);
+  assert.equal((await as(BOB, "select id from reviews")).length, 0);
+  assert.equal((await as(ANN, "select id from reviews")).length, 1, "you see why it is gone");
+  assert.deepEqual(await as(ANN, "select * from project_ratings"), []);
+  assert.equal((await as(ANN, "update reviews set body = 'again' returning id")).length, 0);
+  assert.equal((await as(ANN, "delete from reviews returning id")).length, 0);
+  await assert.rejects(review(ANN), /reviews_user_id_project_key/);
+  await as(ANN, "select delete_account()");
+  assert.equal((await db.query("select id from reviews")).rows.length, 0);
+});
+
+test("reviews are plain, short and not too many", async () => {
+  await join(ANN, "ann");
+  await review(ANN, "a/b", 0, "Two parts.\n\nIt runs – 日本 é 🎮");
+  for (const body of ["x".repeat(2001), " x", "x\n", "a\n\n\nb", "a\u202eb", "a\u200bb", "a\tb"])
+    await assert.rejects(review(ANN, "c/d", 50, body), /check constraint/, JSON.stringify(body));
+  for (const score of [-1, 101]) await assert.rejects(review(ANN, "c/d", score), /check constraint/);
+  for (const project of ["A/b", "a", "a/b/c", "a b/c", ""]) await assert.rejects(review(ANN, project), /check constraint/, project);
+  for (let n = 1; n < 30; n++) await review(ANN, `a/b${n}`);
+  await assert.rejects(review(ANN, "a/more"), /too_many_reviews/);
+});
+
+test("synchronisation is closed", async () => {
+  await join(ANN, "ann");
   await refused(ANN, "select * from sync_records", [], DENIED);
   await refused(ANN, "insert into sync_records (user_id, kind, key) values ($1, 'status', 'x')", [ANN], DENIED);
   await join(BOB, "bob");
-  await db.query("insert into reviews (user_id, project, score, hidden) values ($1, 'a/b', 90, false), ($2, 'a/b', 10, true)", [ANN, BOB]);
-  assert.deepEqual(await as(null, "select * from project_ratings"), [{ project: "a/b", score: 90, reviews: 1 }]);
-  assert.equal((await as(null, "select id from reviews")).length, 1);
-  assert.equal((await as(BOB, "select id from reviews")).length, 2, "your own, also when it is hidden");
-});
-
-test("the rules for writing hold once a feature grants it", async () => {
-  await join(ANN, "ann");
-  await join(BOB, "bob");
-  await db.exec("grant insert, update, delete on reviews to authenticated; grant all on sync_records to authenticated");
-  await refused(BOB, "insert into reviews (user_id, project, score) values ($1, 'a/b', 90)", [ANN], POLICY);
-  await as(ANN, "insert into reviews (user_id, project, score) values ($1, 'a/b', 90)", [ANN]);
-  await refused(ANN, "insert into reviews (user_id, project, score) values ($1, 'a/b', 10)", [ANN], /duplicate key/);
-  assert.equal((await as(BOB, "update reviews set score = 0 returning id")).length, 0);
-  assert.equal((await as(BOB, "delete from reviews returning id")).length, 0);
+  await db.exec("grant all on sync_records to authenticated");
   await as(ANN, "insert into sync_records (user_id, kind, key) values ($1, 'status', 'x')", [ANN]);
-  assert.equal((await as(BOB, "select * from sync_records")).length, 0);
+  assert.equal((await as(BOB, "select * from sync_records")).length, 0, "the rules hold once it is granted");
 });
 
 test("every table in public has Row Level Security, and no function is open to strangers", async () => {

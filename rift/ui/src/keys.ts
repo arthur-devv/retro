@@ -30,7 +30,7 @@ export function press(key: Key): boolean {
 
 const field = () => {
   const at = document.activeElement;
-  return at instanceof HTMLInputElement || at instanceof HTMLSelectElement ? at : null;
+  return at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement || at instanceof HTMLSelectElement ? at : null;
 };
 
 /** Which of its controls a dialog or a menu is on. Arrow keys move it. */
@@ -72,7 +72,7 @@ export function pressFromPad(key: string) {
   if (typing()) return typeFromPad(key);
   const filling = field();
   const search = key === "h" || key === "/";
-  if (filling instanceof HTMLInputElement && (key === "Enter" || search) && openField(filling)) return;
+  if (filling && !(filling instanceof HTMLSelectElement) && (key === "Enter" || search) && openField(filling)) return;
   if (search && openTyping()) {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   }

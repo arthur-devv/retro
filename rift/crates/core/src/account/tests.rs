@@ -18,6 +18,7 @@ struct Remote {
     count: u32,
     profile: Option<Value>,
     pictures: BTreeMap<String, Vec<u8>>,
+    reviews: Vec<Value>,
     /// What the access token is good for, in seconds.
     lasts: u64,
     offline: bool,
@@ -59,7 +60,7 @@ impl Supabase {
         let needs_token = path.contains("rpc")
             || path.contains("logout")
             || (path.contains("storage") && !path.contains("public"))
-            || (path.contains("profiles") && method != "GET");
+            || ((path.contains("profiles") || path.contains("reviews")) && method != "GET");
         if needs_token {
             let now = format!("Bearer access-{}", remote.count);
             assert_eq!(header("authorization"), Some(now), "{path}");
@@ -114,6 +115,52 @@ impl Supabase {
                     row = Some(new);
                 }
                 ok(Value::from_iter(row))
+            }
+            ("GET", "/rest/v1/project_ratings") => ok(json!([
+                { "project": "a/b", "score": 84, "reviews": 12 },
+            ])),
+            (_, "/rest/v1/reviews") => {
+                let wanted = |row: &Value| {
+                    ["user_id", "project"].iter().all(|column| {
+                        let filter = query.get(*column).map(|v| v.trim_start_matches("eq."));
+                        filter.is_none_or(|f| row[*column] == f)
+                    })
+                };
+                let profile = remote.profile.clone();
+                let mut found: Vec<Value> = match method {
+                    "POST" => {
+                        let mut row = sent.clone();
+                        row["created_at"] = "2027-01-02T12:00:00+00:00".into();
+                        row["hidden"] = false.into();
+                        remote.reviews.push(row.clone());
+                        vec![row]
+                    }
+                    "DELETE" => {
+                        remote.reviews.retain(|row| !wanted(row));
+                        vec![]
+                    }
+                    _ => {
+                        let own =
+                            query.contains_key("user_id") && header("authorization").is_some();
+                        let rows = remote.reviews.iter_mut().filter(|r| wanted(r));
+                        rows.filter(|r| own || r["hidden"] == false)
+                            .map(|row| {
+                                if method == "PATCH" {
+                                    for (key, value) in sent.as_object().unwrap() {
+                                        row[key] = value.clone();
+                                    }
+                                }
+                                row.clone()
+                            })
+                            .collect()
+                    }
+                };
+                for row in &mut found {
+                    row["profiles"] = profile.clone().unwrap();
+                }
+                let skip = query.get("offset").map_or(0, |n| n.parse().unwrap());
+                let most = query.get("limit").map_or(100, |n| n.parse().unwrap());
+                ok(found.into_iter().skip(skip).take(most).collect())
             }
             ("POST", "/rest/v1/rpc/username_state") => ok(json!("free")),
             ("POST", "/rest/v1/rpc/delete_account") => {
@@ -615,6 +662,72 @@ async fn anyone_can_look_at_a_profile() {
     assert_eq!(after - before, 2, "a wrong name is not even asked for");
 }
 
+fn draft(score: u32, text: &str) -> ReviewDraft {
+    ReviewDraft {
+        score,
+        text: text.into(),
+        system: "linux".into(),
+        version: "v1.2".into(),
+    }
+}
+
+#[tokio::test]
+async fn publishes_changes_and_removes_a_review() {
+    let computer = Computer::new();
+    let rift = computer.joined().await;
+    let first = rift.publish("a/b", &draft(90, " Runs well.\r\n")).await;
+    let first = first.unwrap();
+    assert_eq!((first.score, first.text.as_str()), (90, "Runs well."));
+    assert_eq!(first.author.username, "ann");
+    rift.publish("a/b", &draft(70, "Slower now")).await.unwrap();
+    let of = ReviewsOf::Project("a/b".into());
+    let page = rift.reviews(&of, 0).await.unwrap();
+    assert_eq!((page.reviews.len(), page.more), (1, false));
+    assert_eq!(page.reviews[0].score, 70);
+    let opinion = rift.opinion("a/b").await.unwrap();
+    assert_eq!(opinion.yours, Some(page.reviews[0].clone()));
+    assert_eq!(opinion.rating.unwrap().count, 12);
+
+    // Taken down: gone for others, and you see why.
+    computer.remote.lock().reviews[0]["hidden"] = true.into();
+    assert!(rift.reviews(&of, 0).await.unwrap().reviews.is_empty());
+    assert!(rift.opinion("a/b").await.unwrap().yours.unwrap().hidden);
+
+    rift.unpublish("a/b").await.unwrap();
+    assert_eq!(rift.opinion("a/b").await.unwrap().yours, None);
+    assert!(rift.publish("a/b&x=y", &draft(70, "")).await.is_err());
+}
+
+#[tokio::test]
+async fn reads_reviews_without_an_account_but_writes_none() {
+    let computer = Computer::new();
+    let ann = computer.joined().await;
+    for n in 0..11 {
+        ann.publish(&format!("a/b{n}"), &draft(50, "x"))
+            .await
+            .unwrap();
+    }
+    ann.sign_out().await;
+    let rift = computer.rift();
+    let before = computer.remote.lock().asked.len();
+    assert!(rift.publish("a/b", &draft(90, "")).await.is_err());
+    assert!(rift.unpublish("a/b1").await.is_err());
+    assert_eq!(
+        computer.remote.lock().asked.len(),
+        before,
+        "nothing was sent"
+    );
+    assert_eq!(rift.ratings().await.unwrap()["a/b"].score, 84);
+    assert_eq!(rift.opinion("a/b1").await.unwrap().yours, None);
+    let of = ReviewsOf::Person(ANN.into());
+    let page = rift.reviews(&of, 0).await.unwrap();
+    assert_eq!((page.reviews.len(), page.more), (10, true));
+    let rest = rift.reviews(&of, 10).await.unwrap();
+    assert_eq!((rest.reviews.len(), rest.more), (1, false));
+    computer.remote.lock().offline = true;
+    assert!(rift.ratings().await.unwrap_err().contains("connection"));
+}
+
 /// Is the project in `project.json` set up? It only reads what is public.
 #[tokio::test]
 #[ignore = "asks the real server"]
@@ -623,8 +736,25 @@ async fn the_real_server_is_ready() {
     let server = Server::new(project, Arc::new(crate::network::Https::default()));
     let ways = server.ways().await.unwrap();
     println!("{ways:?}");
-    assert!(ways.google && ways.email);
+    assert!(ways.google || ways.github || ways.email);
     assert_eq!(server.profile("nobody_has_this").await.unwrap(), None);
+    // What is switched on leads to the provider and not to an error.
+    for (on, provider, host) in [
+        (ways.google, Provider::Google, "accounts.google.com"),
+        (ways.github, Provider::Github, "github.com"),
+    ] {
+        if on {
+            let page = server.page(
+                provider,
+                "http://127.0.0.1:9/callback",
+                &server::Pkce::new(),
+            );
+            let client = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none());
+            let answer = client.build().unwrap().get(page).send().await.unwrap();
+            let to = answer.headers()["location"].to_str().unwrap();
+            assert_eq!(Url::parse(to).unwrap().host_str(), Some(host));
+        }
+    }
     // Signed out, nobody may do more than look.
     assert!(server.create("", json!({ "username": "x" })).await.is_err());
     assert!(server.delete_account("").await.is_err());
@@ -727,19 +857,49 @@ async fn the_real_server_keeps_its_rules() {
     assert!(guest.picture(&seen.picture).await.is_some(), "still there");
     assert_eq!(guest.profile(&name).await.unwrap().unwrap(), seen);
 
-    // Reviews can be read, and nobody can write one yet.
+    // Reviews: two people, one average, and everyone keeps to their own.
+    let repository = format!("rift-test/{tag}");
+    let of = ReviewsOf::Project(repository.clone());
+    let text = "Runs well.\n\nAlso online. 日本 é";
+    ann.publish(&repository, &draft(90, "First")).await.unwrap();
+    let published = ann.publish(&repository, &draft(80, text)).await.unwrap();
+    assert_eq!((published.score, published.text.as_str()), (80, text));
+    assert_eq!(published.author, seen);
+    bob.publish(&repository, &draft(40, "")).await.unwrap();
+    let opinion = guest.opinion(&repository).await.unwrap();
+    let average = CommunityRating {
+        score: 60,
+        count: 2,
+    };
+    assert_eq!((opinion.rating, opinion.yours), (Some(average), None));
+    assert_eq!(guest.ratings().await.unwrap()[&repository], average);
+    let page = guest.reviews(&of, 0).await.unwrap();
+    assert_eq!(page.reviews, [published.clone()], "only the one with words");
+    let person = ReviewsOf::Person(anns.clone());
+    assert_eq!(guest.reviews(&person, 0).await.unwrap(), page);
+    let yours = ann.opinion(&repository).await.unwrap().yours;
+    assert_eq!(yours, Some(published));
+
+    let forged = json!({ "user_id": anns, "project": "rift-test/forged", "score": 1 });
     for who in [None, Some(token.as_str())] {
-        for path in ["reviews?select=id", "project_ratings"] {
-            server
-                .ask(&format!("rest/v1/{path}"), who, None)
-                .await
-                .unwrap();
-        }
-        let review = json!({ "user_id": bobs, "project": "a/b", "score": 90 });
-        let sent = Some(("POST", review));
+        let sent = Some(("POST", forged.clone()));
         assert!(server.ask("rest/v1/reviews", who, sent).await.is_err());
         assert!(server.ask("rest/v1/sync_records", who, None).await.is_err());
     }
+    let hers = format!("rest/v1/reviews?user_id=eq.{anns}");
+    for (method, values) in [("PATCH", json!({ "score": 0 })), ("DELETE", json!({}))] {
+        let answer = server.ask(&hers, Some(&token), Some((method, values)));
+        assert_eq!(answer.await.unwrap(), json!([]));
+    }
+    let own = format!("rest/v1/reviews?user_id=eq.{bobs}");
+    for values in [json!({ "hidden": false }), json!({ "user_id": anns })] {
+        let sent = Some(("PATCH", values));
+        assert!(server.ask(&own, Some(&token), sent).await.is_err());
+    }
+    bob.unpublish(&repository).await.unwrap();
+    let left = guest.opinion(&repository).await.unwrap().rating.unwrap();
+    assert_eq!((left.score, left.count), (80, 1));
+
     for path in ["profiles?select=*", "rpc/username_state"] {
         let sent = path
             .contains("rpc")
@@ -771,6 +931,7 @@ async fn the_real_server_keeps_its_rules() {
     ann.delete(&name).await.unwrap();
     assert_eq!(stage(&ann), AccountStage::Out);
     assert_eq!(guest.profile(&name).await.unwrap(), None);
+    assert!(guest.reviews(&of, 0).await.unwrap().reviews.is_empty());
     // Copies that Supabase spread over the world go a few seconds later.
     let gone = async {
         while server.picture(&seen.picture).await.is_ok() {

@@ -8,48 +8,10 @@ import { day } from "./format";
 import { Icon } from "./icons";
 import * as ipc from "./ipc";
 import { moveFocus } from "./keys";
+import { ReviewsBy } from "./Reviews";
 import { Group, LinkRow, Row } from "./rows";
 import { toast, useRift } from "./store";
-
-const INPUT = "h-38 w-full rounded-button border border-stroke bg-surface-soft px-12 text-text placeholder:text-dim focus:border-accent";
-
-/** Runs one thing at a time, and keeps what went wrong to show it. */
-function useWork() {
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
-  const here = useRef(true);
-  useEffect(() => {
-    here.current = true;
-    return () => void (here.current = false);
-  }, []);
-  const run = useCallback(async (name: string, work: () => Promise<unknown>) => {
-    setBusy(name);
-    setError("");
-    try {
-      await work();
-    } catch (why) {
-      // Closed meanwhile, so it is said elsewhere.
-      if (here.current) setError(String(why));
-      else toast(String(why));
-    }
-    if (here.current) setBusy("");
-  }, []);
-  return { busy, error, run, setError };
-}
-
-const Problem = ({ children }: { children: ReactNode }) =>
-  children ? (
-    <p role="alert" className="mt-12 rounded-button border border-bad/40 bg-bad/10 px-12 py-9 text-small text-bad">
-      {children}
-    </p>
-  ) : null;
-
-const Busy = ({ children }: { children: ReactNode }) => (
-  <p role="status" className="flex items-center gap-10 py-6 text-mid">
-    <Icon name="refresh" className="size-17 animate-spin text-accent" />
-    {children}
-  </p>
-);
+import { Busy, INPUT, Problem, useWork } from "./work";
 
 // ── who someone is ──────────────────────────────────────────────────
 
@@ -68,7 +30,7 @@ export function Avatar({ profile, className }: { profile: Profile; className: st
   );
 }
 
-const Official = () => (
+export const Official = () => (
   <span className="inline-flex shrink-0 items-center gap-4 rounded-full border border-accent/50 bg-accent/14 px-8 py-2 align-middle text-micro font-bold text-accent">
     <Icon name="verified" className="size-13" />
     Official
@@ -224,8 +186,8 @@ export function SignInSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Sign in to Rift" onClose={close} actions={<PillButton onClick={close}>Not now</PillButton>}>
       <p>
-        An account gives you a public profile, and later a place for your ratings and reviews. Rift works the same without one. If
-        you have no account yet, this makes one.
+        An account gives you a public profile, and lets you publish reviews of native games. Everything else in Rift works without
+        one. If you have no account yet, this makes one.
       </p>
       {ways && (
         <div ref={list} className="mt-18 flex flex-col gap-10">
@@ -524,9 +486,7 @@ export function PublicProfile({ username, onClose }: { username: string; onClose
             <Who profile={profile} />
           </div>
           <h3 className="mt-20 mb-8 text-micro font-bold tracking-[0.1em] text-dim uppercase">Ratings and reviews</h3>
-          <p className="rounded-panel border border-dashed border-stroke px-18 py-20 text-center text-dim">
-            No published reviews yet. They will be here once Rift can share them.
-          </p>
+          <ReviewsBy person={profile.id} />
         </>
       )}
     </Sheet>
@@ -553,7 +513,7 @@ export function AccountPane() {
         <Banner title="Accounts are not set up in this version" text="Everything else in Rift works as always. Accounts come with a later release." />
       )}
       {(stage === "out" || stage === "waiting") && (
-        <Banner title="You are not signed in" text="Rift needs no account to find, install and play games. With one you have a public profile, and later a place for your ratings and reviews.">
+        <Banner title="You are not signed in" text="Rift needs no account to find, install and play games. With one you have a public profile and can publish reviews.">
           <PillButton primary onClick={() => setSigning(true)}>
             Sign in or register
           </PillButton>
@@ -636,7 +596,7 @@ function YourProfile() {
             </PillButton>
           </Row>
         )}
-        <LinkRow title="View public profile" note="What everyone sees: your name, picture, text and when you joined." onClick={() => setSheet("public")} />
+        <LinkRow title="View public profile" note="What everyone sees: your name, picture, text, published reviews and when you joined." onClick={() => setSheet("public")} />
       </Group>
       {sheet === "edit" && (
         <ProfileSheet
@@ -670,7 +630,7 @@ function SignedIn() {
         </Row>
       </Group>
       <Group title="Leaving">
-        <Row title="Delete account" note="Removes your profile, picture and sign-in from Rift’s server for good. Your games, saves and progress stay on this computer.">
+        <Row title="Delete account" note="Removes your profile, picture, published reviews and sign-in from Rift’s server for good. Your games, saves and progress stay on this computer.">
           <PillButton onClick={() => setDeleting(true)}>Delete account…</PillButton>
         </Row>
       </Group>
@@ -708,8 +668,8 @@ function DeleteSheet({ onClose }: { onClose: () => void }) {
       }
     >
       <p>
-        Your profile, picture and sign-in are removed from Rift’s server. This cannot be undone, and someone else can take your
-        username. Your games, saves and progress stay on this computer.
+        Your profile, picture, published reviews and sign-in are removed from Rift’s server. This cannot be undone, and someone else
+        can take your username. Your games, saves and progress stay on this computer.
       </p>
       {name && (
         <label className="mt-14 block">

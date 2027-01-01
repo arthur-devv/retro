@@ -2,8 +2,9 @@
 
 ## Rift, unreleased
 
-- **Discover says what it is for:** native games, which run on your PC without an emulator. The **Kind** filter explains recompilations, decompilations and ports. Until you score a project, its GitHub stars stand there, marked as popularity.
-- **Rift accounts, if you want one.** Sign in with Google, GitHub or a code by email, and choose a username, a picture and a few words for your public profile. Everything else in Rift works without one. Ratings and reviews come later. [What others see](docs/GUIDE.md#rift-account)
+- **Discover says what it is for:** native games, which run on your PC without an emulator. The **Kind** filter explains recompilations, decompilations and ports. A project nobody has rated shows its GitHub stars, marked as popularity.
+- **Rift accounts, if you want one.** Sign in and choose a username, a picture and a few words for your public profile. Everything else in Rift works without one. [What others see](docs/GUIDE.md#rift-account)
+- **Reviews by people who use Rift.** Discover shows what others think of a native version, also without an account. Sign in to publish your own. Your private score and notes stay on your computer. [How](docs/GUIDE.md#reviews)
 - **PC games.** Add anything that runs on your computer, also with Proton or Wine, and it gets a place on the shelf with play time, status and cover. Projects from Discover can be added too. [How](docs/GUIDE.md#pc-games)
 - **One entry for a game on several discs**, with the disc to start on its page. [Details](docs/GUIDE.md#games-on-several-discs)
 - **Change consoles in the app.** Pick another folder, use your own emulator such as RetroArch, or remove a console, without editing a file.

@@ -169,13 +169,21 @@ Select the gear at the top right or press the comma key. In Settings, **Q** / **
 
 ### Rift account
 
-You need no account to find, install and play games. With one you have a public profile, and later a place for your ratings and reviews. Reviews cannot be shared yet, and nothing of your library, saves or progress is sent.
+You need no account to find, install and play games. With one you have a public profile and can publish reviews of native games. Nothing of your library, saves or progress is sent.
 
-Select the person at the top right, or **Settings → Account**. Sign in with Google or with a code sent to your email address; GitHub is there too when it is switched on. The first time, choose a username. A display name, a picture and a short text are up to you.
+Select the person at the top right, or **Settings → Account**. Rift shows the ways to sign in that are switched on: Google, GitHub or a code sent to your email address. The first time, choose a username. A display name, a picture and a short text are up to you.
 
-- **Everyone can see** your username, display name, picture, text and the day you joined. Your email address is never shown.
+- **Everyone can see** your username, display name, picture, text, published reviews and the day you joined. Your email address is never shown.
 - **Sign out** affects only this computer.
-- **Delete account** removes the profile, picture and sign-in from the server for good. Your games, saves and progress stay.
+- **Delete account** removes the profile, picture, published reviews and sign-in from the server for good. Your games, saves and progress stay.
+
+#### Reviews
+
+Open a project in **Discover** and choose **Write a review**. Give a score, add a few words if you like, and choose **Publish**. Everyone sees it with your name, and with the system and version you played if the project is installed. You can change or remove it at any time.
+
+- **Your score** above it is for yourself. It and your notes stay on this computer until you publish a review, and the notes even then.
+- **The percentage on a cover** is your own score if you gave one, otherwise the average of the published ones. Without either, the GitHub stars stand there.
+- Reading reviews needs no account.
 
 ### New versions of Rift
 

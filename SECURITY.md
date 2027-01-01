@@ -26,7 +26,7 @@ Update checks contact archlinux.org, aur.archlinux.org, flathub.org and api.gith
 
 ### Accounts
 
-A Rift account is optional. Signing in happens in your browser, and Rift never sees the password of your Google or GitHub account. What is kept to stay signed in is in the keyring of your system, or in a file that only your user can read if there is none. The server has your email address, which others cannot see, and your public profile. Nothing of your library, saves or progress is sent.
+A Rift account is optional. Signing in happens in your browser, and Rift never sees the password of your Google or GitHub account. What is kept to stay signed in is in the keyring of your system, or in a file that only your user can read if there is none. The server has your email address, which others cannot see, your public profile, and the reviews you publish. Nothing of your library, saves or progress is sent.
 
 The key for the server in Rift is public. What someone may do is decided by the rules of the database, which are [in this repository](supabase/migrations) and [explained here](docs/ACCOUNTS.md#who-may-do-what). Never publish the secret or `service_role` key of the project.
 

@@ -7,7 +7,7 @@ import { fitTiles, lastPlayed, plural } from "./format";
 import { Icon } from "./icons";
 import { isAccept, isCancel, moveFocus, useKeys } from "./keys";
 import { ProgressLine } from "./marks";
-import { CoverSignals, ordered, PreviewSwitch, RATED, SignalBar, signalsOf, usePreview, type Order } from "./Signals";
+import { CoverSignals, ordered, PreviewSwitch, RATED, SignalBar, signalsOf, useKnown, type Order } from "./Signals";
 import { Selection } from "./Poster";
 import { ALL_PROJECTS, toast, useProjects, useRift } from "./store";
 import { Tiles, useSelected, type Layout } from "./Tiles";
@@ -53,16 +53,16 @@ export function Catalogue(props: {
 }) {
   const { query, onQuery, menu, onMenu, onOpen } = props;
   const all = useRift((s) => s.projects);
-  const preview = usePreview();
+  const known = useKnown();
   const { order: by, recommended, ...asked } = query;
   // Rust knows neither samples nor these orders, so it is asked for everything.
   const here = by === "rated" || by === "downloaded" || recommended;
   const answer = useProjects(here ? { ...asked, limit: 0 } : asked);
   const found = useMemo(() => {
     if (!answer || !here) return answer;
-    const all = ordered(recommended ? answer.items.filter((p) => signalsOf(p, preview).recommended) : answer.items, by, preview);
+    const all = ordered(recommended ? answer.items.filter((p) => signalsOf(p, known).recommended) : answer.items, by, known);
     return { ...answer, total: all.length, items: all.slice(0, query.limit) };
-  }, [answer, here, by, recommended, preview, query.limit]);
+  }, [answer, here, by, recommended, known, query.limit]);
   const [sheet, setSheet] = useState<ReactNode>(null);
   const [look, account] = useSearch("", setSheet);
   const items = useMemo(() => new Map(found?.items.map((p) => [p.id, p])), [found]);
@@ -244,7 +244,7 @@ function ProjectTile(props: {
   onAct: () => void;
 }) {
   const { project: p, width, selected } = props;
-  const signals = signalsOf(p, usePreview());
+  const signals = signalsOf(p, useKnown());
   const job = useJob(p.id);
   const busy = job && job.stage !== "idle";
   const { label, tint } = standingOf(p);

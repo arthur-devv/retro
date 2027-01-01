@@ -1,6 +1,6 @@
 //! How often a project was downloaded, what you thought of it, and which one
-//! Rift suggests for a game. There are no reviews by others: nobody publishes
-//! them for other programs to use.
+//! Rift suggests for a game. What others think is in `account::reviews`, and
+//! changes no suggestion.
 
 use std::collections::HashMap;
 use std::path::PathBuf;

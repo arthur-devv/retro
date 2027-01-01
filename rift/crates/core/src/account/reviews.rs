@@ -1,0 +1,329 @@
+//! Reviews that people publish with their account. Your own score and note in
+//! Discover stay on this computer: see `projects::opinion`.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use ts_rs::TS;
+
+use super::Accounts;
+use super::server::{COLUMNS, Profile, Server, Trouble, profile, text};
+
+const PAGE: usize = 10;
+/// Counted in characters, as the database does.
+const LONGEST: usize = 2000;
+
+/// What everyone together thinks of a project.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+pub struct CommunityRating {
+    /// The average, from 0 to 100.
+    pub score: u32,
+    /// How many people it is from.
+    pub count: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PublishedReview {
+    /// The repository on GitHub, in small letters.
+    pub project: String,
+    /// From 0 to 100.
+    pub score: u32,
+    /// Empty for a rating without words.
+    pub text: String,
+    /// What it was played on, `linux` or `windows`, or empty.
+    pub system: String,
+    pub version: String,
+    /// A moderator took it down. Only its author gets such a one.
+    pub hidden: bool,
+    pub created: String,
+    pub author: Profile,
+}
+
+/// Newest first.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct ReviewPage {
+    pub reviews: Vec<PublishedReview>,
+    pub more: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct ProjectOpinion {
+    pub rating: Option<CommunityRating>,
+    /// What you published. Nothing when you are signed out.
+    pub yours: Option<PublishedReview>,
+}
+
+/// What you want to publish.
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct ReviewDraft {
+    pub score: u32,
+    pub text: String,
+    pub system: String,
+    pub version: String,
+}
+
+/// Whose reviews.
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(tag = "type", content = "id", rename_all = "camelCase")]
+pub enum ReviewsOf {
+    /// A repository.
+    Project(String),
+    /// The ID of a profile.
+    Person(String),
+}
+
+/// These go into addresses. The database has the same rule.
+fn is_project(name: &str) -> bool {
+    let part = |text: &str, most: usize| {
+        (1..=most).contains(&text.len())
+            && text.bytes().all(|b| {
+                b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'.' | b'-')
+            })
+    };
+    name.split_once('/')
+        .is_some_and(|(owner, name)| part(owner, 39) && part(name, 100))
+}
+
+fn is_id(text: &str) -> bool {
+    text.len() == 36 && text.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
+}
+
+/// Without what the database refuses: signs nobody sees, and more than one
+/// empty line.
+fn plain(text: &str, most: usize) -> String {
+    let unseen = |c: char| {
+        c != '\n' && c.is_control()
+            || matches!(c, '\u{ad}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{180e}'
+                | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}'
+                | '\u{3164}' | '\u{feff}' | '\u{ffa0}')
+    };
+    let text = text.replace("\r\n", "\n").replace('\t', " ");
+    let mut out = String::new();
+    for line in text.trim().lines().map(str::trim) {
+        let line: String = line.chars().filter(|c| !unseen(*c)).collect();
+        let line = line.trim();
+        if line.is_empty() && (out.is_empty() || out.ends_with("\n\n")) {
+            continue;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    let cut: String = out.trim().chars().take(most).collect();
+    cut.trim().into()
+}
+
+fn number(value: &Value) -> Option<u32> {
+    value.as_u64()?.try_into().ok()
+}
+
+fn review(value: &Value) -> Option<PublishedReview> {
+    Some(PublishedReview {
+        project: value["project"].as_str()?.into(),
+        score: number(&value["score"])?.min(100),
+        text: text(&value["body"]),
+        system: text(&value["system"]),
+        version: text(&value["version"]),
+        hidden: value["hidden"] == true,
+        created: text(&value["created_at"]),
+        author: profile(&value["profiles"])?,
+    })
+}
+
+fn all<T>(answer: &Value, read: impl Fn(&Value) -> Option<T>) -> Result<Vec<T>, Trouble> {
+    let rows = answer.as_array().ok_or_else(Trouble::strange)?;
+    rows.iter()
+        .map(read)
+        .collect::<Option<_>>()
+        .ok_or_else(Trouble::strange)
+}
+
+fn rating(value: &Value) -> Option<(String, CommunityRating)> {
+    let score = number(&value["score"])?.min(100);
+    let count = number(&value["reviews"])?;
+    Some((
+        value["project"].as_str()?.into(),
+        CommunityRating { score, count },
+    ))
+}
+
+fn columns() -> String {
+    format!("select=project,score,body,system,version,hidden,created_at,profiles({COLUMNS})")
+}
+
+impl Server {
+    /// Of every project, so that the server does not learn which ones you
+    /// look at. It answers with the most rated ones if there are very many.
+    async fn ratings(&self) -> Result<BTreeMap<String, CommunityRating>, Trouble> {
+        let path = "rest/v1/project_ratings?select=project,score,reviews&order=reviews.desc";
+        let found = all(&self.ask(path, None, None).await?, rating)?;
+        Ok(found.into_iter().collect())
+    }
+
+    async fn rating(&self, project: &str) -> Result<Option<CommunityRating>, Trouble> {
+        let path =
+            format!("rest/v1/project_ratings?project=eq.{project}&select=project,score,reviews");
+        let found = all(&self.ask(&path, None, None).await?, rating)?;
+        Ok(found.into_iter().next().map(|(_, rating)| rating))
+    }
+
+    async fn reviews(&self, of: &str, skip: u32) -> Result<ReviewPage, Trouble> {
+        let path = format!(
+            "rest/v1/reviews?{of}&{}&order=created_at.desc,id&limit={}&offset={skip}",
+            columns(),
+            PAGE + 1,
+        );
+        let mut reviews = all(&self.ask(&path, None, None).await?, review)?;
+        let more = reviews.len() > PAGE;
+        reviews.truncate(PAGE);
+        Ok(ReviewPage { reviews, more })
+    }
+
+    fn own(user: &str, project: &str) -> String {
+        let columns = columns();
+        format!("rest/v1/reviews?user_id=eq.{user}&project=eq.{project}&{columns}")
+    }
+
+    async fn own_review(
+        &self,
+        token: &str,
+        user: &str,
+        project: &str,
+    ) -> Result<Option<PublishedReview>, Trouble> {
+        let path = Self::own(user, project);
+        let found = all(&self.ask(&path, Some(token), None).await?, review)?;
+        Ok(found.into_iter().next())
+    }
+
+    /// Change the one that is there, or write the first.
+    async fn publish(
+        &self,
+        token: &str,
+        user: &str,
+        project: &str,
+        mut values: Value,
+    ) -> Result<PublishedReview, Trouble> {
+        let path = Self::own(user, project);
+        let sent = Some(("PATCH", values.clone()));
+        let changed = all(&self.ask(&path, Some(token), sent).await?, review)?;
+        if let Some(review) = changed.into_iter().next() {
+            return Ok(review);
+        }
+        values["user_id"] = user.into();
+        values["project"] = project.into();
+        let path = format!("rest/v1/reviews?{}", columns());
+        let made = self.ask(&path, Some(token), Some(("POST", values))).await?;
+        let made = all(&made, review)?;
+        made.into_iter().next().ok_or_else(Trouble::strange)
+    }
+
+    async fn unpublish(&self, token: &str, user: &str, project: &str) -> Result<(), Trouble> {
+        let path = format!("rest/v1/reviews?user_id=eq.{user}&project=eq.{project}&select=id");
+        let sent = Some(("DELETE", json!({})));
+        self.ask(&path, Some(token), sent).await.map(drop)
+    }
+}
+
+impl Accounts {
+    /// What others think of every project someone rated, by its repository.
+    pub async fn ratings(&self) -> Result<BTreeMap<String, CommunityRating>, String> {
+        self.server()?.ratings().await.map_err(|e| e.text())
+    }
+
+    /// Published reviews, a few at a time. Nobody has to sign in for this.
+    /// For a project only those with words.
+    pub async fn reviews(&self, of: &ReviewsOf, skip: u32) -> Result<ReviewPage, String> {
+        let server = self.server()?;
+        let filter = match of {
+            ReviewsOf::Project(name) if is_project(name) => format!("project=eq.{name}&body=neq."),
+            ReviewsOf::Person(id) if is_id(id) => format!("user_id=eq.{id}"),
+            _ => {
+                return Ok(ReviewPage {
+                    reviews: vec![],
+                    more: false,
+                });
+            }
+        };
+        server.reviews(&filter, skip).await.map_err(|e| e.text())
+    }
+
+    /// The rating of one project, and your own published review.
+    pub async fn opinion(&self, project: &str) -> Result<ProjectOpinion, String> {
+        let server = self.server()?;
+        if !is_project(project) {
+            return Ok(ProjectOpinion {
+                rating: None,
+                yours: None,
+            });
+        }
+        let yours = async {
+            if self.state().saved.is_none() {
+                return Ok(None);
+            }
+            let (token, id) = self.token().await?;
+            server.own_review(&token, &id, project).await
+        };
+        let (rating, yours) = tokio::join!(server.rating(project), yours);
+        Ok(ProjectOpinion {
+            rating: rating.map_err(|e| e.text())?,
+            yours: yours.map_err(|e| e.text())?,
+        })
+    }
+
+    /// Show everyone what you think of a project, in place of what you
+    /// published about it before.
+    pub async fn publish(
+        &self,
+        project: &str,
+        draft: &ReviewDraft,
+    ) -> Result<PublishedReview, String> {
+        let server = self.server()?;
+        if !is_project(project) {
+            return Err("This project cannot be reviewed.".into());
+        }
+        let values = json!({
+            "score": draft.score.min(100),
+            "body": plain(&draft.text, LONGEST),
+            "system": plain(&draft.system, 40),
+            "version": plain(&draft.version, 40).replace('\n', " "),
+        });
+        let (token, id) = self.token().await.map_err(|e| e.text())?;
+        let published = server.publish(&token, &id, project, values).await;
+        published.map_err(|e| e.text())
+    }
+
+    /// Take your published review away. Your score on this computer stays.
+    pub async fn unpublish(&self, project: &str) -> Result<(), String> {
+        let server = self.server()?;
+        if !is_project(project) {
+            return Ok(());
+        }
+        let (token, id) = self.token().await.map_err(|e| e.text())?;
+        let removed = server.unpublish(&token, &id, project).await;
+        removed.map_err(|e| e.text())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_text_has_only_what_people_see() {
+        let text = "  Runs well.\r\n\r\n\r\n \t\nEven \u{202e}online\u{200b}. 日本 é 🎮 \n";
+        assert_eq!(plain(text, 2000), "Runs well.\n\nEven online. 日本 é 🎮");
+        assert_eq!(plain("a\n \u{200b}\n\n\nb\nc", 2000), "a\n\nb\nc");
+        assert_eq!(plain("ab cd", 3), "ab");
+        assert_eq!(plain(" \n\u{feff}\n", 2000), "");
+    }
+
+    #[test]
+    fn only_a_repository_goes_into_an_address() {
+        assert!(is_project("zelda64recomp/zelda64recomp") && is_project("a/b_c.d-e"));
+        for bad in ["", "a", "A/b", "a/b/c", "a/b&select=*", "a/", "/b", "a/é"] {
+            assert!(!is_project(bad), "{bad}");
+        }
+        assert!(is_id("00000000-0000-4000-8000-00000000000a") && !is_id("x&y"));
+    }
+}

@@ -121,12 +121,12 @@ export function closeTyping() {
   closed?.onClose?.();
 }
 
-const TEXT = ["text", "password", "search", "url", ""];
+const TEXT = ["text", "password", "search", "url", "textarea", ""];
 /** The keyboard for the field that has the focus. False when that takes no text. */
-export function openField(field: HTMLInputElement): boolean {
+export function openField(field: HTMLInputElement | HTMLTextAreaElement): boolean {
   if (!TEXT.includes(field.type)) return false;
   // React only hears of a value that was set past it.
-  const write = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  const write = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")!.set!;
   return openOn({
     current: {
       label: field.getAttribute("aria-label") || field.placeholder || field.closest("label")?.textContent || "",

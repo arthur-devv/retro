@@ -3,6 +3,7 @@
 
 mod callback;
 mod keeper;
+mod reviews;
 mod server;
 
 use std::fs;
@@ -23,6 +24,9 @@ use crate::network::Network;
 use crate::state_file::{read_limited, write_atomic};
 use callback::Callback;
 pub use keeper::{Keeping, Keyring, SystemKeyring};
+pub use reviews::{
+    CommunityRating, ProjectOpinion, PublishedReview, ReviewDraft, ReviewPage, ReviewsOf,
+};
 pub use server::{Profile, Project, Provider, SignInWays};
 use server::{Server, Session, Trouble, User};
 

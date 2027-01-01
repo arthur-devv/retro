@@ -5,7 +5,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use rift_core::Engine;
-use rift_core::account::{Profile, Provider, SignInWays};
+use rift_core::account::{
+    CommunityRating, Profile, ProjectOpinion, Provider, PublishedReview, ReviewDraft, ReviewPage,
+    ReviewsOf, SignInWays,
+};
 use rift_core::catalogue::{Collections, Decision, ReleaseQuery, Releases};
 use rift_core::emulators::manager::{Action, Plan, Wish};
 use rift_core::emulators::registry::Source;
@@ -459,6 +462,44 @@ pub async fn delete_account(rift: Rift<'_>, username: String) -> Result<(), Stri
 #[tauri::command]
 pub async fn find_profile(rift: Rift<'_>, username: String) -> Result<Option<Profile>, String> {
     rift.accounts().profile(&username).await
+}
+
+// ── published reviews ────────────────────────────────────────────────
+
+/// By the repository of each project.
+#[tauri::command]
+pub async fn community_ratings(
+    rift: Rift<'_>,
+) -> Result<BTreeMap<String, CommunityRating>, String> {
+    rift.accounts().ratings().await
+}
+
+#[tauri::command]
+pub async fn published_reviews(
+    rift: Rift<'_>,
+    of: ReviewsOf,
+    skip: u32,
+) -> Result<ReviewPage, String> {
+    rift.accounts().reviews(&of, skip).await
+}
+
+#[tauri::command]
+pub async fn project_opinion(rift: Rift<'_>, project: String) -> Result<ProjectOpinion, String> {
+    rift.accounts().opinion(&project).await
+}
+
+#[tauri::command]
+pub async fn publish_review(
+    rift: Rift<'_>,
+    project: String,
+    draft: ReviewDraft,
+) -> Result<PublishedReview, String> {
+    rift.accounts().publish(&project, &draft).await
+}
+
+#[tauri::command]
+pub async fn unpublish_review(rift: Rift<'_>, project: String) -> Result<(), String> {
+    rift.accounts().unpublish(&project).await
 }
 
 // ── native versions Rift installs ────────────────────────────────────

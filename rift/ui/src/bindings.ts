@@ -360,7 +360,11 @@ export type ProjectGame = { id: string, title: string, evidence: Evidence,
  */
 recommended: string, };
 
-export type ProjectRow = { id: string, title: string, owner: string, about: string, 
+export type ProjectRow = { id: string, title: string, owner: string, 
+/**
+ * Its name on GitHub, in small letters. Reviews are kept by it.
+ */
+repository: string, about: string, 
 /**
  * What the game itself is called, or empty.
  */
@@ -532,6 +536,50 @@ provider: string, keeping: Keeping,
  * Why the latest state could not be loaded, or empty.
  */
 problem: string, };
+
+export type CommunityRating = { 
+/**
+ * The average, from 0 to 100.
+ */
+score: number, 
+/**
+ * How many people it is from.
+ */
+count: number, };
+
+export type PublishedReview = { 
+/**
+ * The repository on GitHub, in small letters.
+ */
+project: string, 
+/**
+ * From 0 to 100.
+ */
+score: number, 
+/**
+ * Empty for a rating without words.
+ */
+text: string, 
+/**
+ * What it was played on, `linux` or `windows`, or empty.
+ */
+system: string, version: string, 
+/**
+ * A moderator took it down. Only its author gets such a one.
+ */
+hidden: boolean, created: string, author: Profile, };
+
+export type ReviewPage = { reviews: Array<PublishedReview>, more: boolean, };
+
+export type ProjectOpinion = { rating: CommunityRating | null, 
+/**
+ * What you published. Nothing when you are signed out.
+ */
+yours: PublishedReview | null, };
+
+export type ReviewDraft = { score: number, text: string, system: string, version: string, };
+
+export type ReviewsOf = { "type": "project", "id": string } | { "type": "person", "id": string };
 
 export type Snapshot = { version: string, 
 /**

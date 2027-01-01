@@ -2,6 +2,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type {
   Collections,
+  CommunityRating,
   Console,
   Emulators,
   Event,
@@ -62,6 +63,8 @@ export interface State {
   performance: Performance | null;
   portraits: Portraits;
   account: RiftAccount;
+  /** What others think, by the repository of a project. Empty until a page asks. */
+  ratings: Record<string, CommunityRating | undefined>;
   iidb: Iidb;
   /** Null until a page asks for them. */
   collections: Collections | null;
@@ -118,6 +121,7 @@ let state: State = {
   performance: null,
   portraits: { hasKey: false, busy: false, progress: 0, status: "" },
   account: { stage: "off", page: "", profile: null, email: "", provider: "", keeping: "memory", problem: "" },
+  ratings: {},
   iidb: { hasKey: false, busy: false, status: "", art: "iisu", choosingTitle: false, results: [] },
   collections: null,
   decisions: 0,
@@ -291,6 +295,21 @@ export const ALL_PROJECTS: ProjectQuery = {
   sort: "popular",
   limit: 0,
 };
+
+/** When to ask for the ratings again. */
+let ratingsUntil = 0;
+/** Get what others think, unless that is known since a few minutes. Without a connection there is none. */
+export function freshenRatings(now = false) {
+  if (state.account.stage === "off" || (!now && Date.now() < ratingsUntil)) return;
+  ratingsUntil = Date.now() + 60_000;
+  ipc.communityRatings().then(
+    (ratings) => {
+      ratingsUntil = Date.now() + 10 * 60_000;
+      set({ ratings });
+    },
+    () => {},
+  );
+}
 
 /** Projects from the catalogue on this computer, kept up to date. */
 export function useProjects(query: ProjectQuery): ProjectList | null {

@@ -203,6 +203,8 @@ pub struct ProjectRow {
     pub id: String,
     pub title: String,
     pub owner: String,
+    /// Its name on GitHub, in small letters. Reviews are kept by it.
+    pub repository: String,
     pub about: String,
     /// What the game itself is called, or empty.
     pub plays: String,
@@ -667,6 +669,7 @@ impl State {
                 .next()
                 .unwrap_or_default()
                 .into(),
+            repository: key(&project.repository.name),
             about: project.repository.about.clone(),
             plays: project
                 .names

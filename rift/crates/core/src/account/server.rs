@@ -17,7 +17,7 @@ use crate::network::{Failure, Network, Request, Sent};
 
 const PATIENCE: Duration = Duration::from_secs(20);
 const LIMIT: usize = 1024 * 1024;
-const COLUMNS: &str = "id,username,display_name,bio,avatar_path,is_official,created_at";
+pub(super) const COLUMNS: &str = "id,username,display_name,bio,avatar_path,is_official,created_at";
 
 /// Which Supabase project, as in `project.json`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -152,7 +152,7 @@ impl From<Failure> for Trouble {
 }
 
 impl Trouble {
-    fn strange() -> Self {
+    pub(super) fn strange() -> Self {
         Self::Refused {
             status: 200,
             code: String::new(),
@@ -225,6 +225,18 @@ impl Trouble {
             (
                 "profiles_bio_check",
                 "The text about you can have 200 characters, on one line.",
+            ),
+            (
+                "too_many_reviews",
+                "You published a lot of reviews just now. Try again in an hour.",
+            ),
+            (
+                "reviews_user_id_project_key",
+                "This review cannot be changed. A moderator may have taken it down.",
+            ),
+            (
+                "reviews_user_id_fkey",
+                "Choose a username first. It is shown with your review.",
             ),
         ];
         match self {
@@ -322,7 +334,7 @@ pub struct Server {
     network: Arc<dyn Network>,
 }
 
-fn text(value: &Value) -> String {
+pub(super) fn text(value: &Value) -> String {
     value.as_str().unwrap_or_default().into()
 }
 
@@ -349,7 +361,7 @@ fn session(value: &Value) -> Result<Session, Trouble> {
     })
 }
 
-fn profile(value: &Value) -> Option<Profile> {
+pub(super) fn profile(value: &Value) -> Option<Profile> {
     Some(Profile {
         id: value["id"].as_str()?.into(),
         username: value["username"].as_str()?.into(),

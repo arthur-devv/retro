@@ -6,11 +6,12 @@ import { PillButton, Sheet } from "./controls";
 import { ago, bytes, day, plural, short, when } from "./format";
 import { Icon } from "./icons";
 import * as ipc from "./ipc";
+import { Community, SCORES } from "./Community";
 import { useFocusKeys } from "./keys";
 import { ProgressLine } from "./marks";
 import { Cover } from "./Poster";
 import { useGlide } from "./scroll";
-import { ordered, PreviewTag, RecommendedBadge, SignalBar, SignalColumns, SignalPanel, signalsOf, usePreview, type Order } from "./Signals";
+import { ordered, PreviewTag, RecommendedBadge, SignalBar, SignalColumns, SignalPanel, signalsOf, useKnown, usePreview, useRatings, type Order } from "./Signals";
 import { Facts, Line, Section, SplitPage, SplitRow } from "./Split";
 import { ALL_PROJECTS, toast, useGame, useProjects, useRift } from "./store";
 import { useSize } from "./Tiles";
@@ -46,10 +47,10 @@ export function GameProjectsPage(props: { game: string; onPort: (port: string) =
   const [id, setId] = useState("");
   const [sheet, setSheet] = useState<ReactNode>(null);
   const [look, account] = useSearch(props.game, setSheet);
-  const preview = usePreview();
+  const known = useKnown();
   const [order, setOrder] = useState<Order>("");
   const [nativeOnly, setNativeOnly] = useState(false);
-  const items = ordered((found?.items ?? []).filter((p) => !nativeOnly || p[system]), order, preview, props.game);
+  const items = ordered((found?.items ?? []).filter((p) => !nativeOnly || p[system]), order, known, props.game);
   const current = items.find((p) => p.id === id) ?? items[0];
   useDownloads(items.slice(0, 10).map((p) => p.id));
   return (
@@ -156,6 +157,7 @@ export const systems = (p: ProjectRow) => [p.linux && "Linux", p.windows && "Win
 export function useDownloads(ids: string[]) {
   const key = ids.join(" ");
   const preview = usePreview();
+  useRatings();
   // Samples stand in for the ones not known, so GitHub is left alone.
   useEffect(() => {
     if (key && !preview) ipc.countDownloads(key.split(" "));
@@ -171,10 +173,8 @@ export function Systems({ project: p }: { project: ProjectRow }) {
   );
 }
 
-const SCORES = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
-
 /** What you thought of it. It stays on this computer. */
-function YourReview({ project: p, then }: { project: ProjectRow; then: (work: Promise<void>) => void }) {
+function YourScore({ project: p, then }: { project: ProjectRow; then: (work: Promise<void>) => void }) {
   const [note, setNote] = useState(p.review?.note ?? "");
   const score = p.review?.score ?? null;
   const save = (next: number | null) => then(ipc.reviewProject(p.id, next, note));
@@ -210,7 +210,7 @@ function YourReview({ project: p, then }: { project: ProjectRow; then: (work: Pr
           className={`${INPUT} mt-10`}
         />
       )}
-      <p className="mt-8 text-small text-dim">Only you see this. A score below 50 keeps Rift from recommending it.</p>
+      <p className="mt-8 text-small text-dim">Only you see this, unless you publish a review. A score below 50 keeps Rift from recommending it.</p>
     </>
   );
 }
@@ -276,7 +276,7 @@ export const useJob = (id: string): ProjectJob | undefined => useRift((s) => s.p
 
 function Row({ project: p, game, current, onSelect }: { project: ProjectRow; game: string; current: boolean; onSelect: () => void }) {
   const job = useJob(p.id);
-  const signals = signalsOf(p, usePreview(), game);
+  const signals = signalsOf(p, useKnown(), game);
   return (
     <SplitRow current={current} onSelect={onSelect}>
       <div className="w-28 shrink-0">
@@ -356,7 +356,7 @@ function Details(props: {
   const [details, reload] = useProjectDetails(first.id, chosen, busy);
   // The newest there is: the list it came from may be older.
   const p = details?.row ?? first;
-  const signals = signalsOf(p, usePreview(), chosen);
+  const signals = signalsOf(p, useKnown(), chosen);
   const port = `project:${p.id}`;
   const then = (work: Promise<void>) => work.catch(complain).finally(reload);
 
@@ -538,9 +538,10 @@ function Details(props: {
               />
             ))}
           </Section>
-          <Section title="Your review">
-            <YourReview project={p} then={then} />
+          <Section title="Your score">
+            <YourScore project={p} then={then} />
           </Section>
+          <Community project={p} played={p.installed ? { system: details.system ?? "", version: details.installedVersion } : null} ask={ask} then={then} />
           <Section title="Which game">
             {p.installed &&
               details.editions.length > 1 &&

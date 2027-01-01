@@ -9,6 +9,7 @@ import type {
   Action,
   ArtKind,
   Collections,
+  CommunityRating,
   ConsoleSetup,
   Decision,
   Event,
@@ -28,10 +29,15 @@ import type {
   ProjectChange,
   ProjectDetails,
   ProjectList,
+  ProjectOpinion,
   ProjectQuery,
   Provider,
+  PublishedReview,
   ReleaseQuery,
   Releases,
+  ReviewDraft,
+  ReviewPage,
+  ReviewsOf,
   Runner,
   SignInWays,
   Snapshot,
@@ -168,6 +174,14 @@ export const signOut = () => invoke<void>("sign_out");
 export const deleteAccount = (username: string) => invoke<void>("delete_account", { username });
 /** What everyone sees of someone. */
 export const findProfile = (username: string) => invoke<Profile | null>("find_profile", { username });
+
+/** What others think, by the repository of each project. */
+export const communityRatings = () => invoke<Record<string, CommunityRating>>("community_ratings");
+export const publishedReviews = (of: ReviewsOf, skip = 0) => invoke<ReviewPage>("published_reviews", { of, skip });
+export const projectOpinion = (project: string) => invoke<ProjectOpinion>("project_opinion", { project });
+/** Everyone sees it. It takes the place of an earlier one. */
+export const publishReview = (project: string, draft: ReviewDraft) => invoke<PublishedReview>("publish_review", { project, draft });
+export const unpublishReview = (project: string) => invoke<void>("unpublish_review", { project });
 
 /** What a change would do, to show first and then hand to `changeEmulators`. */
 export const planEmulators = (wish: Wish, id = "", source: Source | null = null) =>
