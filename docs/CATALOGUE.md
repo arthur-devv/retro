@@ -16,7 +16,7 @@ Releases of Rift and the catalogue do not wait for each other. Without the servi
 You need a Debian 12 or 13 server, x86-64 or ARM64, with systemd. The service only calls out, over HTTPS, to `api.github.com`, `raw.githubusercontent.com` and the Supabase project. **Forward no port for it.** systemd forbids it to open one.
 
 1. **Create the tables.** Run [`20270104000000_catalogue.sql`](../supabase/migrations/20270104000000_catalogue.sql) in Supabase's SQL editor, or `supabase db push --remote`.
-2. **Make a GitHub token** for the service alone: a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with **Public repositories** and no permissions.
+2. **Make a GitHub token** for the service alone: a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with **Public repositories** and no permissions. Note when it expires: after that the log says that GitHub does not accept the token, and the list stays as it is.
 3. **Download the service** from the newest run of [Catalogue service](https://github.com/arthur-devv/rift/actions/workflows/catalogue-service.yml) on `main`, and install it. It asks for the GitHub token and makes the key for the database itself.
 
    ```sh
@@ -34,7 +34,7 @@ You need a Debian 12 or 13 server, x86-64 or ARM64, with systemd. The service on
 
 5. When the first search is done, set the repository variable `CATALOGUE_SOURCE` to `supabase`. The workflow then takes the list from the database and searches only when the service is away.
 
-To update, do step 3 again. It goes on where it was. To remove it:
+To update, do step 3 again. It goes on where it was. For a new GitHub token, first run `sudo rm /etc/rift-catalogue/github-token`. To remove the service:
 
 ```sh
 sudo systemctl disable --now rift-catalogue
@@ -46,7 +46,7 @@ To take its right to write away, run `delete from private.catalogue_writer;`.
 ## Watch it
 
 ```sh
-journalctl -fu rift-catalogue
+sudo journalctl -fu rift-catalogue
 sudo STATE_DIRECTORY=/var/lib/private/rift-catalogue rift-catalogue status
 ```
 
@@ -61,7 +61,7 @@ Rift and the website never ask it for anything. Rift reads from Supabase and fro
 
 ## How it works
 
-- **Nothing is lost.** A change reaches the database whole or not at all, and rows are never deleted. When more than a tenth of the projects would go at once, nothing is sent. Its place is in `/var/lib/rift-catalogue`: what was found, which searches are done and what the database has. Stopped at any point, it goes on there. What is sent twice changes nothing. If that folder is lost, it starts from the published file.
+- **Nothing is lost.** A change reaches the database whole or not at all, and rows are never deleted. When more than a tenth of the projects would go at once, nothing is sent. Its place is in `/var/lib/rift-catalogue`: what was found, which searches are done and what the database has. Stopped at any point, it goes on there. What is sent twice changes nothing. Before each search it also takes in what the workflow published, and the workflow keeps what the database has not heard of yet. If that folder is lost, it starts from the published file.
 - **Only what changed.** Each known project is asked about in groups of 100. Only those with a new release, a push or another name are read in full.
 - **GitHub's limits.** Searches, code searches and everything else have allowances of their own, and using up one does not hold back the others. When GitHub asks for a pause, everything pauses for that long. After trouble it tries again after one to five minutes.
 - **What is listed.** A project has to be about a game and have a build for Linux or Windows. Forks without work of their own are skipped. A project that is deleted, or no longer fits, stays as an empty row, so that Rift hears of it. Archived projects stay and are hidden until you filter for them.

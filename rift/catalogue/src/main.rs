@@ -144,13 +144,12 @@ async fn search(github: &GitHub, network: &Https, path: &Path, rest: Duration, p
                 continue;
             }
         };
-        if index.seen().is_ok_and(|seen| seen.is_empty()) {
-            // Begin with what there is already.
-            let known = shared::fetch(network).await;
-            match known.and_then(|k| shared::merge(&mut index, &k.projects)) {
-                Ok(count) => println!("Starting with {count} published projects"),
-                Err(why) => println!("Starting with nothing: {why}"),
-            }
+        // Begin with what there is already. The workflow may have found more
+        // while this was away.
+        let known = shared::fetch(network).await;
+        match known.and_then(|k| shared::merge(&mut index, &k.projects)) {
+            Ok(count) => println!("{count} projects taken from the published list"),
+            Err(why) => println!("The published list is not taken in: {why}"),
         }
         let began = Instant::now();
         with(progress, |p| {

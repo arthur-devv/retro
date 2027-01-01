@@ -267,32 +267,50 @@ pub async fn last_heard(network: &dyn Network, project: &Project) -> Result<i64,
     Ok(chrono::Utc::now().timestamp() - last.timestamp())
 }
 
-/// The whole database as the file that Rift starts with.
-pub async fn export(network: &dyn Network, project: &Project) -> Result<Vec<u8>, String> {
-    let mut all = BTreeMap::new();
-    let mut revision = 0;
+/// The whole database as the file that Rift starts with. What was published
+/// `before` stays, unless the database says that it is gone: the service may
+/// not have come to it yet.
+pub async fn export(
+    network: &dyn Network,
+    project: &Project,
+    before: Option<Catalogue>,
+) -> Result<Vec<u8>, String> {
+    let mut all = Changes::default();
     loop {
-        let changes = changes(network, project, revision).await?;
-        if changes.more && changes.revision <= revision {
+        let more = changes(network, project, all.revision).await?;
+        if more.more && more.revision <= all.revision {
             return Err("The catalogue's database does not go on.".into());
         }
-        revision = changes.revision;
-        for id in changes.gone {
-            all.remove(&id);
-        }
-        let sound = changes.projects.into_iter();
-        for entry in sound.filter(|e| is_sound(&e.repository)) {
-            all.insert(entry.repository.id, entry);
-        }
-        if !changes.more {
+        let goes_on = more.more;
+        all.revision = more.revision;
+        all.projects.extend(more.projects);
+        all.gone.extend(more.gone);
+        if !goes_on {
             break;
         }
     }
-    write(&Catalogue {
+    write(&whole(all, before))
+}
+
+fn whole(database: Changes, before: Option<Catalogue>) -> Catalogue {
+    // A project that was deleted and made again has another id.
+    let name = |e: &Entry| e.repository.name.to_lowercase();
+    let names: HashSet<_> = database.projects.iter().map(name).collect();
+    let before = before.into_iter().flat_map(|c| c.projects);
+    let before = before.filter(|e| !names.contains(&name(e)));
+    let mut all: BTreeMap<u64, Entry> = before.map(|e| (e.repository.id, e)).collect();
+    for id in &database.gone {
+        all.remove(id);
+    }
+    // An id is in there once, unless it changed between two pages: then the
+    // later one counts.
+    all.extend(database.projects.into_iter().map(|e| (e.repository.id, e)));
+    all.retain(|_, e| is_sound(&e.repository));
+    Catalogue {
         format: FORMAT,
-        revision,
+        revision: database.revision,
         projects: all.into_values().collect(),
-    })
+    }
 }
 
 /// Stop listing what is gone, but not what is in `keep`.
@@ -474,6 +492,37 @@ mod tests {
         }
         assert!(read_changes(b"{}", 5).is_err());
         assert_eq!(read_changes(b"[]", 5).unwrap().revision, 5);
+    }
+
+    #[test]
+    fn a_copy_of_the_database_loses_nothing_it_has_not_heard_of() {
+        let entry = |id, name: &str, tag: &str| Entry {
+            node: "n".into(),
+            released: tag.into(),
+            checked: 10,
+            repository: project(id, name, tag),
+        };
+        let before = Catalogue {
+            format: FORMAT,
+            revision: 0,
+            projects: vec![
+                entry(1, "a/one", "v1"),
+                entry(2, "a/two", "v1"),
+                entry(3, "a/three", "v1"),
+                entry(5, "a/Four", "v1"),
+            ],
+        };
+        let database = Changes {
+            revision: 9,
+            projects: vec![entry(1, "a/one", "v2"), entry(4, "a/four", "v1")],
+            gone: vec![2],
+            more: false,
+        };
+        let copy = whole(database, Some(before));
+        let left = copy.projects.iter();
+        let left: Vec<_> = left.map(|e| (e.repository.id, &*e.released)).collect();
+        assert_eq!(left, [(1, "v2"), (3, "v1"), (4, "v1")]);
+        assert_eq!(copy.revision, 9);
     }
 
     #[test]
