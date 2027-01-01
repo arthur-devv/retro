@@ -33,6 +33,7 @@ Rift puts the games from all your ROM folders on one shelf. It installs the emul
 
 - **Every way to play, on one page.** A game's page shows emulation next to its native versions, with downloads, supported systems and maturity. Rift recommends one and says why.
 - **Discover native versions.** Search GitHub for recompilations, decompilations and ports, matched to the games you have.
+- **See what runs.** Reviews say whether a native version plays great, has problems or won’t run, and on what computer. [Sign in](docs/GUIDE.md#rift-account) to add yours. Accounts are optional.
 - **Emulators taken care of.** On Linux, install, update and start standalone emulators for 22 consoles without leaving Rift. [What has been tested](docs/EMULATORS.md#what-has-been-tested)
 - **PC games too.** Add any Linux program, or a Windows one with Proton or Wine, beside your emulated games.
 - **Made for a controller.** Browse and launch with a gamepad, keyboard or mouse.

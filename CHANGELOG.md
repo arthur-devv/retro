@@ -1,6 +1,6 @@
 # Release notes
 
-## Rift, unreleased
+## Rift v0.4.0 (public beta)
 
 - **Discover says what it is for:** native games, which run on your PC without an emulator. The **Kind** filter explains recompilations, decompilations and ports. A project nobody has rated shows its GitHub stars, marked as popularity.
 - **Rift accounts, if you want one.** Sign in and choose a username, a picture and a few words for your public profile. Everything else in Rift works without one. [What others see](docs/GUIDE.md#rift-account)
