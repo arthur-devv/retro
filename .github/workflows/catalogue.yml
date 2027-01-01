@@ -28,7 +28,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
@@ -48,15 +48,18 @@ jobs:
           path: index
           key: catalogue-index-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: catalogue-index-
+      # Should the cache be gone, what was published is the start.
+      - name: Get what is published
+        run: curl -fsS --retry 3 -o published.json.gz "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/catalogue/projects.json.gz" || echo "Nothing is published yet"
       - name: Search GitHub
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          TIME: ${{ github.event_name == 'pull_request' && '3m' || '90m' }}
+          TIME: ${{ github.event_name == 'pull_request' && '3m' || '300m' }}
         run: |
           mkdir -p index
           cargo build --locked --manifest-path rift/Cargo.toml -p rift-core --example discover --example catalogue
-          # Cut short it goes on tomorrow. What was found until then counts.
-          timeout --signal=INT "$TIME" rift/target/debug/examples/discover index/index.db || echo "::warning::The search did not finish"
+          # Most days take minutes. Cut short it goes on tomorrow. What was found until then counts.
+          timeout --signal=INT "$TIME" rift/target/debug/examples/discover index/index.db published.json.gz || echo "::warning::The search did not finish"
       - name: Keep what was found
         if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -69,7 +72,7 @@ jobs:
           LEAST: ${{ github.event_name == 'pull_request' && 1 || 3000 }}
         run: |
           mkdir out
-          rift/target/debug/examples/catalogue index/index.db out/projects.json.gz "$LEAST"
+          rift/target/debug/examples/catalogue index/index.db out/projects.json.gz "$LEAST" published.json.gz
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: catalogue

@@ -1,13 +1,17 @@
-//! Runs a discovery without the application: `discover <index.db>`, with a
-//! GitHub token in `GITHUB_TOKEN`.
+//! Runs a discovery without the application: `discover <index.db> [published]`,
+//! with a GitHub token in `GITHUB_TOKEN`. An empty index starts with what the
+//! published catalogue has. Goes on after GitHub's longer limits, until it is
+//! done or stopped.
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use rift_core::network::Https;
 use rift_core::projects::discover::{Run, Tally};
-use rift_core::projects::github::GitHub;
+use rift_core::projects::github::{GitHub, Trouble};
 use rift_core::projects::index::Index;
+use rift_core::projects::shared::{merge, unpack};
 
 /// Says why it waits.
 struct Log;
@@ -31,7 +35,16 @@ async fn main() {
     let token = std::env::var("GITHUB_TOKEN").unwrap_or_default();
     let github = GitHub::new(Arc::new(Https::default()), token);
     let mut index = Index::open(&path).expect("the index opens");
-    let began = std::time::Instant::now();
+    if let Some(published) = std::env::args().nth(2).filter(|p| !p.is_empty())
+        && index.seen().expect("the index is readable").is_empty()
+        && let Ok(packed) = std::fs::read(published)
+    {
+        match unpack(&packed).and_then(|known| merge(&mut index, &known)) {
+            Ok(count) => println!("Starting with {count} published projects"),
+            Err(why) => println!("Starting with nothing: {why}"),
+        }
+    }
+    let began = Instant::now();
     let mut last = Tally::default();
     let mut said = began;
     let mut report = |tally: &Tally| {
@@ -41,12 +54,20 @@ async fn main() {
         {
             println!("{:>5} s  {tally:?}", began.elapsed().as_secs());
             last = tally.clone();
-            said = std::time::Instant::now();
+            said = Instant::now();
         }
         true
     };
-    let mut run = Run::new(&github, &mut index, &mut report).expect("the index is readable");
-    let outcome = run.everywhere().await;
-    let tally = run.tally.clone();
-    println!("{:>5} s  {tally:?} {outcome:?}", began.elapsed().as_secs());
+    loop {
+        let mut run = Run::new(&github, &mut index, &mut report).expect("the index is readable");
+        let outcome = run.everywhere().await;
+        let tally = run.tally.clone();
+        println!("{:>5} s  {tally:?} {outcome:?}", began.elapsed().as_secs());
+        match outcome {
+            Ok(_) => return,
+            Err(Trouble::SignIn) => std::process::exit(1),
+            // What was found is kept, and the next round goes on from there.
+            Err(_) => tokio::time::sleep(Duration::from_secs(120)).await,
+        }
+    }
 }
