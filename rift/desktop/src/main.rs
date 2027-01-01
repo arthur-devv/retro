@@ -6,6 +6,7 @@ mod bindings;
 mod cli;
 mod commands;
 mod gamepad;
+mod menu;
 mod window;
 
 use std::path::PathBuf;

@@ -73,7 +73,7 @@ function Places({ onFound }: { onFound: (found: FoundGames) => void }) {
 }
 
 /** What Home shows before there are any games. */
-export function Welcome({ onFound }: { onFound: (found: FoundGames) => void }) {
+export function Welcome({ onFound, onPc }: { onFound: (found: FoundGames) => void; onPc: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const error = useRift((s) => s.error);
   const fresh = useRift((s) => s.library === "new");
@@ -92,6 +92,10 @@ export function Welcome({ onFound }: { onFound: (found: FoundGames) => void }) {
           {!fresh && error && <p className="mt-8 text-bad">{error}</p>}
         </header>
         <Places onFound={onFound} />
+        <div>
+          <p className="mb-10 text-mid">Or start with a game that runs on this computer without an emulator.</p>
+          <PillButton onClick={onPc}>Add a PC game…</PillButton>
+        </div>
         <p className="text-small text-dim">Your files stay where they are. Rift does not include games.</p>
       </div>
     </div>

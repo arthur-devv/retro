@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use ts_rs::TS;
 
+use crate::library::OwnGame;
 use crate::native::{NativeVersion, Runner};
 use crate::performance::Performance;
 use crate::state_file::{self, Object};
@@ -79,6 +80,17 @@ const MIGRATIONS: &[&str] = &[
         size        INTEGER NOT NULL,
         modified    INTEGER NOT NULL,
         fingerprint TEXT NOT NULL
+    ) WITHOUT ROWID;
+",
+    "
+    CREATE TABLE own_games (
+        id    TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        added INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    CREATE TABLE discs (
+        game_id TEXT PRIMARY KEY,
+        label   TEXT NOT NULL
     ) WITHOUT ROWID;
 ",
 ];
@@ -646,21 +658,64 @@ impl Store {
         Ok(rows.collect::<std::result::Result<_, _>>()?)
     }
 
-    pub fn add_native(&mut self, version: &NativeVersion) -> Result<i64> {
-        self.db.execute(
-            "INSERT INTO native_versions (game_id, name, program, arguments, runner, proton, port)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![
-                version.game,
-                version.name,
-                version.program,
-                serde_json::to_string(&version.arguments).expect("plain data"),
-                version.runner.key(),
-                version.proton,
-                version.port,
-            ],
+    // ── games you added yourself ─────────────────────────────────────
+
+    pub fn own_games(&self) -> Result<Vec<OwnGame>> {
+        let mut query = self
+            .db
+            .prepare("SELECT id, title, added FROM own_games ORDER BY added, id")?;
+        let rows = query.query_map([], |r| {
+            Ok(OwnGame {
+                id: r.get(0)?,
+                title: r.get(1)?,
+                added: r.get(2)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Both or neither: a game without a version could not be played.
+    pub fn add_own(&mut self, game: &OwnGame, version: &NativeVersion) -> Result<()> {
+        let change = self.db.transaction()?;
+        change.execute(
+            "INSERT INTO own_games (id, title, added) VALUES (?1, ?2, ?3)",
+            params![game.id, game.title, game.added],
         )?;
-        Ok(self.db.last_insert_rowid())
+        insert_native(&change, version)?;
+        Ok(change.commit()?)
+    }
+
+    pub fn rename_own(&mut self, id: &str, title: &str) -> Result<()> {
+        self.db
+            .execute("UPDATE own_games SET title = ?2 WHERE id = ?1", [id, title])?;
+        Ok(())
+    }
+
+    pub fn remove_own(&mut self, id: &str) -> Result<()> {
+        let change = self.db.transaction()?;
+        change.execute("DELETE FROM native_versions WHERE game_id = ?1", [id])?;
+        change.execute("DELETE FROM own_games WHERE id = ?1", [id])?;
+        Ok(change.commit()?)
+    }
+
+    /// The disc a game was last started with.
+    pub fn disc(&self, game: &str) -> Result<Option<String>> {
+        let mut query = self
+            .db
+            .prepare("SELECT label FROM discs WHERE game_id = ?1")?;
+        Ok(query.query_row([game], |r| r.get(0)).optional()?)
+    }
+
+    pub fn set_disc(&mut self, game: &str, label: &str) -> Result<()> {
+        self.db.execute(
+            "REPLACE INTO discs (game_id, label) VALUES (?1, ?2)",
+            [game, label],
+        )?;
+        Ok(())
+    }
+
+    pub fn add_native(&mut self, version: &NativeVersion) -> Result<i64> {
+        insert_native(&self.db, version)
     }
 
     /// Forgets the link only. The program and its saves are not Rift's.
@@ -695,6 +750,23 @@ impl Store {
         };
         Ok(())
     }
+}
+
+fn insert_native(db: &Connection, version: &NativeVersion) -> Result<i64> {
+    db.execute(
+        "INSERT INTO native_versions (game_id, name, program, arguments, runner, proton, port)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![
+            version.game,
+            version.name,
+            version.program,
+            serde_json::to_string(&version.arguments).expect("plain data"),
+            version.runner.key(),
+            version.proton,
+            version.port,
+        ],
+    )?;
+    Ok(db.last_insert_rowid())
 }
 
 fn native_version(row: &Row) -> rusqlite::Result<NativeVersion> {

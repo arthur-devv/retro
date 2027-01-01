@@ -13,6 +13,7 @@ import { ConsoleMark, statusTint, StatusMark } from "./marks";
 import { AddNative } from "./AddNative";
 import { CoverPicker } from "./CoverPicker";
 import { Poster } from "./Poster";
+import { OwnSheet } from "./Own";
 import { SavesSheet } from "./Saves";
 import { useGlide } from "./scroll";
 import { useDownloads } from "./Discover";
@@ -60,12 +61,14 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
   const [adding, setAdding] = useState(false);
   const [covering, setCovering] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [image, setImage] = useState(-1);
 
   const media = details
     ? [...(details.hasBox ? ["box"] : []), ...Array.from({ length: details.screenshots }, (_, i) => `shot/${i}`)]
     : [];
   const play = () => (running ? onStop() : void ipc.launch(game.id));
+  const chooseDisc = (disc: number) => void ipc.setDisc(game.id, disc).then(reload, (why) => toast(String(why)));
   const prefer = (option: string) =>
     ipc.setPreferred(game.id, option).then(reload, (why) => toast(String(why)));
 
@@ -131,7 +134,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
               <div className="relative mt-22 flex items-center gap-10">
                 <PlayButton running={!!running} stopping={running?.stopping ?? false} onClick={play} />
                 {details && (
-                  <Method details={details} open={menu} onOpen={setMenu} onPick={prefer} onAdd={() => setAdding(true)} onRemoved={reload} ports={ports} onPort={(port) => onNative(port, game.id)} found={found?.total ?? 0} onDiscover={() => props.onDiscover(game.id)} onSaves={() => setSaving(true)} />
+                  <Method details={details} open={menu} onOpen={setMenu} onPick={prefer} onAdd={() => setAdding(true)} onRemoved={reload} ports={ports} onPort={(port) => onNative(port, game.id)} found={found?.total ?? 0} onDiscover={() => props.onDiscover(game.id)} onSaves={() => setSaving(true)} own={game.own} onEdit={() => setEditing(true)} onDisc={chooseDisc} />
                 )}
                 <button
                   aria-label={game.favorite ? "Remove from favourites" : "Add to favourites"}
@@ -149,8 +152,33 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
                     Saves
                   </button>
                 )}
+                {game.own && (
+                  <button
+                    onClick={() => setEditing(true)}
+                    className="h-42 rounded-button border border-stroke bg-surface-soft px-14 text-small text-mid transition-colors hover:bg-surface-up hover:text-text"
+                  >
+                    Edit
+                  </button>
+                )}
               </div>
               {details && !running && <Problem option={details.options.find((o) => o.key === details.preferred)} />}
+
+              {details && details.discs.length > 1 && (
+                <div className="mt-14 flex flex-wrap items-center gap-6" role="radiogroup" aria-label="Disc">
+                  {details.discs.map((label, disc) => (
+                    <button
+                      key={label}
+                      role="radio"
+                      aria-checked={disc === details.disc}
+                      onClick={() => chooseDisc(disc)}
+                      className={`h-30 rounded-full border px-12 text-small transition-colors ${disc === details.disc ? "border-accent bg-accent/16 font-semibold" : "border-stroke text-mid hover:bg-surface-up"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  <span className="ml-6 text-small text-dim">Play starts this disc</span>
+                </div>
+              )}
 
               {best && <BestNative game={game.id} project={best} onOpen={() => props.onProject(best, game.id)} />}
 
@@ -217,6 +245,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
         <Lightbox game={game} media={media} at={image} onMove={setImage} onClose={() => setImage(-1)} />
       )}
       {covering && <CoverPicker game={game} canReset={details?.ownCover ?? false} onClose={() => setCovering(false)} />}
+      {editing && <OwnSheet game={game} onClose={() => setEditing(false)} onRemoved={onClose} />}
       {saving && <SavesSheet game={game} onClose={() => setSaving(false)} />}
       {adding && details && (
         <AddNative
@@ -284,6 +313,10 @@ function Method(props: {
   found: number;
   onDiscover: () => void;
   onSaves: () => void;
+  /** You added it: there is no game to find other versions of. */
+  own: boolean;
+  onEdit: () => void;
+  onDisc: (disc: number) => void;
 }) {
   const { details, open, onOpen, onPick, onAdd, onRemoved } = props;
   const chosen = details.options.find((o) => o.key === details.preferred) ?? details.options[0]!;
@@ -316,6 +349,12 @@ function Method(props: {
               detail: o.problem || o.detail,
               note: kind(o),
             })),
+            ...(details.discs.length > 1
+              ? details.discs.flatMap((label, disc) =>
+                  disc === details.disc ? [] : [{ key: `disc:${disc}`, label: `Change to ${label}`, mark: <Icon name="next" className="size-15 text-mid" /> }],
+                )
+              : []),
+            ...(props.own ? [{ key: "edit", label: "Rename or remove…", mark: <Icon name="settings" className="size-15 text-mid" /> }] : []),
             ...props.ports
               .filter((p) => p.guided)
               .map((p) => ({
@@ -324,21 +363,23 @@ function Method(props: {
                 detail: p.busy ? p.statusText : undefined,
                 mark: <Icon name={linked.includes(p.id) ? "settings" : "add"} className="size-15 text-mid" />,
               })),
-            {
+            ...(props.own ? [] : [{
               key: "discover",
               label: "Find native versions…",
               detail: props.found ? `${plural(props.found, "project", "projects")} on GitHub` : undefined,
               mark: <Icon name="search" className="size-15 text-mid" />,
-            },
-            { key: "add", label: "Link one you installed…", mark: <Icon name="add" className="size-15 text-mid" /> },
+            }]),
+            { key: "add", label: props.own ? "Link another version…" : "Link one you installed…", mark: <Icon name="add" className="size-15 text-mid" /> },
             ...(details.emulator ? [{ key: "saves", label: "Saves and backups…", detail: `Of ${details.emulator}`, mark: <Icon name="download" className="size-15 text-mid" /> }] : []),
-            ...(version && !version.port ? [{ key: "remove", label: `Unlink ${version.name}`, mark: <Icon name="close" className="size-15 text-mid" /> }] : []),
+            ...(version && !version.port && !(props.own && details.options.length < 2) ? [{ key: "remove", label: `Unlink ${version.name}`, mark: <Icon name="close" className="size-15 text-mid" /> }] : []),
           ]}
           onPick={(key) => {
             onOpen(false);
             if (key.startsWith("port:")) props.onPort(key.slice(5));
             else if (key === "discover") props.onDiscover();
             else if (key === "saves") props.onSaves();
+            else if (key === "edit") props.onEdit();
+            else if (key.startsWith("disc:")) props.onDisc(Number(key.slice(5)));
             else if (key === "add") onAdd();
             else if (key === "remove") {
               ipc.removeNative(version!.id).then(
@@ -381,7 +422,7 @@ function Figures({ game, details }: { game: Game; details: GameDetails | null })
       <Fact icon="calendar" name="Last played">
         {lastPlayed(game.lastPlayed) || "Never"}
       </Fact>
-      {details && (
+      {details && !game.own && (
         <Fact icon="games" name={details.emulator ? `Runs on ${details.emulator}` : "Emulation"}>
           <span className={`flex items-center gap-12 ${rating?.tint ?? "text-dim"}`}>
             {rating?.label ?? "Not rated"}
@@ -450,7 +491,7 @@ function Duration({ game, onDone }: { game: Game; onDone: () => void }) {
 function About({ game, details, console, wide }: { game: Game; details: GameDetails; console: string; wide: boolean }) {
   const facts = [
     ["Released", released(details)],
-    ["Console", console],
+    ["Console", game.own ? "" : console],
     ["Version", game.version],
     ["Developer", details.developer],
     ["Publisher", details.publisher],
@@ -458,6 +499,7 @@ function About({ game, details, console, wide }: { game: Game; details: GameDeta
     ["Players", details.players > 1 ? String(details.players) : ""],
     ["Times played", game.playCount > 0 ? String(game.playCount) : ""],
   ].filter(([, value]) => value);
+  if (!facts.length && !details.description) return null;
   return (
     <div className="mt-24 rounded-panel border border-stroke-soft bg-surface-soft p-20">
       {details.description && <p className="mb-16 max-w-640 leading-[1.5] whitespace-pre-line text-mid select-text">{details.description}</p>}

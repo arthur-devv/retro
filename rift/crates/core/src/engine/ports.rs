@@ -10,6 +10,7 @@ use md5::{Digest, Md5};
 use serde::Serialize;
 use ts_rs::TS;
 
+use super::own::is_own;
 use super::{Engine, Event, modified, option_key, parse_option, played_with};
 use crate::emulators::installation::{locate, resolve};
 use crate::emulators::manager::Action;
@@ -249,14 +250,27 @@ impl Engine {
             .store
             .versions_of_port(id)
             .map_err(|e| e.to_string())?;
-        let mut games = Vec::new();
+        let (mut games, mut own) = (Vec::new(), false);
         for version in versions {
             let removed = state.store.remove_native(version.id);
             removed.map_err(|e| e.to_string())?;
+            let left = state.store.native_versions(&version.game);
+            if is_own(&version.game) && left.is_ok_and(|v| v.is_empty()) {
+                // It was nothing but this project.
+                let removed = state.store.remove_own(&version.game);
+                removed.map_err(|e| e.to_string())?;
+                own = true;
+            }
             games.extend(self.current(&state, &version.game));
+        }
+        if own {
+            state.show_own();
         }
         drop(state);
         self.emit(Event::GamesChanged { games });
+        if own {
+            self.emit(Event::LibraryChanged);
+        }
         Ok(())
     }
 

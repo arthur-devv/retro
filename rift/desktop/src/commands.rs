@@ -8,7 +8,7 @@ use rift_core::Engine;
 use rift_core::catalogue::{Collections, Decision, ReleaseQuery, Releases};
 use rift_core::emulators::manager::{Action, Plan, Wish};
 use rift_core::emulators::registry::Source;
-use rift_core::engine::{GameDetails, GameSaves, LostGame, PortDetails, Snapshot};
+use rift_core::engine::{ConsoleSetup, GameDetails, GameSaves, LostGame, PortDetails, Snapshot};
 use rift_core::hardware::Hardware;
 use rift_core::iidb::ArtKind;
 use rift_core::native::{NativeVersion, Runner, WindowsRunner};
@@ -22,10 +22,11 @@ use rift_core::query::GameQuery;
 use rift_core::setup::{FoundGames, GamesPlace};
 use rift_core::store::Status;
 use serde_json::{Map, Value};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::gamepad::Buttons;
+use crate::menu::AppMenu;
 
 type Rift<'a> = State<'a, Arc<Engine>>;
 
@@ -100,6 +101,42 @@ pub fn add_games(rift: Rift, skip: Vec<String>) -> Result<(), String> {
     rift.add_games(&skip)
 }
 
+/// How each console of a folder library is set up.
+#[tauri::command(async)]
+pub fn console_setups(rift: Rift) -> Vec<ConsoleSetup> {
+    rift.console_setups()
+}
+
+/// Asks for the folder itself. False when none was chosen.
+#[tauri::command(async)]
+pub fn move_console(app: AppHandle, rift: Rift, console: String) -> Result<bool, String> {
+    let dialog = app
+        .dialog()
+        .file()
+        .set_title("Choose the folder of its games");
+    let Some(folder) = dialog.blocking_pick_folder() else {
+        return Ok(false);
+    };
+    let folder = folder.into_path().map_err(|e| e.to_string())?;
+    rift.move_console(&console, &folder).map(|()| true)
+}
+
+/// Without a program, the emulator Rift has for it plays it again.
+#[tauri::command(async)]
+pub fn set_console_program(
+    rift: Rift,
+    console: String,
+    program: String,
+    arguments: String,
+) -> Result<(), String> {
+    rift.set_console_program(&console, &program, &arguments)
+}
+
+#[tauri::command(async)]
+pub fn remove_console(rift: Rift, console: String) -> Result<(), String> {
+    rift.remove_console(&console)
+}
+
 #[tauri::command(async)]
 pub fn launch(rift: Rift, game: String, option: Option<String>, anyway: bool) {
     rift.launch(&game, option.as_deref(), anyway);
@@ -154,6 +191,53 @@ pub fn add_native(
     })
 }
 
+/// A game without a ROM. Returns its ID.
+#[tauri::command(async)]
+pub fn add_own(
+    rift: Rift,
+    title: String,
+    program: String,
+    arguments: String,
+    runner: Runner,
+    proton: String,
+) -> Result<String, String> {
+    let arguments =
+        rift_core::launch::tokenize(&arguments).ok_or("The options have an unfinished quote.")?;
+    let version = NativeVersion {
+        id: 0,
+        game: String::new(),
+        name: String::new(),
+        program,
+        arguments,
+        runner,
+        proton,
+        port: String::new(),
+    };
+    rift.add_own(&title, version)
+}
+
+#[tauri::command(async)]
+pub fn rename_own(rift: Rift, game: String, title: String) -> Result<(), String> {
+    rift.rename_own(&game, &title)
+}
+
+#[tauri::command(async)]
+pub fn remove_own(rift: Rift, game: String) -> Result<(), String> {
+    rift.remove_own(&game)
+}
+
+/// Put an installed project on the shelf that plays none of your games.
+#[tauri::command(async)]
+pub fn add_project(rift: Rift, id: String, title: String) -> Result<String, String> {
+    let installed = rift.projects().installed(&id);
+    rift.add_project(&installed.ok_or("It is not installed.")?, &title)
+}
+
+#[tauri::command(async)]
+pub fn set_disc(rift: Rift, game: String, disc: usize) -> Result<(), String> {
+    rift.set_disc(&game, disc)
+}
+
 #[tauri::command(async)]
 pub fn remove_native(rift: Rift, id: i64) -> Result<(), String> {
     rift.remove_native(id)
@@ -182,6 +266,38 @@ const PAGES: [&str; 6] = [
     "https://www.steamgriddb.com/profile/preferences/api",
     "https://iidb.iisu.network/",
 ];
+
+/// Whether Rift is in the application menu, or nothing when it cannot be.
+#[tauri::command(async)]
+pub fn app_menu(menu: State<AppMenu>) -> Option<bool> {
+    menu.shown()
+}
+
+#[tauri::command(async)]
+pub fn set_app_menu(menu: State<AppMenu>, on: bool) -> Result<(), String> {
+    menu.show(on)
+}
+
+/// Fill the screen or not, or the other way round. Returns what it is now.
+#[tauri::command(async)]
+pub fn fill_screen(app: AppHandle, on: Option<bool>) -> Result<bool, String> {
+    let window = app
+        .get_webview_window("main")
+        .ok_or("There is no window.")?;
+    let now = window.is_fullscreen().map_err(|e| e.to_string())?;
+    let on = on.unwrap_or(!now);
+    window.set_fullscreen(on).map_err(|e| e.to_string())?;
+    Ok(on)
+}
+
+/// As the button of the window does, which waits for a game to end.
+#[tauri::command(async)]
+pub fn quit(app: AppHandle) -> Result<(), String> {
+    let window = app
+        .get_webview_window("main")
+        .ok_or("There is no window.")?;
+    window.close().map_err(|e| e.to_string())
+}
 
 /// For the interface, which may copy only after a click of the mouse.
 #[tauri::command]

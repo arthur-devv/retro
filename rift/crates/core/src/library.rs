@@ -99,7 +99,10 @@ pub struct Game {
     pub players: u32,
     pub release: String,
     pub release_year: i32,
+    /// For a game on several discs, the first.
     pub file: PathBuf,
+    /// All of them, in order. Empty for a game with one.
+    pub discs: Vec<Disc>,
     pub tags: Vec<String>,
     /// Another game on the same console has the same title.
     pub ambiguous: bool,
@@ -120,6 +123,26 @@ impl Game {
     pub fn version(&self) -> String {
         self.tags.join(" · ")
     }
+}
+
+/// Where games you add yourself are. No configuration can name a console so.
+pub const OWN_CONSOLE: &str = "rift:pc";
+/// What their IDs begin with.
+pub const OWN: &str = "own:";
+
+/// A game you added yourself. How it starts is one of its native versions.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OwnGame {
+    pub id: String,
+    pub title: String,
+    pub added: i64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Disc {
+    /// As in its file name, such as "Disc 2".
+    pub label: String,
+    pub file: PathBuf,
 }
 
 #[derive(Debug, Default)]
@@ -173,6 +196,35 @@ impl Library {
                     || g.file.file_stem().is_some_and(|n| n == query)
             })
             .collect()
+    }
+
+    /// Show the games you added yourself, instead of those shown before.
+    pub(crate) fn set_own(&mut self, own: Vec<OwnGame>) {
+        self.consoles.retain(|c| c.short_name != OWN_CONSOLE);
+        self.games.retain(|g| g.console != OWN_CONSOLE);
+        if !own.is_empty() {
+            self.consoles.push(Console {
+                short_name: OWN_CONSOLE.into(),
+                name: "PC Games".into(),
+                abbr: "PC".into(),
+                order: i32::MAX,
+                count: own.len() as u32,
+                ..Default::default()
+            });
+        }
+        self.games.extend(own.into_iter().map(|g| Game {
+            id: g.id,
+            sort_by: titles::sort_title(&g.title),
+            title: g.title,
+            added: g.added,
+            players: 1,
+            console: OWN_CONSOLE.into(),
+            ..Default::default()
+        }));
+        self.index.clear();
+        for (i, game) in self.games.iter().enumerate() {
+            self.index.insert(game.id.clone(), i);
+        }
     }
 
     fn finish(&mut self) -> Result<(), String> {
@@ -557,6 +609,86 @@ pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// The files a playlist names, which are played through it.
+fn playlist(file: &Path) -> Vec<PathBuf> {
+    let text = read_limited(file, 64 * 1024).unwrap_or_default();
+    let text = String::from_utf8_lossy(&text).into_owned();
+    let folder = file.parent().unwrap_or(Path::new("/"));
+    let lines = text.trim_start_matches('\u{feff}').lines().map(str::trim);
+    let lines = lines.filter(|l| !l.is_empty() && !l.starts_with('#'));
+    lines
+        .map(|line| clean_path(&folder.join(line.replace('\\', "/"))))
+        .collect()
+}
+
+/// One game for all the discs it came on. Only what differs in nothing but
+/// the number of the disc belongs together.
+fn join_discs(mut games: Vec<Game>) -> Vec<Game> {
+    let lists = games.iter().filter(|g| suffix(&g.file) == "m3u");
+    let listed: HashSet<PathBuf> = lists.flat_map(|g| playlist(&g.file)).collect();
+    games.retain(|g| !listed.contains(&g.file) || suffix(&g.file) == "m3u");
+
+    let mut sets = HashMap::<_, Vec<(u32, usize)>>::new();
+    for (i, game) in games.iter().enumerate() {
+        let Some((at, number)) = game
+            .tags
+            .iter()
+            .enumerate()
+            .find_map(|(at, tag)| Some((at, titles::disc(tag)?)))
+        else {
+            continue;
+        };
+        let mut others = game.tags.clone();
+        others.remove(at);
+        // Some sets have a folder for each disc.
+        let folder = game.file.parent().unwrap_or(Path::new("/"));
+        let named = folder.file_name().unwrap_or_default().to_string_lossy();
+        let own = titles::without_disc(&named) != named;
+        let folder = folder.parent().filter(|_| own).unwrap_or(folder);
+        let key = (
+            folder.to_owned(),
+            game.title.to_lowercase(),
+            others,
+            suffix(&game.file),
+        );
+        sets.entry(key).or_default().push((number, i));
+    }
+    let mut dropped = HashSet::new();
+    for ((_, _, others, _), mut discs) in sets {
+        discs.sort_unstable();
+        let twice = discs.windows(2).any(|pair| pair[0].0 == pair[1].0);
+        if discs.len() < 2 || twice {
+            continue;
+        }
+        let label = |g: &Game| {
+            let mut tags = g.tags.iter();
+            tags.find(|t| titles::disc(t).is_some()).cloned()
+        };
+        let all = discs.iter().map(|&(_, i)| Disc {
+            label: label(&games[i]).unwrap_or_default(),
+            file: games[i].file.clone(),
+        });
+        let all: Vec<_> = all.collect();
+        let pictures =
+            |of: fn(&Game) -> Option<PathBuf>| discs.iter().find_map(|&(_, i)| of(&games[i]));
+        let cover = pictures(|g| g.assets.box_front.clone());
+        let shot = pictures(|g| g.assets.screenshots.first().cloned());
+        let first = discs[0].1;
+        dropped.extend(discs[1..].iter().map(|&(_, i)| i));
+        let game = &mut games[first];
+        game.assets.box_front = cover;
+        game.assets.screenshots = shot.into_iter().collect();
+        game.discs = all;
+        game.tags = others;
+    }
+    let mut at = 0;
+    games.retain(|_| {
+        at += 1;
+        !dropped.contains(&(at - 1))
+    });
+    games
+}
+
 /// Images by lower-case base name. PNG wins when a pack has both.
 type Images = HashMap<String, PathBuf>;
 
@@ -699,6 +831,16 @@ fn scan(path: &Path, previous: &HashMap<String, Arc<titles::Clean>>) -> Result<L
             }
         };
 
+        let join = match system.get("discs").map(|d| d.as_str()) {
+            None | Some(Some("join")) => clean,
+            Some(Some("separate")) => false,
+            _ => {
+                return Err(format!(
+                    "System '{id}' has an invalid discs setting. Use \"join\" or \"separate\"."
+                ));
+            }
+        };
+
         let root = clean_path(&config_dir.join(&directory));
         // A drive that is not connected must not take the other consoles along.
         let problem = match fs::read_dir(&root) {
@@ -756,7 +898,7 @@ fn scan(path: &Path, previous: &HashMap<String, Arc<titles::Clean>>) -> Result<L
         }
         files.sort_by(|a, b| a.path().as_os_str().cmp(b.path().as_os_str()));
 
-        let mut covered = 0;
+        let mut games = Vec::new();
         for entry in &files {
             let file = entry.path();
             let base = game_name(file);
@@ -790,6 +932,8 @@ fn scan(path: &Path, previous: &HashMap<String, Arc<titles::Clean>>) -> Result<L
                         .cloned()
                         .unwrap_or_else(|| Arc::new(titles::from_file_name(&base)))
                 });
+                let all = titles::without_disc(&base);
+                names.extend([titles::thumbnail_name(&all), all]);
                 names.extend([c.title.clone(), titles::thumbnail_name(&c.title)]);
                 (game.title, game.sort_by, game.tags) =
                     (c.title.clone(), c.sort_title.clone(), c.tags.clone());
@@ -797,9 +941,14 @@ fn scan(path: &Path, previous: &HashMap<String, Arc<titles::Clean>>) -> Result<L
             let own = beside.get(file.parent().unwrap_or(&root));
             game.assets.box_front = find_image(own.into_iter().chain(&covers), &names);
             game.assets.screenshots = find_image(&shots, &names).into_iter().collect();
-            covered += u32::from(game.assets.box_front.is_some());
-            library.games.push(game);
+            games.push(game);
         }
+        if join {
+            games = join_discs(games);
+        }
+        let covered = games.iter().filter(|g| g.assets.box_front.is_some());
+        let (covers, count) = (covered.count() as u32, games.len() as u32);
+        library.games.append(&mut games);
 
         let abbr = system["abbr"].as_str().map_or_else(
             || id.chars().take(4).collect::<String>().to_uppercase(),
@@ -811,11 +960,11 @@ fn scan(path: &Path, previous: &HashMap<String, Arc<titles::Clean>>) -> Result<L
             brand: text(system, "brand"),
             year: system["year"].as_u64().unwrap_or(0).min(9999) as u32,
             order: library.consoles.len() as i32,
-            count: files.len() as u32,
+            count,
             directory: root,
             program: player.program,
             emulator: player.managed,
-            covers: covered,
+            covers,
             short_name: id,
             problem,
             ..Default::default()
@@ -823,4 +972,93 @@ fn scan(path: &Path, previous: &HashMap<String, Arc<titles::Clean>>) -> Result<L
     }
     library.names = Arc::new(parsed);
     Ok(library)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shelf(files: &[(&str, &str)], discs: &str) -> Vec<(String, String, usize)> {
+        let dir = tempfile::tempdir().unwrap();
+        let roms = dir.path().join("roms");
+        for (name, text) in files {
+            let file = roms.join(name);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        }
+        let config = dir.path().join("library.json");
+        let system = serde_json::json!({
+            "id": "ps1", "name": "PlayStation", "directory": roms,
+            "extensions": ["cue", "chd", "m3u"], "discs": discs,
+        });
+        let text = serde_json::json!({ "systems": [system] }).to_string();
+        fs::write(&config, text).unwrap();
+        let library = Library::load(&Source::Config(config)).unwrap();
+        assert_eq!(library.consoles[0].count as usize, library.games.len());
+        let games = library.games.iter();
+        let mut games: Vec<_> = games
+            .map(|g| (g.title.clone(), g.version(), g.discs.len()))
+            .collect();
+        games.sort();
+        games
+    }
+
+    fn is(title: &str, version: &str, discs: usize) -> (String, String, usize) {
+        (title.into(), version.into(), discs)
+    }
+
+    #[test]
+    fn joins_the_discs_of_one_game() {
+        let files = [
+            ("A (USA) (Disc 1).chd", ""),
+            ("A (USA) (Disc 2).chd", ""),
+            ("A (USA) (Disc 10).chd", ""),
+            // Another region, kind of file or revision is another copy.
+            ("A (Japan) (Disc 1).chd", ""),
+            ("A (USA) (Disc 1).cue", ""),
+            ("A (USA) (Disc 3) (Rev 1).chd", ""),
+            // A folder for each disc, without the first.
+            ("B (Disc B)/B (Disc B).cue", ""),
+            ("B (Disc C)/B (Disc C).cue", ""),
+            ("Discworld (Europe).cue", ""),
+        ];
+        assert_eq!(
+            shelf(&files, "join"),
+            [
+                is("A", "Japan · Disc 1", 0),
+                is("A", "USA", 3),
+                is("A", "USA · Disc 1", 0),
+                is("A", "USA · Disc 3 · Rev 1", 0),
+                is("B", "", 2),
+                is("Discworld", "Europe", 0),
+            ]
+        );
+        assert_eq!(shelf(&files, "separate").len(), files.len());
+    }
+
+    #[test]
+    fn a_playlist_stands_for_its_discs() {
+        let files = [
+            ("A (Disc 1).chd", ""),
+            ("A (Disc 2).chd", ""),
+            (
+                "A.m3u",
+                "\u{feff}#EXTM3U\r\nA (Disc 1).chd\r\n./A (Disc 2).chd\r\n",
+            ),
+            ("B.chd", ""),
+        ];
+        assert_eq!(shelf(&files, "join"), [is("A", "", 0), is("B", "", 0)]);
+        assert_eq!(shelf(&files, "separate").len(), 4);
+    }
+
+    #[test]
+    fn a_title_without_brackets_is_never_a_disc() {
+        assert_eq!(titles::disc("Disc 2 of 3"), Some(2));
+        assert_eq!(titles::disc("disk b"), Some(2));
+        assert_eq!(titles::disc("Disc 1 Extras"), None);
+        assert_eq!(
+            titles::without_disc("Disc 2 (USA) (Disc 2)"),
+            "Disc 2 (USA)"
+        );
+    }
 }

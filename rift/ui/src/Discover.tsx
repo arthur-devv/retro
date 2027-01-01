@@ -242,7 +242,8 @@ export async function playProject(p: ProjectRow): Promise<boolean> {
     if (option) await ipc.launch(game, option.key);
     return !!option;
   }
-  if (!game) await ipc.launch(`project:${p.id}`);
+  // On the shelf it counts how long you play.
+  if (!game) await ipc.launch((await ipc.projectDetails(p.id, ""))?.shelf || `project:${p.id}`);
   else {
     const option = (await ipc.projectDetails(p.id, game))?.option;
     if (!option) return false;
@@ -390,7 +391,7 @@ function Details(props: {
       () => ipc.installProject(p.id, system, chosen).catch(complain),
     );
   const backups = details?.backups ?? [];
-  const playing = running && (running.option === details?.option || running.game === port);
+  const playing = running && (running.option === details?.option || running.game === port || running.game === details?.shelf);
   const can = details && p.installed && !p.port && !busy;
   const settings = details?.settings.filter((s) => advanced || !s.advanced) ?? [];
   const groups = [...new Set(settings.map((s) => s.group))];
@@ -465,7 +466,7 @@ function Details(props: {
           <PillButton
             primary
             onClick={() => {
-              if (!chosen) return ipc.launch(port);
+              if (!chosen) return ipc.launch(details.shelf || port);
               if (details.option) return ipc.launch(chosen, details.option);
               return then(ipc.linkProject(p.id, chosen));
             }}
@@ -473,9 +474,18 @@ function Details(props: {
             {chosen && !details.option ? "Use for this game" : "Play"}
           </PillButton>
         )}
+        {can && !details.needsSetup && !chosen && !details.shelf && (
+          <PillButton
+            onClick={() =>
+              then(ipc.addProject(p.id, p.plays || p.title).then(() => toast(`${p.plays || p.title} is in your library`)))
+            }
+          >
+            Add to library
+          </PillButton>
+        )}
         {p.update && !p.port && !busy && <PillButton onClick={() => ipc.updateProject(p.id).catch(complain)}>Update</PillButton>}
         <PillButton onClick={() => ipc.openProjectPage(p.id).catch(complain)}>GitHub</PillButton>
-        {props.onGame && chosen && <PillButton onClick={() => props.onGame!(chosen)}>Open game page</PillButton>}
+        {props.onGame && (chosen || details?.shelf) && <PillButton onClick={() => props.onGame!(chosen || details!.shelf)}>Open game page</PillButton>}
         {can && (
           <PillButton
             onClick={() =>

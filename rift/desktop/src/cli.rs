@@ -47,6 +47,23 @@ pub struct Options {
     pub shot: Option<PathBuf>,
 }
 
+impl Options {
+    /// What to start Rift with again for the same library.
+    pub fn library_arguments(&self) -> Vec<String> {
+        let mut arguments = Vec::new();
+        for (name, path) in [("--library", &self.library), ("--config", &self.config)] {
+            if let Some(path) = path {
+                let path = std::path::absolute(path).unwrap_or_else(|_| path.clone());
+                arguments.extend([name.to_owned(), path.to_string_lossy().into_owned()]);
+            }
+        }
+        if self.trust_commands {
+            arguments.push("--trust-legacy-launch".into());
+        }
+        arguments
+    }
+}
+
 fn size(text: &str) -> Option<(u32, u32)> {
     let side = |s: &str| {
         s.parse()

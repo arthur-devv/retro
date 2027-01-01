@@ -590,3 +590,161 @@ async fn adds_the_games_of_a_folder() {
     s.id("Alpha");
     assert_eq!(s.engine.snapshot().games.len(), 3);
 }
+
+fn pc_game(program: &Path) -> NativeVersion {
+    NativeVersion {
+        id: 0,
+        game: String::new(),
+        name: String::new(),
+        program: program.to_string_lossy().into(),
+        arguments: vec!["--windowed".into()],
+        runner: Runner::Linux,
+        proton: String::new(),
+        port: String::new(),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_game_without_a_rom_is_one_like_the_others() {
+    let s = setup("exit 0");
+    let program = s.root.join("port");
+    script(
+        &program,
+        "echo \"$1\" > \"$(dirname \"$0\")/ran\"; sleep 5.2",
+    );
+    assert!(s.engine.add_own("  ", pc_game(&program)).is_err());
+    assert!(
+        s.engine
+            .add_own("X", pc_game(&s.root.join("none")))
+            .is_err()
+    );
+    let id = s.engine.add_own(" The  Port ", pc_game(&program)).unwrap();
+    assert_eq!(s.id("The Port"), id);
+    assert_eq!(
+        s.engine.snapshot().consoles.last().unwrap().name,
+        "PC Games"
+    );
+    let details = s.engine.details(&id).unwrap();
+    assert_eq!(details.options.len(), 1, "there is nothing to emulate");
+    assert_eq!(details.preferred, details.options[0].key);
+    assert!(s.engine.query(&GameQuery::default()).contains(&id));
+
+    s.engine.launch(&id, None, false);
+    s.closed().await;
+    assert_eq!(
+        fs::read_to_string(s.root.join("ran")).unwrap(),
+        "--windowed\n"
+    );
+    let view = |id: &str| {
+        let games = s.engine.snapshot().games;
+        games.into_iter().find(|g| g.id == id)
+    };
+    for _ in 0..100 {
+        if view(&id).unwrap().play_count == 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(view(&id).unwrap().play_time >= 5);
+
+    // It stays when the folders are read again, and under another name.
+    s.engine.refresh();
+    s.engine.rename_own(&id, "Port II").unwrap();
+    let game = view(&id).unwrap();
+    assert_eq!((game.title.as_str(), game.play_count), ("Port II", 1));
+    assert!(game.own && game.playable);
+
+    let only = details.options[0].version.as_ref().unwrap().id;
+    assert!(
+        s.engine.remove_native(only).is_err(),
+        "nothing would be left"
+    );
+    assert!(s.engine.remove_own(&s.id("Beta")).is_err());
+    s.engine.remove_own(&id).unwrap();
+    assert!(view(&id).is_none() && program.exists());
+    assert_eq!(s.engine.snapshot().consoles.len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn discs_are_one_game_that_starts_with_the_one_you_chose() {
+    let s = setup("basename \"$1\" >> \"$(dirname \"$0\")/played\"");
+    let roms = s.root.join("roms");
+    for name in [
+        "Saga (USA) (Disc 1).bin",
+        "Saga (USA) (Disc 2).bin",
+        "Saga (Europe) (Disc 1).bin",
+    ] {
+        fs::write(roms.join(name), "rom").unwrap();
+    }
+    s.engine.refresh();
+    let games = s.engine.snapshot().games;
+    let sagas: Vec<_> = games.iter().filter(|g| g.title == "Saga").collect();
+    let mut versions: Vec<_> = sagas.iter().map(|g| g.version.as_str()).collect();
+    versions.sort();
+    assert_eq!(versions, ["Europe · Disc 1", "USA"]);
+    let id = &sagas.iter().find(|g| g.version == "USA").unwrap().id;
+    let details = s.engine.details(id).unwrap();
+    assert_eq!(
+        (details.discs, details.disc),
+        (vec!["Disc 1".into(), "Disc 2".into()], 0)
+    );
+
+    s.engine.launch(id, None, false);
+    s.closed().await;
+    s.engine.set_disc(id, 1).unwrap();
+    assert!(s.engine.set_disc(id, 2).is_err());
+    assert_eq!(s.engine.details(id).unwrap().disc, 1);
+    s.engine.launch(id, None, false);
+    s.closed().await;
+    assert_eq!(
+        fs::read_to_string(s.root.join("played")).unwrap(),
+        "Saga (USA) (Disc 1).bin\nSaga (USA) (Disc 2).bin\n"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_console_can_be_changed_without_an_editor() {
+    let s = setup("exit 0");
+    let file = s.root.join("config/library.json");
+    state_file::update(&file, |l| drop(l.insert("mine".into(), json!("kept")))).unwrap();
+    let id = s.id("Beta");
+    s.engine.set_favorite(&id, true);
+    let setup = || s.engine.console_setups().remove(0);
+    assert_eq!(
+        (setup().games, setup().arguments.as_str()),
+        (2, "{file.path}")
+    );
+
+    // The same games in another place keep what you did with them.
+    fs::rename(s.root.join("roms"), s.root.join("moved here")).unwrap();
+    s.engine.refresh();
+    assert!(!setup().problem.is_empty());
+    s.engine
+        .move_console("test", &s.root.join("moved here"))
+        .unwrap();
+    assert_eq!(setup().problem, "");
+    assert_eq!(s.id("Beta"), id);
+    assert!(s.engine.snapshot().games.iter().any(|g| g.favorite));
+    assert!(s.engine.move_console("test", &s.root.join("none")).is_err());
+
+    let other = s.root.join("other");
+    script(&other, "exit 0");
+    let program = other.to_str().unwrap();
+    s.engine
+        .set_console_program("test", program, "-L 'a core'")
+        .unwrap();
+    assert_eq!(setup().program, program);
+    assert_eq!(setup().arguments, "-L 'a core' {file.path}");
+    assert!(s.engine.set_console_program("test", "/none", "").is_err());
+    assert!(s.engine.set_console_program("test", program, "'").is_err());
+    assert!(
+        s.engine.set_console_program("test", "", "").is_err(),
+        "Rift has none for this one"
+    );
+
+    s.engine.remove_console("test").unwrap();
+    assert!(s.engine.snapshot().games.is_empty());
+    assert!(s.root.join("moved here/Beta.bin").exists());
+    assert!(s.engine.remove_console("test").is_err());
+    assert_eq!(state_file::read(&file).unwrap()["mine"], "kept");
+}

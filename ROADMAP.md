@@ -5,13 +5,11 @@ Rift is in beta and focuses on reliable local libraries and launching games on L
 ## Now · Out of beta
 
 - Collect and fix reports from the [public beta](https://github.com/arthur-devv/rift/releases/tag/rift-v0.3.0), on Windows, Debian 13 and Arch Linux.
-- Back up emulator saves, the last thing on the [migration list](docs/ARCHITECTURE.md#audit).
 - [Test iiDB end to end](https://github.com/arthur-devv/rift/issues/3). Keep the experimental label until authenticated search, previews, download and restart have been checked with the live service.
 - [Test controller handoff](https://github.com/arthur-devv/rift/issues/4). Record physical controller results on Wayland and X11, including reconnects and return from an emulator.
 
 ## Next · Make setup editable in the app
 
-- Add and edit consoles from inside Rift, using the same checks as `rift --check`.
 - Raise the emulators that only [start](docs/EMULATORS.md#what-has-been-tested) to tested, with firmware and games their testers own.
 
 ## Later · Play inside Rift

@@ -16,6 +16,30 @@ Rift looks at these, in this order:
 
 Anything else is listed under **Not added yet**, where you can choose its console. A console has one folder in the library. If Rift says that games share a folder with other files of the same kind, give each console a folder of its own. Folders named `bios`, `firmware`, `saves`, `states`, `covers` or `screenshots` are not searched.
 
+### Changing a console
+
+**Settings → Game Library → Consoles** lists the consoles of your library. For each one you can:
+
+- **Choose the folder** again after you moved the games. They keep their progress.
+- **Use a program of your own** instead of the emulator Rift manages, such as RetroArch, and go back at any time. In the options, `{file.path}` stands for the game.
+- **Remove it from the library.** Its files, saves and progress stay.
+
+A library that another program exports is changed there.
+
+### PC games
+
+**Settings → Game Library → Add a PC game** adds a game that needs no ROM: choose its program, and Proton or Wine for a Windows program. It is listed under **PC Games**, with play time, status, favourite and cover like any other game, and works beside an imported library too. Each Windows game gets a Proton or Wine prefix of its own. **Edit** on its page renames it or takes it out of the library. Its files stay where they are.
+
+A project you installed from **Discover** that plays none of your games can be put there with **Add to library**, so that its play time counts.
+
+Rift measures how long the program you chose runs. A program that only hands over to another launcher, such as Steam, is counted until it closes itself.
+
+### Games on several discs
+
+Files that differ only in the number of the disc, such as `Saga (USA) (Disc 1).chd` and `Saga (USA) (Disc 2).chd`, are one game. Choose the disc on its page, or with **Play with** on a controller. Rift remembers it. Regions, revisions and file types are never mixed. If the emulator accepts `.m3u` playlists and you have one, the playlist is the game and its discs are not listed.
+
+The game has the progress of its first disc. What the other discs had is kept but not shown. To list every disc by itself again, add `"discs": "separate"` to the console in `library.json`.
+
 ### Setting it up by hand
 
 You can write the library file yourself, for example to use an emulator of your own. Rift adds to the same file and keeps what you wrote.
@@ -103,6 +127,7 @@ A checksum confirms that the download matches the published file. Review the aut
 | Cycle game grid sort modes | S | Left stick click |
 | Change the status on a game page | S | Left stick click |
 | Search with the on-screen keyboard | | Right stick click |
+| Fill the screen, or go back to a window | F11 | |
 | Change the cover on a game page | C, or right-click the cover | |
 | Larger or smaller covers | + / - | Y then LB for **Settings** |
 | Switch between Home, Library and Discover | Q / E | Left / right shoulder |
@@ -122,9 +147,9 @@ Select the gear at the top right or press the comma key. In Settings, **Q** / **
 
 | Category | What is there |
 | --- | --- |
-| General | Frame rate over games, and what this computer has |
+| General | Fullscreen, the application menu, quitting, frame rate over games, and what this computer has |
 | Appearance | Cover size and portrait covers |
-| Game Library | Sorting, refreshing, unavailable consoles, moved or renamed games, filters, collections and missing games |
+| Game Library | Sorting, refreshing, adding games, consoles and their emulators, unavailable consoles, moved or renamed games, filters, collections and missing games |
 | Emulation | Fullscreen play, save backups and your emulators |
 | Native Gaming | Native versions, Discover, your GitHub account, Proton and Wine |
 | Controllers | The connected controller and its buttons |

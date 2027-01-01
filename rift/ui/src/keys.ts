@@ -1,5 +1,6 @@
 // One path for the keyboard and the controller, which Rust turns into keys.
 import { useEffect, useRef } from "react";
+import { fillScreen } from "./ipc";
 import { current as typing, openTyping, typeFromKeyboard, typeFromPad } from "./typing";
 
 export interface Key {
@@ -80,6 +81,12 @@ export function pressFromPad(key: string) {
 export function listenToKeyboard() {
   addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
+    // Wherever you are, also while you type.
+    if (event.key === "F11") {
+      event.preventDefault();
+      if (!event.repeat) void fillScreen().catch(() => {});
+      return;
+    }
     if (typing()) {
       event.preventDefault();
       return typeFromKeyboard(event.key);

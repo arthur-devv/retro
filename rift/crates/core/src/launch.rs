@@ -32,17 +32,19 @@ impl Command {
     pub fn line(&self) -> String {
         let program = self.program.to_string_lossy();
         let words = std::iter::once(&*program).chain(self.arguments.iter().map(String::as_str));
-        let quoted = words.map(|word| {
-            let safe = |c: char| c.is_alphanumeric() || "-_=+,./:@%".contains(c);
-            if !word.is_empty() && word.chars().all(safe) {
-                word.to_owned()
-            } else if cfg!(windows) {
-                format!("\"{word}\"")
-            } else {
-                format!("'{}'", word.replace('\'', "'\\''"))
-            }
-        });
-        quoted.collect::<Vec<_>>().join(" ")
+        words.map(quoted).collect::<Vec<_>>().join(" ")
+    }
+}
+
+/// So that `tokenize` and a shell read it as one word.
+pub(crate) fn quoted(word: &str) -> String {
+    let safe = |c: char| c.is_alphanumeric() || "-_=+,./:@%{}".contains(c);
+    if !word.is_empty() && word.chars().all(safe) {
+        word.to_owned()
+    } else if cfg!(windows) {
+        format!("\"{word}\"")
+    } else {
+        format!("'{}'", word.replace('\'', "'\\''"))
     }
 }
 
