@@ -530,6 +530,10 @@ mod tests {
         let own = covers.own_path(id);
         assert_eq!(own.parent(), Some(&*dir.path().join("config/covers")));
         assert_eq!(image::open(&own).unwrap().to_rgb8(), pixels);
+        // Two in a row can get the same time on Windows.
+        let file = fs::File::options().write(true).open(&own).unwrap();
+        file.set_modified(UNIX_EPOCH).unwrap();
+        drop(file);
         let before = covers.version(&game);
         covers.write_own(id, &png).unwrap();
         assert_ne!(covers.version(&game), before);
