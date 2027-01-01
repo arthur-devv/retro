@@ -99,6 +99,8 @@ export const Card = memo(function Card(props: {
   selected: boolean;
   hoverable?: boolean;
   clickPlays?: boolean;
+  /** Say so when it can run without an emulator. */
+  tellsNative?: boolean;
   onPlay: (id: string) => void;
   onOpen: (id: string) => void;
 }) {
@@ -127,13 +129,18 @@ export const Card = memo(function Card(props: {
         }`}
       />
       {clickPlays && (
-        <span className="absolute top-1/2 left-1/2 grid size-[min(36%,calc(var(--spacing)*52))] -translate-1/2 place-items-center rounded-full border border-white/25 bg-black/62 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+        <span className="absolute top-1/2 left-1/2 grid size-[min(36%,calc(var(--spacing)*52))] -translate-1/2 place-items-center rounded-full border border-white/25 bg-black/62 scale-88 opacity-0 transition duration-200 ease-out group-hover:scale-100 group-hover:opacity-100">
           <Icon name="play" className="size-[56%]" />
         </span>
       )}
       {game.favorite && (
         <span className={`${badge} top-7 right-7`}>
           <Icon name="starred" className="size-13 text-gold" />
+        </span>
+      )}
+      {props.tellsNative && (game.own || game.native) && (
+        <span role="img" aria-label="Native" title={game.own ? "Runs on this computer" : "Has a native version"} className={`${badge} top-7 left-7`}>
+          <Icon name="monitor" className="size-13 text-accent" />
         </span>
       )}
       {marked && (

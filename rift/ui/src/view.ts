@@ -37,7 +37,7 @@ export interface View {
 /** Read preferences the Qt app may have written, whatever they hold. */
 export function restore(saved: Record<string, unknown>): View {
   const place = typeof saved.collectionKey === "string" ? saved.collectionKey : "home";
-  const sort = Math.max(0, SORTS.findIndex((s) => s.label === saved.sortMode));
+  const sort = Math.max(0, SORTS.findIndex((s) => savedSort(s) === saved.sortMode));
   const size = Math.round(Number(saved.coverSize ?? 2));
   return {
     place: place === "home" ? "home" : "library",
@@ -47,6 +47,8 @@ export function restore(saved: Record<string, unknown>): View {
     coverSize: Number.isFinite(size) ? Math.min(COVER_ROWS.length - 1, Math.max(0, size)) : 2,
   };
 }
+
+const savedSort = (s: (typeof SORTS)[number]) => s.saved ?? s.label;
 
 const collectionKey = (view: View) =>
   view.place === "home" ? "home" : view.filters.console ? `console:${view.filters.console}` : "games";
@@ -69,7 +71,7 @@ export function useView(): [View | null, (change: Partial<View>) => void] {
         // The Qt app has no such place, so the last one it knows stays.
         if (next.place !== "discover" && collectionKey(next) !== collectionKey(old)) ipc.setPreference("collectionKey", collectionKey(next));
         if (next.coverSize !== old.coverSize) ipc.setPreference("coverSize", next.coverSize);
-        if (next.sort !== old.sort) ipc.setPreference("sortMode", SORTS[next.sort]!.label);
+        if (next.sort !== old.sort) ipc.setPreference("sortMode", savedSort(SORTS[next.sort]!));
         if (next.descending !== old.descending) ipc.setPreference("sortAscending", !next.descending);
       });
       return next;

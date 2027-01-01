@@ -4,7 +4,7 @@
 
 ## Library setup
 
-Until you have games, **Home** asks where they are. It lists usual places that have some, such as `~/ROMs`, `~/Emulation/roms` or a USB drive. Pick one or choose another folder. Rift then shows each console it found and the emulators it would install. Nothing changes until you choose **Add games**, and your files are never moved.
+Until you have games, **Home** asks where they are. It lists usual places that have some, such as `~/ROMs`, `~/Emulation/roms` or a USB drive. Pick one or choose another folder. Rift then shows each console it found and the emulators it would install. Nothing changes until you choose **Add games**, and your files are never moved. Below that are native games you can start with before you add any.
 
 To add more consoles later, open **Settings → Game Library → Add games**. Games you put in a folder Rift already knows only need **Refresh library**, or **F5**.
 
@@ -149,9 +149,9 @@ A checksum confirms that the download matches the published file. Review the aut
 | Switch between Home, Library and Discover | Q / E | Left / right shoulder |
 | Page up or down | Page Up / Page Down | Left / right trigger |
 
-Press `/` to search. Open **Show** to choose Favourites, Not started, Playing, Beaten or Mastered. Select the same option again to clear it. **Settings → Game Library → More filters** combines filters such as genre and decade. **All consoles** lists your systems by release year, oldest first. With a menu open, use Q/E or LB/RB to switch menus. In the game grid, click to open details or right-click to play. On the Home game cards, click to resume or right-click for details. Click the time-to-beat estimate on a game page to enter a value such as `8h 30m`, `90m` or `2.5h`.
+Press `/` to search. Open **Show** to choose Favourites, Not started, Playing, Beaten or Mastered. Select the same option again to clear it. **Settings → Game Library → More filters** combines filters such as genre and decade. **All consoles** lists your systems by release year, oldest first. With a menu open, use Q/E or LB/RB to switch menus. In the game grid, click to open details or right-click to play. On the Home game cards, click to resume or right-click for details. **View all** opens the whole shelf in the library and leaves your own sort order alone. Home fits on one page: the window decides how many covers there are, and **Cover size** how large they are. **Discover native games** suggests projects that run on your system, with the ones recommended for your games first. It reads the same [catalogue](#the-catalogue) and reviews as Discover. Click the time-to-beat estimate on a game page to enter a value such as `8h 30m`, `90m` or `2.5h`.
 
-The library is sorted by status. Press **S** in the game grid to cycle through the other orders. **Status** shows the games you are playing first, then not started, beaten and mastered. Each group is in order of series, then release. **New to Library** shows newer files first, using file modification time rather than the game's release date.
+The library is sorted by status. Press **S** in the game grid to cycle through the other orders. **Status** shows the games you are playing first, then not started, beaten and mastered. Each group is in order of series, then release. **Recently added** shows newer files first, using file modification time rather than the game's release date.
 
 On a game page, A plays until you move to something else with the D-pad. From there it reaches every button: the cover, the disc, the status, the time to beat, other versions and the pictures. Where there is only text, the page scrolls.
 
