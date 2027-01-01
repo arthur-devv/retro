@@ -1,7 +1,7 @@
 //! Windows overrides for the common console and emulator registry.
 use std::path::{Path, PathBuf};
 
-use super::host::{Host, is_executable};
+use super::host::{Host, windows_executable};
 use super::registry::{Emulator, Method, Release, Source};
 
 pub fn configure(player: &mut Emulator) {
@@ -65,7 +65,42 @@ pub fn configure(player: &mut Emulator) {
 }
 
 pub fn locate(player: &Emulator, host: &Host) -> Option<PathBuf> {
-    let mut folders = vec![host.store.join(&player.id)];
+    let local = host.store.join(&player.id);
+    let find = |folder: &Path| {
+        player
+            .executables
+            .iter()
+            .map(|name| folder.join(name))
+            .find(|path| windows_executable(path))
+    };
+    if let Some(program) = find(&local) {
+        return Some(program);
+    }
+    // Explorer's Extract All can keep the official archive's versioned folder.
+    // Only consider one level and never search arbitrary downloads or backups.
+    if player.id == "sameboy" {
+        let nested = std::fs::read_dir(&local)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| {
+                let name = entry.file_name().into_string().ok()?.to_ascii_lowercase();
+                let version = name.strip_prefix("sameboy_winsdl_v")?;
+                if !version
+                    .split('.')
+                    .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+                    || !entry.file_type().ok()?.is_dir()
+                {
+                    return None;
+                }
+                Some((version.to_owned(), find(&entry.path())?))
+            })
+            .max_by(|a, b| super::version::compare(&a.0, &b.0));
+        if let Some((_, program)) = nested {
+            return Some(program);
+        }
+    }
+    let mut folders = Vec::new();
     for root in ["ProgramFiles", "ProgramFiles(x86)"]
         .into_iter()
         .filter_map(std::env::var_os)
@@ -80,17 +115,12 @@ pub fn locate(player: &Emulator, host: &Host) -> Option<PathBuf> {
         }
     }
     folders.extend(host.path.iter().cloned());
-    folders.into_iter().find_map(|folder| {
-        player
-            .executables
-            .iter()
-            .map(|name| folder.join(name))
-            .find(|path| is_executable(path))
-    })
+    folders.iter().find_map(|folder| find(folder))
 }
 
 // Registry paths begin with the emulator's Linux data directory. Keep the
 // relative part (e.g. memcards or bios) under the corresponding Windows root.
+#[cfg(windows)]
 pub fn location(path: &str, program: &Path, host: &Host) -> PathBuf {
     let app = program.parent().unwrap_or(&host.home);
     let (name, rest) = path.split_once('/').unwrap_or((path, ""));
@@ -116,5 +146,49 @@ pub fn location(path: &str, program: &Path, host: &Host) -> PathBuf {
         base
     } else {
         base.join(rest)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn sameboy_prefers_the_flat_package_then_the_latest_extracted_release() {
+        let tmp = tempfile::tempdir().unwrap();
+        let host = Host {
+            store: tmp.path().join("Local AppData/Rift/emulators"),
+            data_home: tmp.path().into(),
+            os: "windows".into(),
+            ..Default::default()
+        };
+        let player = super::super::registry::emulator("sameboy").unwrap().clone();
+        #[cfg(unix)]
+        let player = {
+            let mut player = player;
+            configure(&mut player);
+            player
+        };
+        assert_eq!(player.executables, ["sameboy.exe"]);
+        assert!(player.methods.is_empty());
+        let folder = host.store.join("sameboy");
+        let package = |name: &str| {
+            let dir = folder.join(name);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("SDL2.dll"), []).unwrap();
+            let exe = dir.join("sameboy.exe");
+            fs::write(&exe, []).unwrap();
+            exe
+        };
+        let older = package("sameboy_winsdl_v1.0.5");
+        package("backup");
+        package("sameboy_winsdl_v3.0.0/extra");
+        package("sameboy_winsdl_v4.old");
+        assert_eq!(locate(&player, &host), Some(older));
+        let newer = package("sameboy_winsdl_v1.0.10");
+        assert_eq!(locate(&player, &host), Some(newer));
+        let direct = package("");
+        assert_eq!(locate(&player, &host), Some(direct));
     }
 }

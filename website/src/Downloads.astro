@@ -1,6 +1,6 @@
 ---
 import { Download, ArrowUpRight, X } from '@lucide/astro';
-import { repo } from './links';
+import { repo, riftReleases } from './links';
 import { systems } from './releases';
 ---
 
@@ -29,7 +29,7 @@ import { systems } from './releases';
   </div>
 </div>
 <noscript>
-  <a href={repo + '/releases'}>View releases on GitHub</a>
+  <a href={riftReleases}>View releases on GitHub</a>
 </noscript>
 <dialog aria-labelledby="download-heading">
   <form method="dialog">
@@ -46,10 +46,14 @@ import { systems } from './releases';
       <button data-os={os}>{os}</button>
     ))}
   </div>
+  <p id="windows-note" hidden>
+    The Windows build is experimental and unsigned. Windows may warn you when you open it. Back up
+    your saves first.
+  </p>
   <div id="files" aria-live="polite"></div>
   <p>
     <a href={repo + '/blob/main/docs/INSTALL.md'}>Installation guide ↗</a> ·{' '}
-    <a href={repo + '/releases'}>GitHub releases ↗</a>
+    <a href={riftReleases}>GitHub releases ↗</a>
   </p>
   <details hidden>
     <summary>Release notes</summary>
@@ -57,13 +61,14 @@ import { systems } from './releases';
   </details>
 </dialog>
 <script>
-  import { repo } from './links';
+  import { riftReleases } from './links';
   import { latest, detect, published, installers, type System, type Release } from './releases';
   const dialog = document.querySelector('dialog')!;
   const primary = document.querySelector<HTMLAnchorElement>('#primary')!;
   const status = document.querySelector('#status')!;
   const version = document.querySelector('#version')!;
   const files = document.querySelector('#files')!;
+  const windowsNote = document.querySelector<HTMLElement>('#windows-note')!;
   const details = document.querySelector('details')!;
   const buttons = document.querySelectorAll<HTMLButtonElement>('[data-os]');
   let system =
@@ -74,6 +79,7 @@ import { systems } from './releases';
   const notes = document.querySelector('#notes')!;
   function render() {
     buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.os === system)));
+    windowsNote.hidden = system !== 'Windows';
     if (!releases) return;
     files.replaceChildren();
     notes.replaceChildren();
@@ -93,7 +99,7 @@ import { systems } from './releases';
     version.textContent = name + ' · Release notes';
     const builds = installers(release, system);
     label.textContent = 'Download for ' + system;
-    if (builds.length === 1) primary.href = builds[0].browser_download_url;
+    if (system !== 'Windows' && builds.length === 1) primary.href = builds[0].browser_download_url;
     // Keep markup from GitHub inert while making plain-text notes readable.
 
     for (const line of (release.body || 'No notes were published.').split(/\r?\n/)) {
@@ -106,10 +112,22 @@ import { systems } from './releases';
     }
     for (const build of builds) {
       const link = document.createElement('a');
-      link.textContent = build.name;
+      const setup = system === 'Windows' && /-setup\.exe$/i.test(build.name);
+      const portable = system === 'Windows' && /-portable\.zip$/i.test(build.name);
+      link.textContent = setup
+        ? 'Installer (recommended)'
+        : portable
+          ? 'Portable ZIP · Extract all files'
+          : build.name;
+      if (setup || portable) {
+        const filename = document.createElement('small');
+        filename.textContent = build.name;
+        link.append(filename);
+      }
       link.href = build.browser_download_url;
-      link.className = 'button primary';
-      files.append(link);
+      link.className = portable ? 'button' : 'button primary';
+      if (setup) files.prepend(link);
+      else files.append(link);
     }
   }
   buttons.forEach(
@@ -144,7 +162,7 @@ import { systems } from './releases';
       files.replaceChildren();
       buttons.forEach((b) => (b.disabled = true));
       version.textContent = 'Check releases';
-      primary.href = repo + '/releases';
+      primary.href = riftReleases;
       primary.querySelector('span')!.textContent = 'View releases';
     }
   }

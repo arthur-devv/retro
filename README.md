@@ -6,6 +6,8 @@
 
 <p align="center">A controller-friendly game launcher for Linux and Windows.<br>One library for your emulated games and their native PC versions.</p>
 
+<p align="center">Use the buttons below for Rift betas. Retro v1.0.0 is the older app, even when GitHub labels it “Latest”.</p>
+
 <p align="center">
   <a href="https://github.com/arthur-devv/rift/releases?q=Rift&amp;expanded=true"><img src="docs/images/download-linux.svg" width="392" alt="Download for Linux. Beta, x86-64"></a>
   <a href="https://github.com/arthur-devv/rift/releases?q=Rift&amp;expanded=true"><img src="docs/images/download-windows.svg" width="392" alt="Download for Windows. Beta, x86-64"></a>
@@ -80,10 +82,10 @@ Rift runs on **Linux x86-64** with glibc 2.39 or newer, such as Arch Linux or De
 
 Rift runs on **64-bit Windows 10 and 11** (x86-64). Open [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true). Under **Assets** of the newest one with Windows files, choose a download:
 
-- **Installer.** Run the file ending in `x64-setup.exe`, then open Rift from the Start menu. It installs for your user account only, and downloads Microsoft's [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if it is missing.
+- **Installer (recommended).** Run the file ending in `x64-setup.exe`, then open Rift from the Start menu. It installs for your user account only, and downloads Microsoft's [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if it is missing.
 - **Portable.** Right-click the file ending in `x64-portable.zip`, choose **Extract All**, then open `rift.exe` in the `portable` folder. Keep its files together. If Rift does not open, install WebView2 first. Settings and data are still stored in AppData.
 
-**The Windows version is experimental.** It has only been tested automatically, not on real PCs, so back up your saves first. The files are not signed, so Windows may warn you before opening them. [Check the download, update or remove Rift on Windows](docs/INSTALL.md#windows)
+**The Windows version is experimental.** Testing on real PCs is limited, so back up your saves first. The files are not signed, so Windows may warn you before opening them. [Check the download, update or remove Rift on Windows](docs/INSTALL.md#windows)
 
 **Current limits.** Automatic emulator downloads are limited to DuckStation, melonDS and xemu. For other emulators, use an existing Windows installation. Sandboxed setup programs, GPU telemetry and `--shot` are unavailable. You can link a separately prepared Windows recompilation by selecting its `.exe`. [Windows guide](docs/WINDOWS.md)
 

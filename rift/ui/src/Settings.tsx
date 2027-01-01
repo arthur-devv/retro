@@ -596,16 +596,17 @@ function Downloads({ onOpen }: Pane) {
 }
 
 const PROJECT = "https://github.com/arthur-devv/rift";
+const RIFT_RELEASES = `${PROJECT}/releases?q=Rift&expanded=true`;
 
 /** Where to get it. Rift does not replace itself. */
 function NewVersion({ version }: { version: string }) {
   return (
     <LinkRow
       title={`Rift ${version} is available`}
-      note="Opens its page on GitHub, with the changes and the download."
+      note="Opens Rift releases on GitHub, with changes and downloads."
       state="New"
       icon="external"
-      onClick={() => void ipc.openWebsite(`${PROJECT}/releases`).catch(complain)}
+      onClick={() => void ipc.openWebsite(RIFT_RELEASES).catch(complain)}
     />
   );
 }
@@ -636,7 +637,7 @@ function About() {
         </Group>
       )}
       <Group title="On GitHub">
-        <LinkRow title="What is new" note="Every release, with its changes." icon="external" onClick={open(`${PROJECT}/releases`)} />
+        <LinkRow title="What is new" note="Every Rift release, with its changes." icon="external" onClick={open(RIFT_RELEASES)} />
         <LinkRow title="Report a problem" note="Say what went wrong, or ask for something." icon="external" onClick={open(`${PROJECT}/issues/new/choose`)} />
         <LinkRow title="Source code" note="Free under the MIT licence." icon="external" onClick={open(PROJECT)} />
       </Group>

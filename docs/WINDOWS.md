@@ -2,7 +2,7 @@
 
 **This is an experimental beta.** [Install it](INSTALL.md#windows) with the installer or the portable ZIP. Every release is built, installed and
 started automatically on a GitHub Windows machine, with a made-up game.
-It has not been tested on real Windows PCs yet, and it is not signed.
+Testing on real Windows PCs is limited. The build is unsigned.
 Back up your saves first, and [report what you find](https://github.com/arthur-devv/rift/issues/new/choose).
 
 ## Build and test on Windows
@@ -61,6 +61,14 @@ Use the registered emulator when you want Rift to locate its saves.
 Check the detected folder before restoring. Portable modes and custom
 emulator settings can change save locations. Back up the original folder
 independently before trying this build.
+
+For Game Boy and Game Boy Color, open **Emulators → SameBoy → Files →
+Installation folder**. Rift creates the folder when you open it. Extract the
+whole Windows SDL package there, keeping `sameboy.exe`, `SDL2.dll` and the
+other files together. Select **Check for updates** to rescan. Rift checks
+`%LOCALAPPDATA%\rift\emulators\sameboy` first, then the newest extracted
+`sameboy_winsdl_v*` package directly inside it. A manual installation may
+show **Unknown** for the version. Rift leaves its files under your control.
 
 Add a Windows recompilation by linking its executable on the game page,
 or use Discover for supported Windows releases. Project manifests can refer

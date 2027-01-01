@@ -384,6 +384,15 @@ dialog form {
   display: grid;
   gap: 10px;
 }
+#files .button {
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  text-align: center;
+}
+#files small {
+  font-weight: 400;
+}
 summary {
   cursor: pointer;
 }

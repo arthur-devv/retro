@@ -278,11 +278,16 @@ impl Item {
         self.installation = installation;
     }
 
+    fn manual_folder(&self, host: &Host) -> Option<PathBuf> {
+        (host.os == "windows" && self.player.methods.is_empty() && !self.installed())
+            .then(|| host.store.join(&self.player.id))
+    }
+
     /// The first place it can be installed from here, or why there is none.
     fn preferred_source(&self, host: &Host) -> Result<Source, String> {
         if host.os == "windows" && self.player.methods.is_empty() {
             return Err(format!(
-                "Put {} in {} or add its folder to PATH.",
+                "Extract all files, including {}, into {} or add the emulator folder to PATH. Then select Check for updates.",
                 self.player.executables[0],
                 host.store.join(&self.player.id).display()
             ));
@@ -342,6 +347,14 @@ impl Item {
 
     /// With the path of each that is one folder.
     fn folders(&self, host: &Host) -> Vec<(FolderView, Option<PathBuf>)> {
+        if let Some(path) = self.manual_folder(host) {
+            let view = FolderView {
+                label: "Installation folder".into(),
+                note: path.display().to_string(),
+                fixed: true,
+            };
+            return vec![(view, Some(path))];
+        }
         let Some(installation) = &self.installation else {
             return vec![];
         };
@@ -922,6 +935,8 @@ impl Manager {
     }
 
     pub fn check_for_updates(self: &Arc<Self>) {
+        // The user may have installed an emulator while the page was open.
+        self.refresh();
         self.state().asked = true;
         self.check(false);
     }
@@ -1283,9 +1298,22 @@ impl Manager {
 
     /// One of the folders the interface lists.
     pub fn folder(&self, id: &str, index: usize) -> Result<PathBuf, String> {
-        let folders = self.state().item(id).map(|i| i.folders(&self.host));
+        let state = self.state();
+        let item = state.item(id).ok_or("Unknown emulator")?;
+        if index == 0
+            && let Some(path) = item.manual_folder(&self.host)
+        {
+            drop(state);
+            std::fs::create_dir_all(&path)
+                .map_err(|e| format!("Cannot create {}: {e}", path.display()))?;
+            return Ok(path);
+        }
+        let folders = item.folders(&self.host);
+        drop(state);
         folders
-            .and_then(|f| f.into_iter().nth(index)?.1)
+            .into_iter()
+            .nth(index)
+            .and_then(|(_, path)| path)
             .and_then(|path| match path.is_file() {
                 true => path.parent().map(Path::to_owned),
                 false => Some(path),

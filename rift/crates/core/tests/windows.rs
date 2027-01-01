@@ -22,6 +22,7 @@ fn known_folders_and_executable_search() {
     assert_eq!(host.config_home, dirs::config_dir().unwrap());
     assert_eq!(host.data_home, dirs::data_local_dir().unwrap());
     assert_eq!(host.store, host.data_home.join("rift/emulators"));
+    assert!(!host.store.to_string_lossy().contains('/'));
     let tmp = tempfile::tempdir().unwrap();
     host.path = vec![tmp.path().into()];
     fs::write(tmp.path().join("Player.EXE"), []).unwrap();
@@ -369,4 +370,76 @@ async fn sets_up_backs_up_and_removes_a_guided_project() {
     settled("the removal", &|| !port().busy).await;
     assert!(!port().installed, "{}", port().detail);
     assert_eq!(fs::read_to_string(&save).unwrap(), "first");
+}
+
+#[tokio::test]
+async fn sameboy_manual_install_refresh_restart_and_game_boy_launch() {
+    use rift_core::emulators::manager::Manager;
+    use rift_core::network::Https;
+    use std::sync::Arc;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path().join("Test User/AppData/Local");
+    let host = Host {
+        store: data.join("rift/emulators"),
+        data_home: data,
+        os: "windows".into(),
+        arch: "x86_64".into(),
+        ..Default::default()
+    };
+    let start = || {
+        Manager::new(
+            host.clone(),
+            tmp.path().join("settings.json"),
+            Arc::new(Https::default()),
+            Arc::new(|_| {}),
+        )
+    };
+    let sameboy = |manager: &Manager| {
+        manager
+            .view()
+            .items
+            .into_iter()
+            .find(|i| i.id == "sameboy")
+            .unwrap()
+    };
+    let manager = start();
+    let folder = host.store.join("sameboy");
+    assert!(!sameboy(&manager).installed);
+    assert!(!folder.exists());
+    assert_eq!(manager.folder("sameboy", 0).unwrap(), folder);
+    assert!(folder.is_dir());
+    fs::write(folder.join("SDL2.dll"), []).unwrap();
+    manager.refresh();
+    assert!(!sameboy(&manager).installed);
+    let program = folder.join("sameboy.exe");
+    // The test runner accepts the ROM path as a test filter and exits cleanly.
+    fs::copy(std::env::current_exe().unwrap(), &program).unwrap();
+    manager.refresh();
+    tokio::task::yield_now().await;
+    for app in [manager, start()] {
+        let item = sameboy(&app);
+        assert!(item.installed && !item.can_uninstall);
+        assert!(!item.installed_version.is_empty());
+    }
+
+    let roms = tmp.path().join("Games");
+    fs::create_dir(&roms).unwrap();
+    let rom = roms.join("Homebrew & Test.gb");
+    fs::write(&rom, b"fixture").unwrap();
+    let config = tmp.path().join("library.json");
+    fs::write(
+        &config,
+        json!({"systems":[{"id":"gb","name":"Game Boy","directory":roms,
+        "extensions":["gb"],"emulator":{"id":"sameboy"}}]})
+        .to_string(),
+    )
+    .unwrap();
+    let library = Library::load(&Source::Config(config)).unwrap();
+    let command = launch::emulation(&library.games[0], &Default::default(), &host).unwrap();
+    assert_eq!(command.program, program);
+    assert_eq!(command.directory, folder);
+    assert_eq!(command.arguments, [rom.to_str().unwrap()]);
+    let (_, done) = session::start(&command, true).unwrap();
+    assert_eq!(done.await.code, Some(0));
 }
