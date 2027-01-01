@@ -22,6 +22,7 @@ import type {
   GamesPlace,
   Hardware,
   LostGame,
+  Outcome,
   Place,
   Plan,
   PortDetails,
@@ -138,8 +139,8 @@ export const projectDetails = (id: string, game: string) => invoke<ProjectDetail
 export const searchProjects = (game = "") => invoke<void>("search_projects", { game });
 /** Ask GitHub how often these were downloaded. The list changes when it is known. */
 export const countDownloads = (ids: string[]) => invoke<void>("count_downloads", { ids });
-/** Your own opinion. Without a score it is forgotten. */
-export const reviewProject = (id: string, score: number | null, note: string) => invoke<void>("review_project", { id, score, note });
+/** Your own opinion. Without a verdict it is forgotten. */
+export const reviewProject = (id: string, verdict: Outcome | null, note: string) => invoke<void>("review_project", { id, verdict, note });
 export const stopProjectSearch = () => invoke<void>("stop_project_search");
 export const signInProjects = (account: Account, token = "") => invoke<void>("sign_in_projects", { account, token });
 export const installProject = (id: string, system: System, game: string) => invoke<void>("install_project", { id, system, game });

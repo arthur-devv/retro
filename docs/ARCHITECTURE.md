@@ -116,9 +116,9 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 - **Your copy.** An ID that differs from the one a project asks for stops the setup before anything runs.
 - **Doubles.** Several projects for one game are listed under that game. A project that `ports` can install is shown once and installed there.
 - **Downloads** (`opinion`) are GitHub's own counts for all files in a project's releases, kept for a day in `downloads.json`. Without an account GitHub allows 60 questions an hour, so only projects you open are counted; with one, those on screen are.
-- **Recommended** explains one native suggestion per game. Rift checks the match, release status, Linux build or guide, setup features and your review. An incompatible copy, an archived project, an early build, a prerelease or a score below 50 rules it out. Ways to play falls back to a configured emulator when no native option qualifies.
+- **Recommended** explains one native suggestion per game. Rift checks the match, release status, Linux build or guide, setup features and your review. An incompatible copy, an archived project, an early build, a prerelease or your own **Won’t run** rules it out. Ways to play falls back to a configured emulator when no native option qualifies.
 - **Refresh** walks the tree to detect additions, deletions and artwork changes. It reuses parsed filenames and, for single files with the same path, size and modification time, their IDs. Matching also requires an unchanged title, console and project index. Folders, sheets and playlists are always checked. These in-memory caches never replace installation checks.
-- **Scores** are your own, with a note, in `reviews.json`. Only they affect recommendations. What others think comes from reviews published with a Rift account (`account/reviews`). A build with `VITE_SAMPLES=1` shows made-up ones to work on the design; published builds never do.
+- **Verdicts** are your own, with a note, in `reviews.json`. A score from an earlier Rift becomes one of the three. Only they affect recommendations. What others think comes from reviews published with a Rift account (`account/reviews`). A build with `VITE_SAMPLES=1` shows made-up ones to work on the design; published builds never do.
 - **RecompLauncher's catalogue** is not used. Its data has no licence that allows it.
 
 ## Artwork and collections

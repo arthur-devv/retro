@@ -1,4 +1,4 @@
-//! Reviews that people publish with their account. Your own score and note in
+//! Reviews that people publish with their account. Your own verdict and note in
 //! Discover stay on this computer: see `projects::opinion`.
 
 use std::collections::BTreeMap;
@@ -9,18 +9,18 @@ use ts_rs::TS;
 
 use super::Accounts;
 use super::server::{COLUMNS, Profile, Server, Trouble, profile, text};
+use crate::projects::opinion::Outcome;
 
 const PAGE: usize = 10;
 /// Counted in characters, as the database does.
 const LONGEST: usize = 2000;
 
-/// What everyone together thinks of a project.
+/// How many people say what of a project.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
 pub struct CommunityRating {
-    /// The average, from 0 to 100.
-    pub score: u32,
-    /// How many people it is from.
-    pub count: u32,
+    pub great: u32,
+    pub problems: u32,
+    pub broken: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -28,10 +28,11 @@ pub struct CommunityRating {
 pub struct PublishedReview {
     /// The repository on GitHub, in small letters.
     pub project: String,
-    /// From 0 to 100.
-    pub score: u32,
-    /// Empty for a rating without words.
+    pub verdict: Outcome,
+    /// What happened, or empty.
     pub text: String,
+    /// The author's computer, as far as they want to say.
+    pub specs: String,
     /// What it was played on, `linux` or `windows`, or empty.
     pub system: String,
     pub version: String,
@@ -58,8 +59,9 @@ pub struct ProjectOpinion {
 /// What you want to publish.
 #[derive(Debug, Clone, Deserialize, TS)]
 pub struct ReviewDraft {
-    pub score: u32,
+    pub verdict: Outcome,
     pub text: String,
+    pub specs: String,
     pub system: String,
     pub version: String,
 }
@@ -121,8 +123,9 @@ fn number(value: &Value) -> Option<u32> {
 fn review(value: &Value) -> Option<PublishedReview> {
     Some(PublishedReview {
         project: value["project"].as_str()?.into(),
-        score: number(&value["score"])?.min(100),
+        verdict: serde_json::from_value(value["verdict"].clone()).ok()?,
         text: text(&value["body"]),
+        specs: text(&value["specs"]),
         system: text(&value["system"]),
         version: text(&value["version"]),
         hidden: value["hidden"] == true,
@@ -140,30 +143,34 @@ fn all<T>(answer: &Value, read: impl Fn(&Value) -> Option<T>) -> Result<Vec<T>, 
 }
 
 fn rating(value: &Value) -> Option<(String, CommunityRating)> {
-    let score = number(&value["score"])?.min(100);
-    let count = number(&value["reviews"])?;
-    Some((
-        value["project"].as_str()?.into(),
-        CommunityRating { score, count },
-    ))
+    let rating = CommunityRating {
+        great: number(&value["great"])?,
+        problems: number(&value["problems"])?,
+        broken: number(&value["broken"])?,
+    };
+    Some((value["project"].as_str()?.into(), rating))
 }
 
 fn columns() -> String {
-    format!("select=project,score,body,system,version,hidden,created_at,profiles({COLUMNS})")
+    format!(
+        "select=project,verdict,body,specs,system,version,hidden,created_at,profiles({COLUMNS})"
+    )
 }
 
 impl Server {
     /// Of every project, so that the server does not learn which ones you
     /// look at. It answers with the most rated ones if there are very many.
     async fn ratings(&self) -> Result<BTreeMap<String, CommunityRating>, Trouble> {
-        let path = "rest/v1/project_ratings?select=project,score,reviews&order=reviews.desc";
+        let path =
+            "rest/v1/project_ratings?select=project,great,problems,broken&order=reviews.desc";
         let found = all(&self.ask(path, None, None).await?, rating)?;
         Ok(found.into_iter().collect())
     }
 
     async fn rating(&self, project: &str) -> Result<Option<CommunityRating>, Trouble> {
-        let path =
-            format!("rest/v1/project_ratings?project=eq.{project}&select=project,score,reviews");
+        let path = format!(
+            "rest/v1/project_ratings?project=eq.{project}&select=project,great,problems,broken"
+        );
         let found = all(&self.ask(&path, None, None).await?, rating)?;
         Ok(found.into_iter().next().map(|(_, rating)| rating))
     }
@@ -232,11 +239,10 @@ impl Accounts {
     }
 
     /// Published reviews, a few at a time. Nobody has to sign in for this.
-    /// For a project only those with words.
     pub async fn reviews(&self, of: &ReviewsOf, skip: u32) -> Result<ReviewPage, String> {
         let server = self.server()?;
         let filter = match of {
-            ReviewsOf::Project(name) if is_project(name) => format!("project=eq.{name}&body=neq."),
+            ReviewsOf::Project(name) if is_project(name) => format!("project=eq.{name}"),
             ReviewsOf::Person(id) if is_id(id) => format!("user_id=eq.{id}"),
             _ => {
                 return Ok(ReviewPage {
@@ -283,8 +289,9 @@ impl Accounts {
             return Err("This project cannot be reviewed.".into());
         }
         let values = json!({
-            "score": draft.score.min(100),
+            "verdict": draft.verdict,
             "body": plain(&draft.text, LONGEST),
+            "specs": plain(&draft.specs.replace('\n', " "), 200),
             "system": plain(&draft.system, 40),
             "version": plain(&draft.version, 40).replace('\n', " "),
         });
@@ -293,7 +300,7 @@ impl Accounts {
         published.map_err(|e| e.text())
     }
 
-    /// Take your published review away. Your score on this computer stays.
+    /// Take your published review away. What you said on this computer stays.
     pub async fn unpublish(&self, project: &str) -> Result<(), String> {
         let server = self.server()?;
         if !is_project(project) {

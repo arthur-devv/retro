@@ -80,9 +80,12 @@ pub fn detect(host: &Host) -> Hardware {
             GlobalMemoryStatusEx(&mut status);
         }
         return Hardware {
-            system: "Windows".into(),
+            system: windows_name(),
             kernel: host.arch.clone(),
-            processor: std::env::var("PROCESSOR_IDENTIFIER").unwrap_or_default(),
+            processor: registry(
+                r"HARDWARE\DESCRIPTION\System\CentralProcessor\0",
+                "ProcessorNameString",
+            ),
             threads: std::thread::available_parallelism().map_or(1, |n| n.get() as u32),
             vectors: if is_x86_feature_detected!("avx2") {
                 "AVX2"
@@ -93,12 +96,73 @@ pub fn detect(host: &Host) -> Hardware {
             }
             .into(),
             memory: status.ullTotalPhys,
-            graphics: vec![],
+            graphics: windows_graphics(),
             helpers: vec![],
         };
     }
     #[cfg(unix)]
     detect_linux(host)
+}
+
+/// A text from the registry of the whole computer, or empty.
+#[cfg(windows)]
+fn registry(key: &str, name: &str) -> String {
+    use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
+    let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let (key, name) = (wide(key), wide(name));
+    let mut text = [0u16; 512];
+    let mut size = size_of_val(&text) as u32;
+    let answer = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            key.as_ptr(),
+            name.as_ptr(),
+            RRF_RT_REG_SZ,
+            std::ptr::null_mut(),
+            text.as_mut_ptr().cast(),
+            &mut size,
+        )
+    };
+    if answer != 0 {
+        return String::new();
+    }
+    let end = text.iter().position(|c| *c == 0).unwrap_or(0);
+    String::from_utf16_lossy(&text[..end]).trim().into()
+}
+
+#[cfg(windows)]
+fn windows_name() -> String {
+    let key = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+    // Windows 11 still calls itself 10 there.
+    let build = registry(key, "CurrentBuildNumber").parse().unwrap_or(0);
+    let name = if build >= 22_000 {
+        "Windows 11"
+    } else {
+        "Windows 10"
+    };
+    format!("{name} {}", registry(key, "DisplayVersion"))
+        .trim()
+        .into()
+}
+
+#[cfg(windows)]
+fn windows_graphics() -> Vec<Graphics> {
+    let class = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+    let mut found = Vec::<Graphics>::new();
+    for number in 0..8 {
+        let key = format!(r"{class}\{number:04}");
+        let name = registry(&key, "DriverDesc");
+        // What Windows shows without a driver says nothing of the card.
+        let stands_in = name.starts_with("Microsoft ");
+        if !name.is_empty() && !stands_in && found.iter().all(|g| g.name != name) {
+            found.push(Graphics {
+                name,
+                driver: registry(&key, "DriverVersion"),
+                vulkan: String::new(),
+            });
+        }
+    }
+    found
 }
 
 #[cfg(unix)]

@@ -25,7 +25,7 @@ use rift_core::projects::describe::{Making, Maturity};
 use rift_core::projects::manager::*;
 use rift_core::projects::manifest::Role;
 use rift_core::projects::matching::Evidence;
-use rift_core::projects::opinion::Review;
+use rift_core::projects::opinion::{Outcome, Review};
 use rift_core::query::{Facet, Facets, GameQuery, Sort};
 use rift_core::release::NewRelease;
 use rift_core::saves::Backup;
@@ -97,6 +97,7 @@ fn the_interface_has_the_current_types() {
         ProjectSort,
         Standing,
         ProjectQuery,
+        Outcome,
         Review,
         ProjectGame,
         ProjectRow,

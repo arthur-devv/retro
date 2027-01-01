@@ -8,6 +8,7 @@ use url::Url;
 
 use super::*;
 use crate::network::{Answer, Failure, Reply, Request};
+use crate::projects::opinion::Outcome::{self, Broken, Great, Problems};
 
 const ANN: &str = "00000000-0000-4000-8000-00000000000a";
 
@@ -117,7 +118,7 @@ impl Supabase {
                 ok(Value::from_iter(row))
             }
             ("GET", "/rest/v1/project_ratings") => ok(json!([
-                { "project": "a/b", "score": 84, "reviews": 12 },
+                { "project": "a/b", "great": 8, "problems": 3, "broken": 1 },
             ])),
             (_, "/rest/v1/reviews") => {
                 let wanted = |row: &Value| {
@@ -662,10 +663,11 @@ async fn anyone_can_look_at_a_profile() {
     assert_eq!(after - before, 2, "a wrong name is not even asked for");
 }
 
-fn draft(score: u32, text: &str) -> ReviewDraft {
+fn draft(verdict: Outcome, text: &str) -> ReviewDraft {
     ReviewDraft {
-        score,
+        verdict,
         text: text.into(),
+        specs: "AMD Ryzen 7 · 32 GB".into(),
         system: "linux".into(),
         version: "v1.2".into(),
     }
@@ -675,18 +677,20 @@ fn draft(score: u32, text: &str) -> ReviewDraft {
 async fn publishes_changes_and_removes_a_review() {
     let computer = Computer::new();
     let rift = computer.joined().await;
-    let first = rift.publish("a/b", &draft(90, " Runs well.\r\n")).await;
+    let first = rift.publish("a/b", &draft(Great, " Runs well.\r\n")).await;
     let first = first.unwrap();
-    assert_eq!((first.score, first.text.as_str()), (90, "Runs well."));
+    assert_eq!((first.verdict, first.text.as_str()), (Great, "Runs well."));
     assert_eq!(first.author.username, "ann");
-    rift.publish("a/b", &draft(70, "Slower now")).await.unwrap();
+    rift.publish("a/b", &draft(Problems, "Slower now"))
+        .await
+        .unwrap();
     let of = ReviewsOf::Project("a/b".into());
     let page = rift.reviews(&of, 0).await.unwrap();
     assert_eq!((page.reviews.len(), page.more), (1, false));
-    assert_eq!(page.reviews[0].score, 70);
+    assert_eq!(page.reviews[0].verdict, Problems);
     let opinion = rift.opinion("a/b").await.unwrap();
     assert_eq!(opinion.yours, Some(page.reviews[0].clone()));
-    assert_eq!(opinion.rating.unwrap().count, 12);
+    assert_eq!(opinion.rating.unwrap().great, 8);
 
     // Taken down: gone for others, and you see why.
     computer.remote.lock().reviews[0]["hidden"] = true.into();
@@ -695,7 +699,7 @@ async fn publishes_changes_and_removes_a_review() {
 
     rift.unpublish("a/b").await.unwrap();
     assert_eq!(rift.opinion("a/b").await.unwrap().yours, None);
-    assert!(rift.publish("a/b&x=y", &draft(70, "")).await.is_err());
+    assert!(rift.publish("a/b&x=y", &draft(Problems, "")).await.is_err());
 }
 
 #[tokio::test]
@@ -703,21 +707,21 @@ async fn reads_reviews_without_an_account_but_writes_none() {
     let computer = Computer::new();
     let ann = computer.joined().await;
     for n in 0..11 {
-        ann.publish(&format!("a/b{n}"), &draft(50, "x"))
+        ann.publish(&format!("a/b{n}"), &draft(Great, "x"))
             .await
             .unwrap();
     }
     ann.sign_out().await;
     let rift = computer.rift();
     let before = computer.remote.lock().asked.len();
-    assert!(rift.publish("a/b", &draft(90, "")).await.is_err());
+    assert!(rift.publish("a/b", &draft(Great, "")).await.is_err());
     assert!(rift.unpublish("a/b1").await.is_err());
     assert_eq!(
         computer.remote.lock().asked.len(),
         before,
         "nothing was sent"
     );
-    assert_eq!(rift.ratings().await.unwrap()["a/b"].score, 84);
+    assert_eq!(rift.ratings().await.unwrap()["a/b"].broken, 1);
     assert_eq!(rift.opinion("a/b1").await.unwrap().yours, None);
     let of = ReviewsOf::Person(ANN.into());
     let page = rift.reviews(&of, 0).await.unwrap();
@@ -861,33 +865,48 @@ async fn the_real_server_keeps_its_rules() {
     let repository = format!("rift-test/{tag}");
     let of = ReviewsOf::Project(repository.clone());
     let text = "Runs well.\n\nAlso online. 日本 é";
-    ann.publish(&repository, &draft(90, "First")).await.unwrap();
-    let published = ann.publish(&repository, &draft(80, text)).await.unwrap();
-    assert_eq!((published.score, published.text.as_str()), (80, text));
+    ann.publish(&repository, &draft(Great, "First"))
+        .await
+        .unwrap();
+    let published = ann
+        .publish(&repository, &draft(Problems, text))
+        .await
+        .unwrap();
+    assert_eq!(
+        (published.verdict, published.text.as_str()),
+        (Problems, text)
+    );
     assert_eq!(published.author, seen);
-    bob.publish(&repository, &draft(40, "")).await.unwrap();
+    bob.publish(&repository, &draft(Broken, "")).await.unwrap();
     let opinion = guest.opinion(&repository).await.unwrap();
     let average = CommunityRating {
-        score: 60,
-        count: 2,
+        great: 0,
+        problems: 1,
+        broken: 1,
     };
     assert_eq!((opinion.rating, opinion.yours), (Some(average), None));
     assert_eq!(guest.ratings().await.unwrap()[&repository], average);
     let page = guest.reviews(&of, 0).await.unwrap();
-    assert_eq!(page.reviews, [published.clone()], "only the one with words");
+    assert_eq!(page.reviews.len(), 2);
+    assert!(page.reviews.contains(&published));
+    assert_eq!(published.specs, "AMD Ryzen 7 · 32 GB");
     let person = ReviewsOf::Person(anns.clone());
-    assert_eq!(guest.reviews(&person, 0).await.unwrap(), page);
+    let hers = guest.reviews(&person, 0).await.unwrap();
+    assert_eq!(hers.reviews, [published.clone()]);
     let yours = ann.opinion(&repository).await.unwrap().yours;
     assert_eq!(yours, Some(published));
 
-    let forged = json!({ "user_id": anns, "project": "rift-test/forged", "score": 1 });
+    let forged = json!({ "user_id": anns, "project": "rift-test/forged", "verdict": "great" });
     for who in [None, Some(token.as_str())] {
         let sent = Some(("POST", forged.clone()));
         assert!(server.ask("rest/v1/reviews", who, sent).await.is_err());
         assert!(server.ask("rest/v1/sync_records", who, None).await.is_err());
     }
     let hers = format!("rest/v1/reviews?user_id=eq.{anns}");
-    for (method, values) in [("PATCH", json!({ "score": 0 })), ("DELETE", json!({}))] {
+    for (method, values) in [
+        ("PATCH", json!({ "verdict": "broken" })),
+        ("DELETE", json!({})),
+    ] {
         let answer = server.ask(&hers, Some(&token), Some((method, values)));
         assert_eq!(answer.await.unwrap(), json!([]));
     }
@@ -898,7 +917,7 @@ async fn the_real_server_keeps_its_rules() {
     }
     bob.unpublish(&repository).await.unwrap();
     let left = guest.opinion(&repository).await.unwrap().rating.unwrap();
-    assert_eq!((left.score, left.count), (80, 1));
+    assert_eq!((left.problems, left.broken), (1, 0));
 
     for path in ["profiles?select=*", "rpc/username_state"] {
         let sent = path

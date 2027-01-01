@@ -22,6 +22,7 @@ use rift_core::projects::builds::System;
 use rift_core::projects::manager::{
     Account, ProjectChange, ProjectDetails, ProjectList, ProjectQuery, Work,
 };
+use rift_core::projects::opinion::Outcome;
 use rift_core::query::GameQuery;
 use rift_core::setup::{FoundGames, GamesPlace};
 use rift_core::store::Status;
@@ -628,15 +629,15 @@ pub async fn count_downloads(rift: Rift<'_>, ids: Vec<String>) -> Result<(), Str
     Ok(())
 }
 
-/// Without a score, your review is forgotten.
+/// Without a verdict, your review is forgotten.
 #[tauri::command(async)]
 pub fn review_project(
     rift: Rift,
     id: String,
-    score: Option<u32>,
+    verdict: Option<Outcome>,
     note: String,
 ) -> Result<(), String> {
-    rift.projects().review(&id, score, &note)
+    rift.projects().review(&id, verdict, &note)
 }
 
 #[tauri::command(async)]

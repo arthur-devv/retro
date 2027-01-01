@@ -126,7 +126,7 @@ test("pictures go into your own folder only", async () => {
 test("you delete your own account with everything in it", async () => {
   await join(ANN, "ann");
   await join(BOB, "bob");
-  await db.query("insert into reviews (user_id, project, score) values ($1, 'a/b', 90), ($2, 'a/b', 50)", [ANN, BOB]);
+  await db.query("insert into reviews (user_id, project, verdict) values ($1, 'a/b', 'great'), ($2, 'a/b', 'broken')", [ANN, BOB]);
   await db.query("insert into sync_records (user_id, kind, key) values ($1, 'status', 'x')", [ANN]);
   await as(ANN, "insert into storage.objects (bucket_id, name) values ('avatars', $1)", [picture(ANN)]);
   await refused(null, "select delete_account()", [], DENIED);
@@ -138,29 +138,29 @@ test("you delete your own account with everything in it", async () => {
   assert.equal(await as(ANN, "select id from profiles where id = $1", [ANN]).then((r) => r.length), 0);
 });
 
-const review = (who, project = "a/b", score = 90, body = "") =>
-  as(who, "insert into reviews (user_id, project, score, body) values ($1, $2, $3, $4) returning id", [who, project, score, body]);
+const review = (who, project = "a/b", verdict = "great", body = "", specs = "") =>
+  as(who, "insert into reviews (user_id, project, verdict, body, specs) values ($1, $2, $3, $4, $5) returning id", [who, project, verdict, body, specs]);
 
 test("you publish one review for each project, and only as yourself", async () => {
   await assert.rejects(review(ANN), /foreign key/, "no profile yet");
   await join(ANN, "ann");
   await join(BOB, "bob");
   await review(ANN);
-  await refused(null, "insert into reviews (user_id, project, score) values ($1, 'c/d', 90)", [ANN], DENIED);
-  await refused(BOB, "insert into reviews (user_id, project, score) values ($1, 'c/d', 90)", [ANN], POLICY);
+  await refused(null, "insert into reviews (user_id, project, verdict) values ($1, 'c/d', 'great')", [ANN], DENIED);
+  await refused(BOB, "insert into reviews (user_id, project, verdict) values ($1, 'c/d', 'great')", [ANN], POLICY);
   await assert.rejects(review(ANN), /reviews_user_id_project_key/);
-  assert.equal((await as(BOB, "update reviews set score = 0 returning id")).length, 0);
+  assert.equal((await as(BOB, "update reviews set verdict = 'broken' returning id")).length, 0);
   assert.equal((await as(BOB, "delete from reviews returning id")).length, 0);
-  assert.equal((await as(ANN, "update reviews set score = 70, body = 'Runs well' returning id")).length, 1);
-  await review(BOB, "a/b", 50);
-  assert.deepEqual(await as(null, "select * from project_ratings"), [{ project: "a/b", score: 60, reviews: 2 }]);
+  assert.equal((await as(ANN, "update reviews set verdict = 'problems', specs = 'Ryzen', body = 'Runs well' returning id")).length, 1);
+  await review(BOB, "a/b", "broken");
+  assert.deepEqual(await as(null, "select * from project_ratings"), [{ project: "a/b", great: 0, problems: 1, broken: 1, reviews: 2 }]);
   assert.equal((await as(ANN, "delete from reviews returning id")).length, 1);
 });
 
 test("nobody sets what belongs to the server", async () => {
   await join(ANN, "ann");
-  await refused(ANN, "insert into reviews (user_id, project, score, hidden) values ($1, 'a/b', 90, false)", [ANN], DENIED);
-  await refused(ANN, "insert into reviews (user_id, project, score, created_at) values ($1, 'a/b', 90, '2000-01-01')", [ANN], DENIED);
+  await refused(ANN, "insert into reviews (user_id, project, verdict, hidden) values ($1, 'a/b', 'great', false)", [ANN], DENIED);
+  await refused(ANN, "insert into reviews (user_id, project, verdict, created_at) values ($1, 'a/b', 'great', '2000-01-01')", [ANN], DENIED);
   await review(ANN);
   for (const change of ["hidden = false", "created_at = now()", "updated_at = now()", "project = 'c/d'", `user_id = '${BOB}'`])
     await refused(ANN, `update reviews set ${change}`, [], DENIED);
@@ -184,10 +184,11 @@ test("a review that was taken down stays down", async () => {
 
 test("reviews are plain, short and not too many", async () => {
   await join(ANN, "ann");
-  await review(ANN, "a/b", 0, "Two parts.\n\nIt runs – 日本 é 🎮");
+  await review(ANN, "a/b", "problems", "Two parts.\n\nIt runs – 日本 é 🎮", "AMD Ryzen 7 · 32 GB");
   for (const body of ["x".repeat(2001), " x", "x\n", "a\n\n\nb", "a\u202eb", "a\u200bb", "a\tb"])
-    await assert.rejects(review(ANN, "c/d", 50, body), /check constraint/, JSON.stringify(body));
-  for (const score of [-1, 101]) await assert.rejects(review(ANN, "c/d", score), /check constraint/);
+    await assert.rejects(review(ANN, "c/d", "great", body), /check constraint/, JSON.stringify(body));
+  for (const verdict of ["", "good", "Great"]) await assert.rejects(review(ANN, "c/d", verdict), /check constraint/);
+  for (const specs of ["x".repeat(201), "a\nb"]) await assert.rejects(review(ANN, "c/d", "great", "", specs), /check constraint/);
   for (const project of ["A/b", "a", "a/b/c", "a b/c", ""]) await assert.rejects(review(ANN, project), /check constraint/, project);
   for (let n = 1; n < 30; n++) await review(ANN, `a/b${n}`);
   await assert.rejects(review(ANN, "a/more"), /too_many_reviews/);

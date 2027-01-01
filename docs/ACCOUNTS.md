@@ -11,6 +11,7 @@ Open **SQL Editor**, then paste and run these files in this order:
 1. [`supabase/migrations/20270101000000_accounts.sql`](../supabase/migrations/20270101000000_accounts.sql)
 2. [`supabase/migrations/20270101000100_community.sql`](../supabase/migrations/20270101000100_community.sql)
 3. [`supabase/migrations/20270102000000_reviews.sql`](../supabase/migrations/20270102000000_reviews.sql)
+4. [`supabase/migrations/20270103000000_verdicts.sql`](../supabase/migrations/20270103000000_verdicts.sql)
 
 With the Supabase CLI, `supabase link` and `supabase db push --remote` do the same.
 
@@ -87,7 +88,7 @@ where project = 'owner/name'
   and user_id = (select id from public.profiles where username = 'their_name');
 ```
 
-Only its author still sees it, and it no longer counts for the rating. They cannot change it, or delete it to write it again. Rift has no button to report a review yet.
+Only its author still sees it, and it no longer counts for the project. They cannot change it, or delete it to write it again. Rift has no button to report a review yet.
 
 ## Who may do what
 
@@ -98,7 +99,7 @@ The database decides. Anyone can take the publishable key out of Rift and send r
 | `profiles` | Read | Create and change your own, but not its date or badge |
 | `avatars` | See a picture by its address | Add, list and remove your own: JPEG, 512 KB, five at most |
 | `reviews` | Read those that are not hidden | The same, and write, change and remove your own: one for each project, 30 new ones an hour |
-| `project_ratings` | Read the average for each project | The same |
+| `project_ratings` | Read how many say what of each project | The same |
 | `sync_records` | Nothing | Nothing yet |
 | `username_state()` | Nothing | Ask whether a name can be had |
 | `delete_account()` | Nothing | Delete your own account |
@@ -123,12 +124,12 @@ cd supabase/tests && npm ci && npm test
 | `account/server` | The requests to Supabase, and what its errors mean |
 | `account/callback` | The address on this computer that the browser comes back to |
 | `account/keeper` | Keeps the sign-in between starts |
-| `account/reviews` | Published reviews and the average for each project |
+| `account/reviews` | Published reviews, and how many say what of each project |
 
 - **Browser.** Signing in uses PKCE: a code that is caught on the way is worth nothing without the secret Rift kept. Rift listens on `127.0.0.1` only while you sign in, and never sees your Google or GitHub password.
 - **Email.** A code instead of a password, so there is no password to lose.
 - **Secret.** Only the refresh token is stored: in the Secret Service on Linux, Credential Manager on Windows or Keychain on macOS. Without one it goes into `~/.local/share/rift/session`, readable by you only, and Settings says so. The access token stays in memory.
 - **Offline.** `~/.local/share/rift/account.json` has the profile, so that it shows without a connection. Only an answer that the sign-in has ended signs you out.
 - **Pictures** are drawn again as a 512 × 512 JPEG before they are sent. Where and when a photo was taken is not in it.
-- **Reviews** are published only when you choose **Publish**. Your score and notes in Discover stay in `reviews.json` on this computer.
+- **Reviews** are published only when you choose **Publish**. Your own verdict and notes in Discover stay in `reviews.json` on this computer. The specs are text the author can change or leave out.
 - **Without an account** Rift contacts Supabase to show ratings and reviews of native versions, and when you open the sign-in window or a profile. It asks for the ratings of all projects at once, so lists do not tell the server which ones you see. Opening a project asks for its reviews.

@@ -1,18 +1,19 @@
 import { system, systemName } from "./platform";
 import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
-import type { CommunityRating, ProjectRow } from "./bindings";
+import type { CommunityRating, Outcome, ProjectRow } from "./bindings";
 import { PillButton } from "./controls";
 import { plural, short } from "./format";
 import { Icon, type IconName } from "./icons";
+import { countOf, LOOKS, mostSay, worthOf } from "./outcome";
 import { freshenRatings, useRift } from "./store";
+import { VerdictTag } from "./Verdict";
 
 /* The three things to choose a native version by: rating, downloads and
    whether Rift recommends it.
 
-   A rating is your own score, or else the average of what people published
-   with a Rift account. Without either, GitHub's stars stand in its place,
-   never as a score: they say how many people follow a project, not how good
-   it is.
+   A rating is what you said, or else what most people published with a Rift
+   account. Without either, GitHub's stars stand in its place, never as a
+   verdict: they say how many people follow a project, not how good it is.
 
    To work on the design, a build with VITE_SAMPLES=1 makes up ratings, and
    downloads that were not counted. Known values always win. Never publish such
@@ -50,9 +51,11 @@ export function useRatings() {
 }
 
 export interface Signals {
-  /** 0 to 100, or null when nobody rated it. */
-  rating: number | null;
-  /** It is your own review. */
+  /** Null when nobody said anything. */
+  verdict: Outcome | null;
+  /** To put them in order, from 0 to 100. */
+  worth: number | null;
+  /** It is what you said. */
   yours: boolean;
   /** By everyone who published one, or null. */
   community: CommunityRating | null;
@@ -78,9 +81,10 @@ function chance(text: string) {
 const LEAST = { released: 66, beta: 54, early: 34, archived: 26 };
 function sample(p: ProjectRow, recommended: boolean) {
   const luck = chance(`rating ${p.id}`);
-  const rating = recommended ? 88 + Math.floor(luck * 11) : Math.round(LEAST[p.maturity] + luck * 31);
+  const rating = recommended ? 90 : LEAST[p.maturity] + luck * 31;
+  const verdict: Outcome = rating >= 70 ? "great" : rating >= 45 ? "problems" : "broken";
   const downloads = Math.round((Math.max(p.stars, p.port ? 3000 : 0) + 3) * (12 + 60 * chance(`downloads ${p.id}`)));
-  return { rating, downloads };
+  return { verdict, downloads };
 }
 
 /** For one game, or for whichever game it is recommended for. */
@@ -88,8 +92,10 @@ export function signalsOf(p: ProjectRow, { preview, ratings }: Known, game = "")
   const recommended = p.games.find((g) => g.recommended && (!game || g.id === game))?.recommended ?? "";
   const made = preview ? sample(p, !!recommended) : null;
   const community = ratings[p.repository] ?? null;
+  const said = p.review?.verdict ?? community ?? made?.verdict ?? null;
   return {
-    rating: p.review?.score ?? community?.score ?? made?.rating ?? null,
+    verdict: said && (typeof said === "string" ? said : mostSay(said)),
+    worth: said && worthOf(said),
     yours: !!p.review,
     community,
     stars: p.stars,
@@ -106,30 +112,23 @@ export type Order = "" | "rated" | "downloaded" | "updated";
 export function ordered(items: ProjectRow[], order: Order, known: Known, game = ""): ProjectRow[] {
   if (!order) return items;
   if (order === "updated") return [...items].sort((a, b) => b.published.localeCompare(a.published));
-  const value = (p: ProjectRow) => signalsOf(p, known, game)[order === "rated" ? "rating" : "downloads"] ?? -1;
+  const value = (p: ProjectRow) => signalsOf(p, known, game)[order === "rated" ? "worth" : "downloads"] ?? -1;
   return items
     .map((p) => [value(p), p] as const)
     .sort(([a, p], [b, q]) => b - a || q.stars - p.stars)
     .map(([, p]) => p);
 }
 
-const QUALITIES = [
-  { from: 85, label: "Excellent", text: "text-good", fill: "bg-good" },
-  { from: 70, label: "Good", text: "text-fair", fill: "bg-fair" },
-  { from: 50, label: "Mixed", text: "text-gold", fill: "bg-gold" },
-  { from: 0, label: "Poor", text: "text-bad", fill: "bg-bad" },
-];
-const quality = (rating: number) => QUALITIES.find((q) => rating >= q.from)!;
 const count = (s: Signals) => (s.downloads === null ? "–" : `${short(s.downloads)}${s.more ? "+" : ""}`);
-const starsNote = (s: Signals) => `${plural(s.stars, "person", "people")} starred it on GitHub. That is how popular it is, not a score.`;
-const by = (r: CommunityRating) => `${short(r.count)} ${r.count === 1 ? "rating" : "ratings"}`;
-const communityNote = (r: CommunityRating) => `The average of ${plural(r.count, "rating", "ratings")} by people who use Rift`;
-const ratingNote = (s: Signals) => (s.yours ? "Your own score" : s.community ? communityNote(s.community) : "Sample rating, not real");
+const starsNote = (s: Signals) => `${plural(s.stars, "person", "people")} starred it on GitHub. That is how popular it is, not how well it runs.`;
+const by = (r: CommunityRating) => `${short(countOf(r))} ${countOf(r) === 1 ? "review" : "reviews"}`;
+const communityNote = (r: CommunityRating) => `What most say, of ${plural(countOf(r), "review", "reviews")} by people who use Rift`;
+const verdictNote = (s: Signals) => (s.yours ? "What you said" : s.community ? communityNote(s.community) : "A sample, not real");
 const downloadsNote = (s: Signals) =>
   s.downloads === null ? "Not counted yet" : s.sample.downloads ? "Sample downloads, not real" : "Downloads on GitHub";
 
 export function RatingChip({ signals: s }: { signals: Signals }) {
-  if (s.rating === null) {
+  if (!s.verdict) {
     if (!s.stars) return null;
     return (
       <span title={starsNote(s)} className="tabular flex h-21 shrink-0 items-center gap-4 rounded-full border border-stroke bg-ground-deep/86 px-7 text-small font-semibold text-mid">
@@ -138,11 +137,7 @@ export function RatingChip({ signals: s }: { signals: Signals }) {
       </span>
     );
   }
-  return (
-    <span title={ratingNote(s)} className={`tabular flex h-21 shrink-0 items-center gap-4 rounded-full px-8 text-small font-bold text-ground-deep ${quality(s.rating).fill}`}>
-      {s.rating}%
-    </span>
-  );
+  return <VerdictTag verdict={s.verdict} title={`${LOOKS[s.verdict].label}. ${verdictNote(s)}`} short />;
 }
 
 export function DownloadCount({ signals: s }: { signals: Signals }) {
@@ -187,15 +182,15 @@ export function CoverSignals({ signals: s, order }: { signals: Signals; order: O
 export function SignalColumns({ signals: s }: { signals: Signals }) {
   return (
     <span className="tabular flex shrink-0 gap-10 text-right">
-      {s.rating === null ? (
+      {!s.verdict ? (
         <span title={starsNote(s)} className={`w-72 ${s.stars ? "" : "invisible"}`}>
           <span className="block text-large leading-tight font-bold text-mid">{short(s.stars)}</span>
           <span className="block text-micro text-dim">GitHub stars</span>
         </span>
       ) : (
-        <span title={ratingNote(s)} className="w-72">
-          <span className={`block text-large leading-tight font-bold ${quality(s.rating).text}`}>{s.rating}%</span>
-          <span className="block text-micro text-dim">{s.yours ? "your score" : s.community ? by(s.community) : "rating"}</span>
+        <span title={verdictNote(s)} className="w-72">
+          <span className={`block text-medium leading-[1.6] font-bold whitespace-nowrap ${LOOKS[s.verdict].text}`}>{LOOKS[s.verdict].short}</span>
+          <span className="block text-micro text-dim">{s.yours ? "you said" : s.community ? by(s.community) : "sample"}</span>
         </span>
       )}
       <span title={downloadsNote(s)} className={`w-72 ${s.downloads === null ? "invisible" : ""}`}>
@@ -206,32 +201,13 @@ export function SignalColumns({ signals: s }: { signals: Signals }) {
   );
 }
 
-/** A score by itself, beside a name. */
-export const ScoreTag = ({ score }: { score: number }) => (
-  <span title={quality(score).label} className={`tabular flex h-21 shrink-0 items-center rounded-full px-8 text-small font-bold text-ground-deep ${quality(score).fill}`}>
-    {score}%
-  </span>
-);
-
-function Ring({ rating }: { rating: number }) {
-  const length = 2 * Math.PI * 27;
+function Said(props: { verdict: Outcome; title: string; caption: string; sample?: boolean; className?: string }) {
+  const look = LOOKS[props.verdict];
   return (
-    <span className={`relative grid size-72 shrink-0 place-items-center ${quality(rating).text}`}>
-      <svg viewBox="0 0 64 64" className="absolute inset-0 size-full -rotate-90" fill="none" strokeWidth="5.5" strokeLinecap="round">
-        <circle cx="32" cy="32" r="27" className="stroke-stroke" />
-        {rating > 0 && <circle cx="32" cy="32" r="27" stroke="currentColor" strokeDasharray={`${(length * rating) / 100} ${length}`} />}
-      </svg>
-      <span className="tabular text-large font-bold">{rating}%</span>
-    </span>
-  );
-}
-
-function Score(props: { score: number; title: string; caption: string; sample?: boolean; className?: string }) {
-  return (
-    <div title={props.title} className={`flex items-center gap-13 ${props.className ?? ""}`}>
-      <Ring rating={props.score} />
+    <div title={props.title} className={`flex items-center gap-12 ${props.className ?? ""}`}>
+      <Icon name={look.icon} className={`size-34 ${look.text}`} />
       <div>
-        <div className="text-medium font-semibold">{quality(props.score).label}</div>
+        <div className={`text-medium font-bold ${look.text}`}>{look.label}</div>
         <Caption sample={!!props.sample}>{props.caption}</Caption>
       </div>
     </div>
@@ -240,17 +216,17 @@ function Score(props: { score: number; title: string; caption: string; sample?: 
 
 /** All of them, large, on a project's own page, each with where it comes from. */
 export function SignalPanel({ signals: s }: { signals: Signals }) {
-  if (s.rating === null && !s.stars && s.downloads === null && !s.recommended) return null;
+  if (!s.verdict && !s.stars && s.downloads === null && !s.recommended) return null;
   // A line between two parts, not before the first.
   const next = "not-first:border-l not-first:border-stroke not-first:pl-26";
   return (
     <div className="flex w-fit max-w-full flex-wrap items-center gap-x-26 gap-y-14 rounded-panel border border-stroke-soft bg-surface-soft/86 px-18 py-14">
-      {s.community && <Score score={s.community.score} title={communityNote(s.community)} caption={by(s.community)} />}
-      {s.rating !== null && (s.yours || !s.community) && (
-        <Score score={s.rating} title={ratingNote(s)} caption={s.yours ? "Your score" : "Rating"} sample={s.sample.rating} className={next} />
+      {s.community && <Said verdict={mostSay(s.community)} title={communityNote(s.community)} caption={by(s.community)} />}
+      {s.verdict && (s.yours || !s.community) && (
+        <Said verdict={s.verdict} title={verdictNote(s)} caption={s.yours ? "What you said" : "Rating"} sample={s.sample.rating} className={next} />
       )}
       {s.stars > 0 && (
-        <div title="How many people follow it on GitHub. That is how popular it is, not a score." className={next}>
+        <div title="How many people follow it on GitHub. That is how popular it is, not how well it runs." className={next}>
           <div className="tabular flex items-center gap-7 text-title leading-tight font-bold">
             <Icon name="star" className="size-20 text-accent" />
             {short(s.stars)}

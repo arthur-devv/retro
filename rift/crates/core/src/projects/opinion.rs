@@ -33,12 +33,46 @@ impl Count {
     }
 }
 
+/// How a project runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum Outcome {
+    Great,
+    Problems,
+    /// It does not start, or cannot be played.
+    Broken,
+}
+
 /// What you thought of a project.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(from = "Stored")]
 pub struct Review {
-    /// From 0 to 100.
-    pub score: u32,
+    pub verdict: Outcome,
     pub note: String,
+}
+
+/// Earlier it was a score from 0 to 100.
+#[derive(Deserialize)]
+struct Stored {
+    verdict: Option<Outcome>,
+    #[serde(default)]
+    score: u32,
+    #[serde(default)]
+    note: String,
+}
+
+impl From<Stored> for Review {
+    fn from(stored: Stored) -> Self {
+        let verdict = stored.verdict.unwrap_or(match stored.score {
+            70.. => Outcome::Great,
+            30.. => Outcome::Problems,
+            _ => Outcome::Broken,
+        });
+        Self {
+            verdict,
+            note: stored.note,
+        }
+    }
 }
 
 /// Kept as one JSON object, by the name of the repository. Its number is not
@@ -126,20 +160,25 @@ pub fn suits(project: &Project, evidence: Evidence, review: Option<&Review>) -> 
         score += 4 * i32::from(!m.saves.is_empty()) + 3 * i32::from(!m.settings.is_empty());
     }
     // Yours counts more than what anyone else thinks.
-    score + review.map_or(0, |r| r.score as i32 - 50)
+    score
+        + review.map_or(0, |r| match r.verdict {
+            Outcome::Great => 40,
+            Outcome::Problems => -20,
+            Outcome::Broken => -50,
+        })
 }
 
 /// Hard requirements for a recommendation, independent of popularity.
 pub(super) fn eligible(project: &Project, evidence: Evidence, review: Option<&Review>) -> bool {
     let guide = !project.port.is_empty();
-    let liked = review.is_some_and(|r| r.score >= 70);
+    let liked = review.is_some_and(|r| r.verdict == Outcome::Great);
     let known = guide || evidence == Evidence::Id || project.repository.stars >= 20 || liked;
     !(evidence == Evidence::OtherCopy
         || matches!(project.maturity, Maturity::Archived | Maturity::Early)
         || project.test
         || (!guide && project.refusal(NATIVE).is_some())
         || !known
-        || review.is_some_and(|r| r.score < 50))
+        || review.is_some_and(|r| r.verdict == Outcome::Broken))
 }
 
 /// Explain a recommendation without presenting project claims as play tests.
@@ -148,7 +187,7 @@ pub fn reason(project: &Project, evidence: Evidence, review: Option<&Review>) ->
         return None;
     }
     let guide = !project.port.is_empty();
-    let liked = review.is_some_and(|r| r.score >= 70);
+    let liked = review.is_some_and(|r| r.verdict == Outcome::Great);
     let reasons = [
         (liked, "you liked it"),
         (guide, "Rift has a guide for it"),
@@ -221,7 +260,7 @@ mod tests {
         assert!(suits(&known, title, None) > suits(&small, title, None));
         assert!(suits(&known, Evidence::OtherCopy, None) < suits(&small, title, None));
         let bad = Review {
-            score: 10,
+            verdict: Outcome::Broken,
             note: String::new(),
         };
         assert!(suits(&known, title, Some(&bad)) < suits(&small, title, None) + 40);
@@ -254,7 +293,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("reviews.json");
         let review = Review {
-            score: 90,
+            verdict: Outcome::Great,
             note: "Fine".into(),
         };
         let mut kept = Kept::open(path.clone());
@@ -266,5 +305,19 @@ mod tests {
         kept.set(vec![(key("c/d"), None)]).unwrap();
         let again = Kept::<Review>::open(path);
         assert_eq!(again.all, HashMap::from([(key("a/b"), review)]));
+    }
+
+    #[test]
+    fn an_earlier_score_becomes_a_verdict() {
+        for (score, verdict) in [
+            (100, Outcome::Great),
+            (70, Outcome::Great),
+            (60, Outcome::Problems),
+            (10, Outcome::Broken),
+        ] {
+            let old = serde_json::json!({ "score": score, "note": "x" });
+            let review: Review = serde_json::from_value(old).unwrap();
+            assert_eq!((review.verdict, review.note.as_str()), (verdict, "x"));
+        }
     }
 }

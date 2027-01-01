@@ -1,19 +1,39 @@
 // What people published about a project, and publishing your own review. Your
-// score and notes stay on this computer until you choose to.
+// verdict and notes stay on this computer until you choose to.
 import { useEffect, useState, type ReactNode } from "react";
 import { Avatar, Official, PublicProfile, SignInSheet } from "./Account";
-import type { ProjectOpinion, ProjectRow, PublishedReview } from "./bindings";
+import type { CommunityRating, Outcome, ProjectOpinion, ProjectRow, PublishedReview } from "./bindings";
 import { PillButton, Sheet } from "./controls";
-import { plural } from "./format";
+import { useHardware } from "./Computer";
+import { Icon } from "./icons";
 import * as ipc from "./ipc";
 import { MoreReviews, PASSING, ReviewCard, useReviews } from "./Reviews";
-import { ScoreTag } from "./Signals";
+import { LOOKS, OUTCOMES, specsOf } from "./outcome";
 import { Section } from "./Split";
 import { freshenRatings, toast, useRift } from "./store";
-import { Problem, useWork } from "./work";
+import { VerdictPicker } from "./Verdict";
+import { INPUT, Problem, useWork } from "./work";
 
-export const SCORES = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 const LONGEST = 2000;
+
+const ASK: Record<Outcome, string> = {
+  great: "What runs well, and what should others know?",
+  problems: "What goes wrong, where, and did anything help?",
+  broken: "How far does it get, and what does it say?",
+};
+
+function Counts({ rating }: { rating: CommunityRating }) {
+  return (
+    <div className="flex flex-wrap gap-x-16 gap-y-4">
+      {OUTCOMES.map((o) => (
+        <span key={o} className={`tabular flex items-center gap-6 ${rating[o] ? "" : "opacity-50"}`}>
+          <Icon name={LOOKS[o].icon} className={`size-15 ${LOOKS[o].text}`} />
+          <b className="text-text">{rating[o]}</b> {LOOKS[o].label.toLowerCase()}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 /** How you played it, when it is installed. */
 type Played = { system: string; version: string } | null;
@@ -68,21 +88,18 @@ export function Community(props: {
         onDone={(review) => {
           close();
           changed(review);
-          // Otherwise Rift would show two scores of yours.
-          if (review.score !== p.review?.score) then(ipc.reviewProject(p.id, review.score, p.review?.note ?? ""));
+          // Otherwise Rift would show two verdicts of yours.
+          if (review.verdict !== p.review?.verdict) then(ipc.reviewProject(p.id, review.verdict, p.review?.note ?? ""));
         }}
       />,
     );
   };
   const remove = () => ask(<RemoveSheet project={p} onClose={close} onDone={() => (close(), changed(null))} />);
   const others = list.reviews?.filter((r) => r.author.id !== yours?.author.id) ?? [];
-  const count = opinion?.rating?.count ?? 0;
   return (
     <Section title="Reviews by people who use Rift">
       {opinion && (
-        <p className="mt-4 text-small text-mid">
-          {opinion.rating ? `${opinion.rating.score}% on average, from ${plural(count, "rating", "ratings")}.` : "Nobody has published a review yet."}
-        </p>
+        <div className="mt-4 text-small text-mid">{opinion.rating ? <Counts rating={opinion.rating} /> : "Nobody has published a review yet."}</div>
       )}
       {yours && (
         <ReviewCard
@@ -135,20 +152,24 @@ function PublishSheet(props: {
   onDone: (review: PublishedReview) => void;
 }) {
   const { project: p, yours, played } = props;
-  const [score, setScore] = useState(yours?.score ?? p.review?.score ?? null);
+  const [verdict, setVerdict] = useState<Outcome | null>(yours?.verdict ?? p.review?.verdict ?? null);
   // Never your notes: those are for yourself.
   const [text, setText] = useState(yours?.text ?? "");
+  const hardware = useHardware();
+  /** Null until you change them. */
+  const [typed, setTyped] = useState<string | null>(yours ? yours.specs : null);
+  const specs = typed ?? (hardware ? specsOf(hardware) : "");
   const { busy, error, run, setError } = useWork();
   // What is said of an older version stays with it, unless it is there again.
   const origin = played ?? { system: yours?.system ?? "", version: yours?.version ?? "" };
   const publish = () =>
     void run("publish", async () => {
-      const review = await ipc.publishReview(p.repository, { score: score!, text, ...origin });
+      const review = await ipc.publishReview(p.repository, { verdict: verdict!, text, specs, ...origin });
       toast(yours ? "Your review was changed" : "Your review is published");
       props.onDone(review);
     });
   const system = origin.system === "linux" ? "Linux" : origin.system === "windows" ? "Windows" : "";
-  const shown = [props.name, "the score", "the text", system && `that you played on ${system}`, origin.version && `the version ${origin.version}`].filter(Boolean);
+  const shown = [props.name, "what you write here", system && `that you played on ${system}`, origin.version && `the version ${origin.version}`].filter(Boolean);
   return (
     <Sheet
       wide
@@ -156,30 +177,24 @@ function PublishSheet(props: {
       onClose={props.onClose}
       actions={
         <>
-          <PillButton primary disabled={score === null || !!busy} onClick={publish}>
+          <PillButton primary disabled={!verdict || !!busy} onClick={publish}>
             {busy ? "Publishing…" : yours ? "Save" : "Publish"}
           </PillButton>
           <PillButton onClick={props.onClose}>Cancel</PillButton>
         </>
       }
     >
-      <div className="mb-8 flex items-center gap-10 text-small font-semibold text-text">
-        Your score {score !== null && <ScoreTag score={score} />}
+      {/* Room for the ring around the chosen one. */}
+      <div className="p-3">
+        <VerdictPicker value={verdict} onPick={(next) => (setVerdict(next), setError(""))} />
       </div>
-      <div className="flex flex-wrap gap-6">
-        {SCORES.map((s) => (
-          <PillButton key={s} on={s === score} onClick={() => (setScore(s), setError(""))}>
-            {s}
-          </PillButton>
-        ))}
-      </div>
-      <label className="mt-16 block">
-        <span className="mb-6 block text-small font-semibold text-text">Your review</span>
+      <label className="mt-14 block">
+        <span className="mb-6 block text-medium font-bold text-text">What happened?</span>
         <textarea
           data-nav
-          aria-label="Your review"
-          placeholder="How does it run? What is better than in an emulator, and what is missing?"
-          rows={6}
+          aria-label="What happened?"
+          placeholder={verdict ? ASK[verdict] : "How did it run?"}
+          rows={5}
           maxLength={LONGEST}
           value={text}
           onChange={(event) => (setText(event.target.value), setError(""))}
@@ -188,6 +203,21 @@ function PublishSheet(props: {
         <span className="mt-5 block text-small text-dim">
           If you like. {text.length} of {LONGEST} characters.
         </span>
+      </label>
+      <label className="mt-14 block">
+        <span className="mb-6 block text-medium font-bold text-text">Your specs</span>
+        <input
+          data-nav
+          aria-label="Your specs"
+          placeholder="Processor, graphics card, memory and system"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={200}
+          value={specs}
+          onChange={(event) => (setTyped(event.target.value), setError(""))}
+          className={INPUT}
+        />
+        <span className="mt-5 block text-small text-dim">{yours ? "As you published them." : "Found on this computer."} Change them, or leave this empty.</span>
       </label>
       <p className="mt-12 text-small">
         Everyone can see {shown.slice(0, -1).join(", ")} and {shown.at(-1)}. Your notes stay on this computer.
@@ -218,7 +248,7 @@ function RemoveSheet({ project: p, onClose, onDone }: { project: ProjectRow; onC
         </>
       }
     >
-      <p>Nobody sees it any more, and it no longer counts for the rating of {p.title}. Your score and notes on this computer stay.</p>
+      <p>Nobody sees it any more, and it no longer counts for {p.title}. Your verdict and notes on this computer stay.</p>
       <Problem>{error}</Problem>
     </Sheet>
   );

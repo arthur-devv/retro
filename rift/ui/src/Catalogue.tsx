@@ -282,7 +282,7 @@ function ProjectTile(props: {
       <div className="mt-9 leading-[1.35]" title={p.about}>
         <div className={`truncate text-small font-semibold ${selected ? "text-text" : "text-mid"}`}>{p.title}</div>
         <div className="truncate text-micro whitespace-pre text-dim">{`${SHORT_MAKINGS[p.making]}  ·  ${MATURITIES[p.maturity]}`}</div>
-        <div className="tabular truncate text-micro whitespace-pre text-dim">{[signals.rating !== null && stars(p), p.linux && p.windows ? "Lin + Win" : p.linux ? "Linux" : p.windows && "Windows"].filter(Boolean).join("  ·  ")}</div>
+        <div className="tabular truncate text-micro whitespace-pre text-dim">{[signals.verdict && stars(p), p.linux && p.windows ? "Lin + Win" : p.linux ? "Linux" : p.windows && "Windows"].filter(Boolean).join("  ·  ")}</div>
       </div>
     </div>
   );

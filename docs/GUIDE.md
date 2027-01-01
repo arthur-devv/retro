@@ -179,10 +179,11 @@ Select the person at the top right, or **Settings → Account**. Rift shows the 
 
 #### Reviews
 
-Open a project in **Discover** and choose **Write a review**. Give a score, add a few words if you like, and choose **Publish**. Everyone sees it with your name, and with the system and version you played if the project is installed. You can change or remove it at any time.
+Open a project in **Discover** and choose **Write a review**. Say how it runs: **Plays great**, **Has problems** or **Won’t run**. Then write what happened if you like, and choose **Publish**. Everyone sees it with your name, and with the system and version you played if the project is installed. You can change or remove it at any time.
 
-- **Your score** above it is for yourself. It and your notes stay on this computer until you publish a review, and the notes even then.
-- **The percentage on a cover** is your own score if you gave one, otherwise the average of the published ones. Without either, the GitHub stars stand there.
+- **Your specs** go with it: processor, graphics card, memory and system. Rift fills them in. Change them, or empty the field to keep them to yourself.
+- **How did it run for you?** is for yourself. What you choose there stays on this computer until you publish a review, and your notes stay even then.
+- **The label on a cover** is what you chose, otherwise what most reviews say. Without either, the GitHub stars stand there.
 - Reading reviews needs no account.
 
 ### New versions of Rift

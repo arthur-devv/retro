@@ -348,11 +348,9 @@ game: string, sort: ProjectSort,
  */
 limit: number, };
 
-export type Review = { 
-/**
- * From 0 to 100.
- */
-score: number, note: string, };
+export type Outcome = "great" | "problems" | "broken";
+
+export type Review = { verdict: Outcome, note: string, };
 
 export type ProjectGame = { id: string, title: string, evidence: Evidence, 
 /**
@@ -537,29 +535,21 @@ provider: string, keeping: Keeping,
  */
 problem: string, };
 
-export type CommunityRating = { 
-/**
- * The average, from 0 to 100.
- */
-score: number, 
-/**
- * How many people it is from.
- */
-count: number, };
+export type CommunityRating = { great: number, problems: number, broken: number, };
 
 export type PublishedReview = { 
 /**
  * The repository on GitHub, in small letters.
  */
-project: string, 
+project: string, verdict: Outcome, 
 /**
- * From 0 to 100.
- */
-score: number, 
-/**
- * Empty for a rating without words.
+ * What happened, or empty.
  */
 text: string, 
+/**
+ * The author's computer, as far as they want to say.
+ */
+specs: string, 
 /**
  * What it was played on, `linux` or `windows`, or empty.
  */
@@ -577,7 +567,7 @@ export type ProjectOpinion = { rating: CommunityRating | null,
  */
 yours: PublishedReview | null, };
 
-export type ReviewDraft = { score: number, text: string, system: string, version: string, };
+export type ReviewDraft = { verdict: Outcome, text: string, specs: string, system: string, version: string, };
 
 export type ReviewsOf = { "type": "project", "id": string } | { "type": "person", "id": string };
 

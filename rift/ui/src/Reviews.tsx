@@ -3,8 +3,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { PublishedReview, ReviewsOf } from "./bindings";
 import { PillButton } from "./controls";
 import { day } from "./format";
+import { Icon } from "./icons";
 import * as ipc from "./ipc";
-import { ScoreTag } from "./Signals";
+import { VerdictTag } from "./Verdict";
 import { Busy, Problem } from "./work";
 
 /** How long a project stays selected before its reviews are asked for. */
@@ -21,7 +22,7 @@ export function ReviewCard({ review: r, title, className = "" }: { review: Publi
     <article className={`rounded-panel border border-stroke-soft bg-surface-soft px-16 py-13 ${className}`}>
       <div className="flex items-center gap-12">
         <div className="min-w-0 flex-1">{title}</div>
-        <ScoreTag score={r.score} />
+        <VerdictTag verdict={r.verdict} />
       </div>
       {r.text && (
         <p className={`mt-9 leading-[1.5] wrap-anywhere whitespace-pre-line text-text ${whole || !isLong(r.text) ? "" : "line-clamp-6"}`}>{r.text}</p>
@@ -31,7 +32,13 @@ export function ReviewCard({ review: r, title, className = "" }: { review: Publi
           {whole ? "Show less" : "Read all of it"}
         </button>
       )}
-      <div className="mt-8 text-small whitespace-pre-wrap text-dim">{facts}</div>
+      {r.specs && (
+        <div className="mt-9 flex items-start gap-7 text-small text-mid">
+          <Icon name="chip" className="mt-1 size-14 shrink-0" />
+          <span className="min-w-0 wrap-anywhere">{r.specs}</span>
+        </div>
+      )}
+      <div className={`${r.specs ? "mt-4" : "mt-8"} text-small whitespace-pre-wrap text-dim`}>{facts}</div>
     </article>
   );
 }

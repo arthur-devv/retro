@@ -6,7 +6,7 @@ import { PillButton, Sheet } from "./controls";
 import { ago, bytes, day, plural, short, when } from "./format";
 import { Icon } from "./icons";
 import * as ipc from "./ipc";
-import { Community, SCORES } from "./Community";
+import { Community } from "./Community";
 import { useFocusKeys } from "./keys";
 import { ProgressLine } from "./marks";
 import { Cover } from "./Poster";
@@ -15,6 +15,7 @@ import { ordered, PreviewTag, RecommendedBadge, SignalBar, SignalColumns, Signal
 import { Facts, Line, Section, SplitPage, SplitRow } from "./Split";
 import { ALL_PROJECTS, toast, useGame, useProjects, useRift } from "./store";
 import { useSize } from "./Tiles";
+import { VerdictPicker } from "./Verdict";
 
 const complain = (why: unknown) => toast(String(why));
 const SYSTEMS: Record<System, string> = { linux: "Linux", windows: windows ? "Windows" : "Windows, through Proton" };
@@ -173,44 +174,39 @@ export function Systems({ project: p }: { project: ProjectRow }) {
   );
 }
 
-/** What you thought of it. It stays on this computer. */
-function YourScore({ project: p, then }: { project: ProjectRow; then: (work: Promise<void>) => void }) {
+/** How it ran for you. It stays on this computer. */
+function YourVerdict({ project: p, then }: { project: ProjectRow; then: (work: Promise<void>) => void }) {
   const [note, setNote] = useState(p.review?.note ?? "");
-  const score = p.review?.score ?? null;
-  const save = (next: number | null) => then(ipc.reviewProject(p.id, next, note));
+  const verdict = p.review?.verdict ?? null;
   return (
     <>
-      <div data-row className="mt-6 flex flex-wrap gap-6">
-        {SCORES.map((s) => (
-          <PillButton key={s} on={s === score} onClick={() => save(s)}>
-            {s}
-          </PillButton>
-        ))}
-        {score !== null && (
+      <div className="mt-8">
+        <VerdictPicker value={verdict} onPick={(next) => then(ipc.reviewProject(p.id, next, note))} />
+      </div>
+      {verdict && (
+        <div data-row className="mt-10 flex gap-8">
+          <input
+            data-nav
+            aria-label="Your notes"
+            placeholder="Notes for yourself"
+            maxLength={2000}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+            onBlur={() => note !== (p.review?.note ?? "") && then(ipc.reviewProject(p.id, verdict, note))}
+            className={INPUT}
+          />
           <PillButton
             onClick={() => {
               setNote("");
               then(ipc.reviewProject(p.id, null, ""));
             }}
           >
-            Remove
+            Clear
           </PillButton>
-        )}
-      </div>
-      {score !== null && (
-        <input
-          data-nav
-          aria-label="Your notes"
-          placeholder="Notes for yourself"
-          maxLength={2000}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-          onBlur={() => note !== (p.review?.note ?? "") && save(score)}
-          className={`${INPUT} mt-10`}
-        />
+        </div>
       )}
-      <p className="mt-8 text-small text-dim">Only you see this, unless you publish a review. A score below 50 keeps Rift from recommending it.</p>
+      <p className="mt-8 text-small text-dim">Only you see this, unless you publish a review. Rift does not recommend what won’t run for you.</p>
     </>
   );
 }
@@ -538,8 +534,8 @@ function Details(props: {
               />
             ))}
           </Section>
-          <Section title="Your score">
-            <YourScore project={p} then={then} />
+          <Section title="How did it run for you?">
+            <YourVerdict project={p} then={then} />
           </Section>
           <Community project={p} played={p.installed ? { system: details.system ?? "", version: details.installedVersion } : null} ask={ask} then={then} />
           <Section title="Which game">
