@@ -26,7 +26,7 @@ const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number]["key"];
 
 /** Where a setting leads. */
-export type Destination = "portraits" | "filters" | "collections" | "missing" | "emulators" | "native" | "discover";
+export type Destination = "setup" | "portraits" | "filters" | "collections" | "missing" | "emulators" | "native" | "discover";
 
 interface Pane {
   view: View;
@@ -365,6 +365,7 @@ function Appearance({ view, onView, onOpen }: Pane) {
 }
 
 function Library({ view, onView, onOpen }: Pane) {
+  const library = useRift((s) => s.library);
   const [sorting, setSorting] = useState(false);
   const games = useRift((s) => s.games.size);
   const consoles = useRift((s) => s.consoles.length);
@@ -398,6 +399,9 @@ function Library({ view, onView, onOpen }: Pane) {
         <Row title={`${plural(games, "game", "games")} on ${plural(consoles, "console", "consoles")}`} note={error || "Refresh after you add or remove game files."}>
           <PillButton onClick={() => refreshing || ipc.refresh()}>{refreshing ? "Refreshing…" : "Refresh library"}</PillButton>
         </Row>
+        {library !== "export" && (
+          <LinkRow title="Add games" note="Choose a folder. Rift recognises the consoles and installs their emulators." icon="add" onClick={() => onOpen("setup")} />
+        )}
         <LinkRow title="More filters" note="Show only some genres, decades or series." onClick={() => onOpen("filters")} />
         <LinkRow title="Collections" note="Your progress through each series." onClick={() => onOpen("collections")} />
         <LinkRow title="Missing Games" note="Releases you do not have, and your wishlist." onClick={() => onOpen("missing")} />

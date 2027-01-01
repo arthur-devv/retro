@@ -21,7 +21,7 @@ tar -xzf rift-0.2.0-linux-x86_64.tar.gz
 ./rift-0.2.0-linux-x86_64/bin/rift
 ```
 
-[Configure your library](GUIDE.md#library-setup) before playing. Rift reads `~/.config/retro/retro/library.json`, the same file as Retro. To look around without games of your own, add `--config rift-0.2.0-linux-x86_64/share/doc/rift/examples/sample/library.json`.
+The first time, Rift asks for your games folder and [sets up your library](GUIDE.md#library-setup). If you have used Retro, its library is already there. To look around without games of your own, add `--config rift-0.2.0-linux-x86_64/share/doc/rift/examples/sample/library.json`.
 
 Discover starts empty. Choose **Refresh catalogue** to look on GitHub. A GitHub account is optional; without one, the search is slow and downloads are counted only for projects you open.
 
@@ -49,7 +49,7 @@ Get-FileHash .\Rift_*_x64-*
 - **Installer.** Run it, then open Rift from the Start menu. It downloads Microsoft's [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if it is missing.
 - **Portable.** Right-click the ZIP, choose **Extract All**, then open `rift.exe` in the `portable` folder. Keep its files together. Install WebView2 yourself if it is missing.
 
-Both keep your settings and data in AppData. [Set up your library on Windows](WINDOWS.md#library-and-saves) before playing.
+Both keep your settings and data in AppData. The first time, Rift asks for your games folder. [Where it keeps the library](WINDOWS.md#library-and-saves)
 
 ### Update or uninstall on Windows
 

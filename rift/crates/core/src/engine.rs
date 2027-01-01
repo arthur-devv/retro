@@ -19,7 +19,7 @@ use crate::catalogue::{Catalogue, Collections, Decision, ReleaseQuery, Releases}
 use crate::covers::{self, Covers, Kind, Picture};
 use crate::emulators::host::Host;
 use crate::emulators::installation::locate;
-use crate::emulators::manager::{Emulators, Manager};
+use crate::emulators::manager::{Emulators, Manager, Plan};
 use crate::emulators::{payload, registry};
 use crate::hardware::{self, Hardware};
 use crate::iidb::{Iidb, Search};
@@ -36,6 +36,7 @@ use crate::projects::manager::{Manager as ProjectManager, Projects};
 use crate::query::{Facets, GameQuery, facets};
 use crate::saves::{Reason, Saves};
 use crate::session::{self, Exit, Handle};
+use crate::setup::{self, FoundGames, GamesPlace, Search as GameSearch};
 use crate::state_file;
 use crate::store::{LastSession, Outcome, Progress, Session, Status, Store, StoreError};
 use crate::version::{VERSION, is_beta};
@@ -116,6 +117,17 @@ pub struct Running {
     pub stopping: bool,
 }
 
+/// Where the games come from.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum LibraryKind {
+    /// Nothing was set up yet.
+    New,
+    Folders,
+    /// Another program wrote it, so Rift adds nothing to it.
+    Export,
+}
+
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
@@ -124,6 +136,7 @@ pub struct Snapshot {
     pub beta: bool,
     /// The name of the connected controller, or empty.
     pub controller: String,
+    pub library: LibraryKind,
     pub games: Vec<Game>,
     pub consoles: Vec<Console>,
     pub facets: Facets,
@@ -216,6 +229,13 @@ struct State {
     seen: Option<SystemTime>,
 }
 
+/// While games are being added.
+#[derive(Default)]
+struct Setup {
+    places: Vec<PathBuf>,
+    search: Option<GameSearch>,
+}
+
 pub struct Engine {
     host: Host,
     source: Source,
@@ -231,6 +251,7 @@ pub struct Engine {
     projects: Arc<ProjectManager>,
     saves: Saves,
     copies: Mutex<ports::Copies>,
+    setup: Mutex<Setup>,
     sink: Sink,
     state: Mutex<State>,
 }
@@ -340,6 +361,7 @@ impl Engine {
                 ),
                 saves: Saves::new(host.data_home.join("rift/backups")),
                 copies: Mutex::default(),
+                setup: Mutex::default(),
                 covers,
                 state: Mutex::new(State {
                     library,
@@ -429,6 +451,11 @@ impl Engine {
             version: VERSION.into(),
             beta: is_beta(),
             controller: state.controller.0.clone(),
+            library: match &self.source {
+                Source::Export { .. } => LibraryKind::Export,
+                Source::Config(path) if path.exists() => LibraryKind::Folders,
+                Source::Config(_) => LibraryKind::New,
+            },
             games: self.views(&state),
             consoles: state.library.consoles.clone(),
             facets: facets(&state.library),
@@ -1158,6 +1185,83 @@ impl Engine {
         if self.begun.load(Relaxed) {
             self.find_portraits();
         }
+    }
+
+    // ── adding games ─────────────────────────────────────────────────
+
+    fn setup(&self) -> MutexGuard<'_, Setup> {
+        self.setup.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The file to add to, unless another program keeps the library.
+    fn folders(&self) -> Result<&Path, String> {
+        match &self.source {
+            Source::Config(path) => Ok(path),
+            Source::Export { .. } => {
+                Err("This library comes from another program. Add games there.".into())
+            }
+        }
+    }
+
+    /// Usual places that have games. Choose one by its row.
+    pub fn games_places(&self) -> Vec<GamesPlace> {
+        let (folders, places) = setup::places(&self.host).into_iter().unzip();
+        self.setup().places = folders;
+        places
+    }
+
+    pub fn games_place(&self, row: usize) -> Option<PathBuf> {
+        self.setup().places.get(row).cloned()
+    }
+
+    /// Look for games in a folder. Nothing is changed.
+    pub fn find_games(&self, folder: &Path) -> Result<FoundGames, String> {
+        let config = self.folders()?;
+        std::fs::read_dir(folder).map_err(|e| format!("Cannot read this folder: {e}."))?;
+        let search = GameSearch::new(folder);
+        let found = search.view(config, &self.host);
+        self.setup().search = Some(search);
+        Ok(found)
+    }
+
+    /// Say which console a row of unsorted games is for.
+    pub fn sort_games(&self, row: usize, console: &str) -> Result<FoundGames, String> {
+        let config = self.folders()?;
+        let mut setup = self.setup();
+        let search = setup.search.as_mut().ok_or("Choose a folder first.")?;
+        search.choose(row, console)?;
+        Ok(search.view(config, &self.host))
+    }
+
+    /// Which emulators the games that were found still need.
+    pub fn plan_games(&self, skip: &[String]) -> Result<Plan, String> {
+        let config = self.folders()?;
+        let setup = self.setup();
+        let search = setup.search.as_ref().ok_or("Choose a folder first.")?;
+        let ids = search.emulators(config, skip);
+        drop(setup);
+        Ok(self.emulators.plan_for(&ids))
+    }
+
+    /// Put the games that were found in the library.
+    pub fn add_games(&self, skip: &[String]) -> Result<(), String> {
+        let config = self.folders()?;
+        {
+            let state = self.state();
+            if state.active.is_some() {
+                return Err("Close your game before adding others.".into());
+            }
+            if state.refreshing {
+                return Err("The library is being refreshed. Try again in a moment.".into());
+            }
+        }
+        let setup = self.setup();
+        let search = setup.search.as_ref().ok_or("Choose a folder first.")?;
+        search.save(config, skip)?;
+        drop(setup);
+        self.refresh();
+        let error = self.state().error.clone();
+        if error.is_empty() { Ok(()) } else { Err(error) }
     }
 
     /// The games a command-line query names, as ID and file name.

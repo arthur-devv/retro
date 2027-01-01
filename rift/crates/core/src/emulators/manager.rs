@@ -999,6 +999,12 @@ impl Manager {
         self.state().plan(wish, id, source, &self.host)
     }
 
+    /// To install these, as far as they are missing.
+    pub fn plan_for(&self, ids: &HashSet<String>) -> Plan {
+        let wanted = |i: &Item| ids.contains(&i.player.id);
+        self.state().plan_install(wanted, None, &self.host)
+    }
+
     /// Do what a plan says, as far as it still applies.
     pub fn run(self: &Arc<Self>, plan: &Plan) {
         if plan.button.is_empty() {

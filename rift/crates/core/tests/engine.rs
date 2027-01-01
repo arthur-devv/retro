@@ -275,3 +275,25 @@ async fn serves_pictures_by_name_only() {
         assert!(s.engine.picture(name, &alpha, 200).is_none(), "{name}");
     }
 }
+
+#[tokio::test]
+async fn adds_the_games_of_a_folder() {
+    let s = setup("true");
+    for file in ["more/gba/Metroid.gba", "more/nes/Mario.nes"] {
+        let file = s.root.join(file);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, "rom").unwrap();
+    }
+    assert!(s.engine.add_games(&[]).is_err(), "nothing was chosen");
+    let found = s.engine.find_games(&s.root.join("more")).unwrap();
+    assert_eq!(found.consoles.len(), 2);
+    let skip = ["nes".to_string()];
+    // This computer can install nothing, and the plan says why.
+    let plan = s.engine.plan_games(&skip).unwrap();
+    assert!(plan.button.is_empty() && plan.body.contains("mGBA"));
+    assert!(!plan.body.contains("Mesen"));
+    s.engine.add_games(&skip).unwrap();
+    s.id("Metroid");
+    s.id("Alpha");
+    assert_eq!(s.engine.snapshot().games.len(), 3);
+}

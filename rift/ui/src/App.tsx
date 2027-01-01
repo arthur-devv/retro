@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { CollectionsPage, MissingPage, SeriesPage } from "./Collections";
-import type { ProjectRow } from "./bindings";
+import type { FoundGames, ProjectRow } from "./bindings";
 import { type Browse, Catalogue, CATALOGUE, CATALOGUE_MENUS, PROJECT_SORTS } from "./Catalogue";
+import { PillButton } from "./controls";
 import { GameProjectsPage, ProjectPage } from "./Discover";
 import { EmulatorsPage } from "./Emulators";
 import { COVER_ROWS, longDate, plural, SORTS } from "./format";
@@ -17,6 +18,7 @@ import { NativePage } from "./Native";
 import { PortraitChip, PortraitPrompt } from "./Portraits";
 import { LaunchProblem, StopPrompt, Toast } from "./prompts";
 import { type Category, SettingsPage } from "./Settings";
+import { SetupPage, Welcome } from "./Setup";
 import { toast, useGame, useQuery, useRift } from "./store";
 import { useSelected } from "./Tiles";
 import { TopBar, type MenuName } from "./TopBar";
@@ -26,6 +28,7 @@ import { PLACES, toQuery, useView, type View } from "./view";
 type Page =
   | { name: "settings"; category: Category }
   /** Below these are the settings, when they led here. */
+  | { name: "setup"; found: FoundGames | null; under: Page | null }
   | { name: "collections" | "missing"; under: Page | null }
   | { name: "series"; series: string; under: Page | null }
   | { name: "emulators"; id: string; under: Page | null }
@@ -80,6 +83,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
   const discovering = view.place === "discover";
   const menus: readonly MenuName[] = discovering ? CATALOGUE_MENUS : MENUS;
   const covered = !!game || page !== null;
+  const empty = useRift((s) => s.games.size === 0 && s.library !== "export");
   const shelf = !covered && menu === "";
 
   const openGame = useCallback((id: string) => {
@@ -109,6 +113,10 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
     setMenu("");
     setOpen(null);
     setPage((under) => ({ name: "project", project, game, under }));
+  }, []);
+  const openSetup = useCallback((found: FoundGames | null = null) => {
+    setMenu("");
+    setPage((under) => ({ name: "setup", found, under }));
   }, []);
   const closePage = useCallback(() => setPage((page) => (page && "under" in page ? page.under : null)), []);
   const closePortraits = useCallback(() => setPortraits(false), []);
@@ -157,7 +165,9 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
       <TopBar view={view} onView={onView} search={discovering ? projects.text : search} onSearch={discovering ? (text) => onProjects({ text }) : setSearch} field={field} menu={menu} onMenu={setMenu} onSettings={openSettings} />
       {/* Kept while a game's page is over it, so that going back is instant. */}
       <main className={`flex min-h-0 flex-1 flex-col ${covered ? "invisible" : ""}`}>
-        {view.place === "home" ? (
+        {view.place === "home" && empty ? (
+          <Welcome onFound={openSetup} />
+        ) : view.place === "home" ? (
           <Home active={shelf} onOpen={openGame} />
         ) : discovering ? (
           <Catalogue
@@ -183,7 +193,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
                 active={shelf}
               />
             )}
-            {ids?.length === 0 && <Nothing />}
+            {ids?.length === 0 && <Nothing onAdd={empty ? openSetup : undefined} />}
           </>
         )}
       </main>
@@ -197,6 +207,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
           onOpen={(place) => {
             if (place === "portraits") setPortraits(true);
             else if (place === "emulators") openEmulators();
+            else if (place === "setup") openSetup();
             else if (place === "native") openNative();
             else if (place === "collections" || place === "missing") setPage({ name: place, under: page });
             else {
@@ -206,6 +217,16 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
             }
           }}
           onClose={closePage}
+        />
+      )}
+      {page?.name === "setup" && (
+        <SetupPage
+          start={page.found}
+          onClose={closePage}
+          onDone={() => {
+            setPage(null);
+            onView({ place: "library" });
+          }}
         />
       )}
       {page?.name === "collections" && (
@@ -292,7 +313,7 @@ function Masthead({ console: id, count }: { console: string; count: number }) {
   );
 }
 
-function Nothing() {
+function Nothing({ onAdd }: { onAdd?: () => void }) {
   const total = useRift((s) => s.games.size);
   const error = useRift((s) => s.error);
   return (
@@ -303,6 +324,13 @@ function Nothing() {
           ? "No game matches the current search or filters. Clear them to see the whole collection."
           : error || "No games found. Add files to a configured folder and refresh the library."}
       </p>
+      {onAdd && (
+        <div className="mt-16">
+          <PillButton primary onClick={() => onAdd()}>
+            Add games
+          </PillButton>
+        </div>
+      )}
     </div>
   );
 }
