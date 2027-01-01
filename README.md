@@ -38,7 +38,7 @@ Rift puts the games from all your ROM folders on one shelf. It installs the emul
 - **Tidy by itself.** Rift cleans up dump-set file names and uses the artwork already in your ROM folders.
 - **Track your progress.** Play time, and a status for each game from not started to mastered.
 - **Complete a series.** See which releases you are missing and keep a wishlist.
-- **Save backups** for native versions, before and after you play.
+- **Save backups** for native versions and, if you turn it on, emulators, before and after you play.
 
 | Choose how to play | Discover native versions |
 | --- | --- |

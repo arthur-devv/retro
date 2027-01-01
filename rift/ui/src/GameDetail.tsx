@@ -13,6 +13,7 @@ import { ConsoleMark, statusTint, StatusMark } from "./marks";
 import { AddNative } from "./AddNative";
 import { CoverPicker } from "./CoverPicker";
 import { Poster } from "./Poster";
+import { SavesSheet } from "./Saves";
 import { useGlide } from "./scroll";
 import { useDownloads } from "./Discover";
 import { BestNative, Ways } from "./Ways";
@@ -58,6 +59,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState(false);
   const [covering, setCovering] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [image, setImage] = useState(-1);
 
   const media = details
@@ -129,7 +131,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
               <div className="relative mt-22 flex items-center gap-10">
                 <PlayButton running={!!running} stopping={running?.stopping ?? false} onClick={play} />
                 {details && (
-                  <Method details={details} open={menu} onOpen={setMenu} onPick={prefer} onAdd={() => setAdding(true)} onRemoved={reload} ports={ports} onPort={(port) => onNative(port, game.id)} found={found?.total ?? 0} onDiscover={() => props.onDiscover(game.id)} />
+                  <Method details={details} open={menu} onOpen={setMenu} onPick={prefer} onAdd={() => setAdding(true)} onRemoved={reload} ports={ports} onPort={(port) => onNative(port, game.id)} found={found?.total ?? 0} onDiscover={() => props.onDiscover(game.id)} onSaves={() => setSaving(true)} />
                 )}
                 <button
                   aria-label={game.favorite ? "Remove from favourites" : "Add to favourites"}
@@ -139,6 +141,14 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
                 >
                   <Icon name={game.favorite ? "starred" : "star"} />
                 </button>
+                {details?.emulator && (
+                  <button
+                    onClick={() => setSaving(true)}
+                    className="h-42 rounded-button border border-stroke bg-surface-soft px-14 text-small text-mid transition-colors hover:bg-surface-up hover:text-text"
+                  >
+                    Saves
+                  </button>
+                )}
               </div>
               {details && !running && <Problem option={details.options.find((o) => o.key === details.preferred)} />}
 
@@ -207,6 +217,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
         <Lightbox game={game} media={media} at={image} onMove={setImage} onClose={() => setImage(-1)} />
       )}
       {covering && <CoverPicker game={game} canReset={details?.ownCover ?? false} onClose={() => setCovering(false)} />}
+      {saving && <SavesSheet game={game} onClose={() => setSaving(false)} />}
       {adding && details && (
         <AddNative
           game={game}
@@ -272,6 +283,7 @@ function Method(props: {
   /** How many projects on GitHub play it. */
   found: number;
   onDiscover: () => void;
+  onSaves: () => void;
 }) {
   const { details, open, onOpen, onPick, onAdd, onRemoved } = props;
   const chosen = details.options.find((o) => o.key === details.preferred) ?? details.options[0]!;
@@ -319,12 +331,14 @@ function Method(props: {
               mark: <Icon name="search" className="size-15 text-mid" />,
             },
             { key: "add", label: "Link one you installed…", mark: <Icon name="add" className="size-15 text-mid" /> },
+            ...(details.emulator ? [{ key: "saves", label: "Saves and backups…", detail: `Of ${details.emulator}`, mark: <Icon name="download" className="size-15 text-mid" /> }] : []),
             ...(version && !version.port ? [{ key: "remove", label: `Unlink ${version.name}`, mark: <Icon name="close" className="size-15 text-mid" /> }] : []),
           ]}
           onPick={(key) => {
             onOpen(false);
             if (key.startsWith("port:")) props.onPort(key.slice(5));
             else if (key === "discover") props.onDiscover();
+            else if (key === "saves") props.onSaves();
             else if (key === "add") onAdd();
             else if (key === "remove") {
               ipc.removeNative(version!.id).then(

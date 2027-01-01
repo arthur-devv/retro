@@ -141,6 +141,13 @@ pub struct Emulator {
     pub controllers: Vec<Location>,
     #[serde(default)]
     pub saves_beside_game: bool,
+    /// What is in the folders for saves but is none: names, or `*.` and an
+    /// ending. In lower case.
+    #[serde(default)]
+    pub saves_exclude: Vec<String>,
+    /// Why the saves cannot be backed up, if they cannot.
+    #[serde(default)]
+    pub saves_unavailable: String,
     #[serde(default)]
     pub firmware: Vec<Firmware>,
     #[serde(default)]
@@ -266,6 +273,9 @@ mod tests {
                 "{} hides its saves",
                 e.id
             );
+            for name in &e.saves_exclude {
+                assert_eq!(*name, name.to_lowercase(), "{}", e.id);
+            }
             assert!(e.website.starts_with("https://") && e.repository.starts_with("https://"));
             for form in [&e.launch, &e.launch_file]
                 .into_iter()

@@ -13,13 +13,15 @@ import { Home } from "./Home";
 import { Icon } from "./icons";
 import * as ipc from "./ipc";
 import { isCancel, useKeys } from "./keys";
+import { Keyboard } from "./Keyboard";
 import { ConsoleMark } from "./marks";
 import { NativePage } from "./Native";
 import { PortraitChip, PortraitPrompt } from "./Portraits";
+import { LostPage } from "./Lost";
 import { LaunchProblem, StopPrompt, Toast } from "./prompts";
 import { type Category, SettingsPage } from "./Settings";
 import { SetupPage, Welcome } from "./Setup";
-import { toast, useGame, useQuery, useRift } from "./store";
+import { toast, useGame, useNoGames, useQuery, useRift } from "./store";
 import { useSelected } from "./Tiles";
 import { TopBar, type MenuName } from "./TopBar";
 import { PLACES, toQuery, useView, type View } from "./view";
@@ -29,7 +31,7 @@ type Page =
   | { name: "settings"; category: Category }
   /** Below these are the settings, when they led here. */
   | { name: "setup"; found: FoundGames | null; under: Page | null }
-  | { name: "collections" | "missing"; under: Page | null }
+  | { name: "collections" | "missing" | "lost"; under: Page | null }
   | { name: "series"; series: string; under: Page | null }
   | { name: "emulators"; id: string; under: Page | null }
   /** From a game's page, it leads back to it and to what was below. */
@@ -47,6 +49,7 @@ export function App() {
   return (
     <>
       {ready && view && <Shell view={view} onView={setView} />}
+      <Keyboard />
       <Toast />
     </>
   );
@@ -83,7 +86,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
   const discovering = view.place === "discover";
   const menus: readonly MenuName[] = discovering ? CATALOGUE_MENUS : MENUS;
   const covered = !!game || page !== null;
-  const empty = useRift((s) => s.games.size === 0 && s.library !== "export");
+  const empty = useRift((s) => s.games.size === 0 && s.library !== "export" && !s.away.length);
   const shelf = !covered && menu === "";
 
   const openGame = useCallback((id: string) => {
@@ -162,7 +165,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
 
   return (
     <div className="relative flex h-full flex-col">
-      <TopBar view={view} onView={onView} search={discovering ? projects.text : search} onSearch={discovering ? (text) => onProjects({ text }) : setSearch} field={field} menu={menu} onMenu={setMenu} onSettings={openSettings} />
+      <TopBar view={view} onView={onView} search={discovering ? projects.text : search} onSearch={discovering ? (text) => onProjects({ text }) : setSearch} field={field} menu={menu} onMenu={setMenu} onSettings={openSettings} active={!covered} />
       {/* Kept while a game's page is over it, so that going back is instant. */}
       <main className={`flex min-h-0 flex-1 flex-col ${covered ? "invisible" : ""}`}>
         {view.place === "home" && empty ? (
@@ -209,7 +212,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
             else if (place === "emulators") openEmulators();
             else if (place === "setup") openSetup();
             else if (place === "native") openNative();
-            else if (place === "collections" || place === "missing") setPage({ name: place, under: page });
+            else if (place === "collections" || place === "missing" || place === "lost") setPage({ name: place, under: page });
             else {
               setPage(null);
               onView({ place: place === "discover" ? "discover" : "library" });
@@ -245,6 +248,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
         <SeriesPage name={page.series} active={!game} rows={COVER_ROWS[view.coverSize]!} onOpen={openOwned} onClose={closePage} />
       )}
       {page?.name === "missing" && <MissingPage active={!game} rows={COVER_ROWS[view.coverSize]!} onOpen={openOwned} onClose={closePage} />}
+      {page?.name === "lost" && <LostPage onClose={closePage} />}
       {page?.name === "emulators" && <EmulatorsPage startAt={page.id} onClose={closePage} />}
       {page?.name === "native" && (
         <NativePage
@@ -315,14 +319,14 @@ function Masthead({ console: id, count }: { console: string; count: number }) {
 
 function Nothing({ onAdd }: { onAdd?: () => void }) {
   const total = useRift((s) => s.games.size);
-  const error = useRift((s) => s.error);
+  const none = useNoGames();
   return (
     <div className="m-auto max-w-420 pb-60 text-center">
       <div className="text-large font-semibold">Nothing here</div>
-      <p className="mt-8 leading-[1.35] text-mid">
+      <p className="mt-8 leading-[1.35] whitespace-pre-line text-mid">
         {total > 0
           ? "No game matches the current search or filters. Clear them to see the whole collection."
-          : error || "No games found. Add files to a configured folder and refresh the library."}
+          : none}
       </p>
       {onAdd && (
         <div className="mt-16">

@@ -27,6 +27,25 @@ pub struct Command {
     pub exits: Vec<(i32, String)>,
 }
 
+impl Command {
+    /// To read, and to try in a terminal.
+    pub fn line(&self) -> String {
+        let program = self.program.to_string_lossy();
+        let words = std::iter::once(&*program).chain(self.arguments.iter().map(String::as_str));
+        let quoted = words.map(|word| {
+            let safe = |c: char| c.is_alphanumeric() || "-_=+,./:@%".contains(c);
+            if !word.is_empty() && word.chars().all(safe) {
+                word.to_owned()
+            } else if cfg!(windows) {
+                format!("\"{word}\"")
+            } else {
+                format!("'{}'", word.replace('\'', "'\\''"))
+            }
+        });
+        quoted.collect::<Vec<_>>().join(" ")
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum ProblemKind {
@@ -34,6 +53,8 @@ pub enum ProblemKind {
     Failed,
     NotInstalled,
     MissingFirmware,
+    /// Playing could overwrite them.
+    SavesNotBackedUp,
     /// The emulator has to unpack this file first.
     NeedsInstall,
     MissingLicence,
@@ -49,7 +70,7 @@ impl Problem {
     pub fn failed(message: impl Into<String>) -> Self {
         Self::new(ProblemKind::Failed, message)
     }
-    fn new(kind: ProblemKind, message: impl Into<String>) -> Self {
+    pub(crate) fn new(kind: ProblemKind, message: impl Into<String>) -> Self {
         Self {
             kind,
             message: message.into(),

@@ -38,7 +38,7 @@ pub fn explain(failure: Failure, host: &str) -> String {
     }
 }
 
-async fn json(network: &dyn Network, url: Url) -> Result<Value, String> {
+pub(crate) async fn json(network: &dyn Network, url: Url) -> Result<Value, String> {
     let host = url.host_str().unwrap_or_default().to_owned();
     let mut reply = fetch(network, url).await?;
     let mut bytes = Vec::new();

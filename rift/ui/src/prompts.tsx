@@ -1,9 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
-import type { EmulatorView, Plan } from "./bindings";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { EmulatorView, Plan, Report } from "./bindings";
 import { PillButton, Sheet } from "./controls";
 import * as ipc from "./ipc";
+import { useKeys } from "./keys";
 import { EmulatorState, ProgressLine } from "./marks";
-import { dismissProblem, dismissToast, useGame, useRift } from "./store";
+import { useGlide } from "./scroll";
+import { dismissProblem, dismissToast, toast, useGame, useRift } from "./store";
 
 export function Toast() {
   const toast = useRift((s) => s.toast);
@@ -32,6 +34,7 @@ export function LaunchProblem({ onEmulators }: { onEmulators: (id: string) => vo
   const problem = useRift((s) => s.problem);
   const game = useGame(problem?.game ?? null);
   const emulator = useRift((s) => s.emulators.items.find((e) => e.id === problem?.emulator));
+  if (problem?.report) return <Failure title={game?.title} message={problem.problem.message} report={problem.report} />;
   if (!problem || !game || !emulator) return null;
   const { kind, message } = problem.problem;
   const again = (anyway: boolean) => {
@@ -60,6 +63,12 @@ export function LaunchProblem({ onEmulators }: { onEmulators: (id: string) => vo
       return (
         <Problem title={`${emulator.name} needs firmware`} actions={<>{more}{anyway}{later}</>}>
           {message} Rift cannot download them. Import your own copy under Emulators.
+        </Problem>
+      );
+    case "savesNotBackedUp":
+      return (
+        <Problem title="Your saves are not backed up" actions={<>{later}{anyway}</>}>
+          {message} You can play without a new backup.
         </Problem>
       );
     case "missingLicence":
@@ -95,6 +104,50 @@ export function LaunchProblem({ onEmulators }: { onEmulators: (id: string) => vo
         </Problem>
       );
   }
+}
+
+/** What a program said before it failed. Nothing of it is kept or sent. */
+function Failure({ title, message, report }: { title?: string; message: string; report: Report }) {
+  const view = useRef<HTMLDivElement>(null);
+  const glide = useGlide(view, () => 60);
+  // The reason is most often in the last lines.
+  useEffect(() => glide.jump(1e9), [glide, report]);
+  useKeys(({ key }) => {
+    const page = (view.current?.clientHeight ?? 0) * 0.85;
+    const step = { ArrowUp: -60, ArrowDown: 60, PageUp: -page, PageDown: page }[key];
+    if (step) glide.to(glide.target() + step);
+    return !!step;
+  });
+  const copy = () => {
+    const details = [title, message, `Command: ${report.command}`, `Output:\n${report.output || "none"}`];
+    ipc
+      .copyText(details.filter(Boolean).join("\n\n"))
+      .then(() => toast("Copied. It can contain the names of your folders, so read it before you share it."))
+      .catch(() => toast("Could not copy the details"));
+  };
+  return (
+    <Sheet
+      title={title ? `${title} closed with an error` : "Closed with an error"}
+      onClose={dismissProblem}
+      wide
+      actions={
+        <>
+          <PillButton primary onClick={dismissProblem}>
+            Close
+          </PillButton>
+          <PillButton onClick={copy}>Copy details</PillButton>
+        </>
+      }
+    >
+      <p className="whitespace-pre-line text-text">{message}</p>
+      <div className="mt-14 mb-6 text-micro font-bold tracking-[0.09em] text-dim uppercase">
+        {report.output ? "The end of its output" : "It wrote nothing. This is how it was started"}
+      </div>
+      <div ref={view} className="max-h-[42vh] overflow-y-auto rounded-button border border-stroke-soft bg-ground-deep px-13 py-10">
+        <pre className="font-mono text-micro leading-[1.5] break-words whitespace-pre-wrap select-text">{report.output || report.command}</pre>
+      </div>
+    </Sheet>
+  );
 }
 
 function Problem({ title, actions, children }: { title: string; actions: ReactNode; children: ReactNode }) {

@@ -11,14 +11,17 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use crate::launch::Command;
+use crate::output::Output;
 
 #[derive(Debug, Clone)]
 pub struct Handle(Arc<OwnedHandle>);
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Exit {
     pub code: Option<i32>,
     pub seconds: u32,
+    /// The end of what it wrote.
+    pub output: String,
 }
 
 pub fn start(
@@ -36,6 +39,8 @@ pub fn start(
         .current_dir(&command.directory)
         .envs(command.environment.iter().map(|(k, v)| (k, v)))
         .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .spawn()?;
     let process = child
         .raw_handle()
@@ -46,6 +51,7 @@ pub fn start(
         let _ = child.start_kill();
         return Err(error);
     }
+    let output = Output::of(&mut child);
     let started = Instant::now();
     let watched = job.clone();
     Ok((job, async move {
@@ -53,9 +59,11 @@ pub fn start(
         while follow && code == Some(0) && !watched.processes().is_empty() {
             tokio::time::sleep(Duration::from_millis(200)).await;
         }
+        let played = started.elapsed();
         Exit {
             code,
-            seconds: started.elapsed().as_secs().min(i32::MAX as u64) as u32,
+            seconds: played.as_secs().min(i32::MAX as u64) as u32,
+            output: output.end().await,
         }
     }))
 }

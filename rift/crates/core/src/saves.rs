@@ -1,5 +1,5 @@
-//! Copies of the saves of native versions, and bringing one over from an
-//! emulator.
+//! Copies of the saves of native versions and emulators, and bringing one over
+//! from an emulator to a native version.
 //!
 //! A backup is a folder with the files and a manifest of what they are and
 //! where they came from. It has the same form as those of `rift-storage`, so
@@ -26,6 +26,10 @@ const MANIFEST: &str = "backup.json";
 const LIMIT: u64 = 256 * 1024 * 1024;
 /// How many of the ones Rift makes by itself are kept for each project.
 const KEEP: usize = 30;
+/// Fewer are kept once they are larger than this together.
+const KEEP_BYTES: u64 = 1024 * 1024 * 1024;
+/// But never fewer than these.
+const KEEP_LEAST: usize = 5;
 
 /// Why a backup was made.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +65,8 @@ pub struct Place {
     pub roots: Vec<Root>,
     /// Anything larger than this is not a save. Without it, it is a mistake.
     pub largest: Option<u64>,
+    /// Other games have saves here too, so restoring removes none.
+    pub shared: bool,
 }
 
 /// A folder and which files in it are saves.
@@ -71,6 +77,11 @@ pub struct Root {
     /// What to look at right below the folder. Everything, when there is none.
     first: Option<Regex>,
     skip: Option<PathBuf>,
+    /// Names to leave out at any depth, or `*.` and an ending.
+    excluded: &'static [String],
+    depth: usize,
+    /// Whether links below the folder are followed.
+    links: bool,
 }
 
 impl Root {
@@ -80,6 +91,34 @@ impl Root {
             patterns,
             first: None,
             skip: None,
+            excluded: &[],
+            depth: 4,
+            links: true,
+        }
+    }
+
+    /// Everything an emulator keeps in a folder. The folder itself can be a
+    /// link, but nothing in it can lead to somewhere else.
+    pub fn within(folder: PathBuf, excluded: &'static [String]) -> Self {
+        Self {
+            excluded,
+            depth: 32,
+            links: false,
+            ..Self::new(folder, vec![Regex::new("").expect("a pattern")])
+        }
+    }
+
+    /// What an emulator keeps beside a game, under the same name.
+    pub fn beside(game: &Path, endings: &str) -> Self {
+        let stem = game.file_stem().unwrap_or_default().to_string_lossy();
+        let pattern = format!("^{}\\.(?i:{endings})$", regex::escape(&stem));
+        Self {
+            depth: 1,
+            links: false,
+            ..Self::new(
+                game.parent().unwrap_or(Path::new("/")).to_owned(),
+                vec![Regex::new(&pattern).expect("an escaped name")],
+            )
         }
     }
 
@@ -92,6 +131,9 @@ impl Root {
             patterns: vec![regex(format!("^{name}(/|$)"))],
             first: Some(regex(format!("^{name}$"))),
             skip: Some(skip),
+            excluded: &[],
+            depth: 10,
+            links: true,
         }
     }
 
@@ -104,18 +146,37 @@ impl Root {
         self.patterns.iter().any(|p| p.is_match(name.as_ref()))
     }
 
+    fn leaves_out(&self, name: &str) -> bool {
+        let name = name.to_ascii_lowercase();
+        self.excluded.iter().any(|e| match e.strip_prefix('*') {
+            Some(ending) => name.ends_with(ending),
+            None => name == *e,
+        })
+    }
+
+    /// Whether writing this file would end up somewhere else.
+    fn leads_away(&self, file: &Path) -> bool {
+        let mut path = self.folder.clone();
+        !self.links
+            && file.components().any(|part| {
+                path.push(part);
+                path.is_symlink()
+            })
+    }
+
     fn files(&self) -> Vec<PathBuf> {
         // Someone may keep the folder elsewhere and link to it. The library
         // notices a link that leads back up.
         walkdir::WalkDir::new(&self.folder)
-            .follow_links(true)
-            .max_depth(if self.first.is_some() { 10 } else { 4 })
+            .follow_links(self.links)
+            .max_depth(self.depth)
             .sort_by_file_name()
             .into_iter()
             .filter_entry(|e| {
                 let name = e.file_name().to_string_lossy();
                 (e.depth() != 1 || self.first.as_ref().is_none_or(|f| f.is_match(&name)))
                     && self.skip.as_deref() != Some(e.path())
+                    && (e.depth() == 0 || !self.leaves_out(&name))
             })
             .flatten()
             .filter(|e| e.file_type().is_file())
@@ -251,7 +312,19 @@ impl Saves {
                 what.display()
             )
         };
-        let (mut files, mut total) = (Vec::new(), 0);
+        let (mut files, mut total) = (Vec::new(), 0u64);
+        let size = |(root, file): &(usize, PathBuf)| {
+            let path = place.roots[*root].folder.join(file);
+            path.metadata().map_or(0, |m| m.len())
+        };
+        // Before reading any of it.
+        if place.files().iter().map(size).sum::<u64>() > LIMIT {
+            return Err(format!(
+                "Could not back up the saves of {}. They are larger than {} MB together.",
+                place.name,
+                LIMIT >> 20
+            ));
+        }
         for (root, relative) in place.files() {
             let origin = place.roots[root].folder.join(&relative);
             let bytes = read_limited(&origin, LIMIT - total).map_err(|e| failed(&origin, e))?;
@@ -279,11 +352,18 @@ impl Saves {
             files: files.iter().map(|(entry, _)| entry.clone()).collect(),
         };
         let newest = self.all(&place.id).into_iter().next();
-        if let Some((_, newest)) = newest
+        if let Some((_, newest)) = &newest
             && newest.contents() == manifest.contents()
         {
             return Ok(None);
         }
+        // A file that stayed the same takes no more space.
+        let stored = |entry: &Entry| {
+            let (folder, newest) = newest.as_ref()?;
+            let mut files = newest.files.iter();
+            let same = files.find(|f| f.sha256 == entry.sha256 && f.bytes == entry.bytes)?;
+            Some(folder.join(&same.stored))
+        };
 
         let time = DateTime::<Utc>::from(UNIX_EPOCH + now).format("%Y%m%d-%H%M%S");
         // Names sort by time, also within a second.
@@ -298,6 +378,13 @@ impl Saves {
             for (entry, bytes) in &files {
                 let target = unfinished.join(&entry.stored);
                 private.create(target.parent().unwrap_or(&unfinished))?;
+                if stored(entry).is_some_and(|old| fs::hard_link(old, &target).is_ok())
+                    && fs::read(&target)? == *bytes
+                {
+                    continue;
+                }
+                // Not through the link to a damaged one.
+                let _ = fs::remove_file(&target);
                 write_atomic(&target, bytes, 0o600)?;
                 if fs::read(&target)? != *bytes {
                     return Err(std::io::Error::other("the copy differs"));
@@ -319,10 +406,13 @@ impl Saves {
     fn trim(&self, id: &str) {
         let routine = [Reason::Playing.text(), Reason::Played.text()];
         let all = self.all(id).into_iter();
-        for (folder, _) in all
-            .filter(|(_, m)| routine.contains(&&*m.reason))
-            .skip(KEEP)
-        {
+        let all = all.filter(|(_, m)| routine.contains(&&*m.reason));
+        let mut total = 0;
+        for (i, (folder, manifest)) in all.enumerate() {
+            total += manifest.files.iter().map(|f| f.bytes).sum::<u64>();
+            if i < KEEP_LEAST || (i < KEEP && total <= KEEP_BYTES) {
+                continue;
+            }
             if let Err(e) = fs::remove_dir_all(&folder) {
                 log::warn!("{}: {e}", folder.display());
             }
@@ -344,6 +434,12 @@ impl Saves {
             let relative = parts.as_path();
             let root = first.and_then(|c| c.parse::<usize>().ok()).unwrap_or(0);
             let root = place.roots.get(root).filter(|r| r.is_save(relative));
+            if root.is_some_and(|r| r.leads_away(relative)) {
+                return Err(format!(
+                    "{} is a link to somewhere else. Nothing was restored.",
+                    relative.display()
+                ));
+            }
             let bytes = read_limited(&folder.join(&entry.stored), LIMIT).unwrap_or_default();
             let Some(root) = root.filter(|_| hex(&Sha256::digest(&bytes)) == entry.sha256) else {
                 return Err(format!(
@@ -357,6 +453,9 @@ impl Saves {
         for (target, bytes) in &wanted {
             replace(target, bytes)?;
         }
+        if place.shared {
+            return Ok(());
+        }
         // A save that did not exist then is in the backup just made.
         for (root, file) in place.files() {
             let file = place.roots[root].folder.join(file);
@@ -365,6 +464,43 @@ impl Saves {
             }
         }
         Ok(())
+    }
+
+    /// The game `place` is of was called `old` before, and its backups too.
+    pub fn hand_over(&self, from: &str, place: &Place, old: &str, new: &str) {
+        let _one = self.gate.lock().unwrap_or_else(|e| e.into_inner());
+        for (folder, mut manifest) in self.all(from) {
+            let before = manifest.files.clone();
+            for entry in &mut manifest.files {
+                let name = name_of(&entry.stored);
+                let Some(ending) = name.strip_prefix(old) else {
+                    continue;
+                };
+                let name = format!("{new}{ending}");
+                entry.stored.set_file_name(&name);
+                entry.origin = place.roots[0].folder.join(name);
+            }
+            manifest.port = place.id.clone();
+            let change = || -> std::io::Result<()> {
+                // Under both names until the manifest has the new ones.
+                for (old, new) in before.iter().zip(&manifest.files) {
+                    if old.stored != new.stored {
+                        fs::copy(folder.join(&old.stored), folder.join(&new.stored))?;
+                    }
+                }
+                let text = serde_json::to_vec_pretty(&manifest)?;
+                write_atomic(&folder.join(MANIFEST), &text, 0o600)?;
+                for (old, new) in before.iter().zip(&manifest.files) {
+                    if old.stored != new.stored {
+                        fs::remove_file(folder.join(&old.stored))?;
+                    }
+                }
+                Ok(())
+            };
+            if let Err(e) = change() {
+                log::warn!("{}: {e}", folder.display());
+            }
+        }
     }
 
     /// Bring over a save of an emulator, in the format of this project. The
@@ -483,6 +619,7 @@ mod tests {
                 name: "X".into(),
                 roots: vec![Root::new(self.dir.path().join("x"), patterns)],
                 largest: None,
+                shared: false,
             }
         }
         fn write(&self, name: &str, text: &str) {
@@ -537,6 +674,7 @@ mod tests {
             name: "P".into(),
             roots: vec![of("data"), of("save*.sav"), of("one.toml"), of("data/deep")],
             largest: Some(5),
+            shared: false,
         };
         for (name, text) in [
             ("data/deep/a", "a"),
@@ -610,6 +748,107 @@ mod tests {
         let left = f.saves.backups("x");
         assert_eq!(left.len(), KEEP + 1);
         assert!(left.iter().any(|b| b.reason == Reason::Asked.text()));
+    }
+
+    #[test]
+    fn an_emulator_keeps_the_saves_of_other_games() {
+        static LEFT_OUT: std::sync::LazyLock<Vec<String>> =
+            std::sync::LazyLock::new(|| vec!["content".into(), "*.state".into()]);
+        let f = Fixture::new();
+        let place = Place {
+            roots: vec![Root::within(f.dir.path().join("x"), &LEFT_OUT)],
+            shared: true,
+            ..f.place()
+        };
+        for name in ["a/b/c/d/e/f/g/h/i/j/k/save", "Content/app", "x.STATE", "b"] {
+            f.write(name, "one");
+        }
+        let backup = f.saves.back_up(&place, Reason::Asked).unwrap().unwrap();
+        assert_eq!(backup.files, 2, "no installed games and no save states");
+        f.write("b", "two");
+        f.write("new", "of another game");
+        f.saves.restore(&place, &backup.id).unwrap();
+        assert_eq!(f.text("b"), "one");
+        assert_eq!(f.text("new"), "of another game");
+
+        // Nothing leads out of the folder, neither way.
+        #[cfg(unix)]
+        {
+            let away = f.dir.path().join("away");
+            fs::write(&away, "mine").unwrap();
+            fs::remove_file(f.dir.path().join("x/b")).unwrap();
+            std::os::unix::fs::symlink(&away, f.dir.path().join("x/b")).unwrap();
+            let next = f.saves.back_up(&place, Reason::Asked).unwrap().unwrap();
+            assert_eq!(next.files, 2, "without the link");
+            let refused = f.saves.restore(&place, &backup.id).unwrap_err();
+            assert!(refused.contains("link"), "{refused}");
+            assert_eq!(fs::read_to_string(&away).unwrap(), "mine");
+        }
+    }
+
+    #[test]
+    fn a_game_has_its_saves_beside_it() {
+        let f = Fixture::new();
+        for name in [
+            "Game (USA).sav",
+            "Game (USA).SRM",
+            "Game.sav",
+            "Game (USA).ss1",
+            "d/Game (USA).sav",
+        ] {
+            f.write(name, "s");
+        }
+        let game = f.dir.path().join("x/Game (USA).gba");
+        let root = Root::beside(&game, "sav|srm");
+        assert_eq!(
+            root.files(),
+            ["Game (USA).SRM", "Game (USA).sav"].map(PathBuf::from)
+        );
+    }
+
+    #[test]
+    fn what_stays_the_same_takes_no_space_twice() {
+        let f = Fixture::new();
+        let place = f.place();
+        f.write("Save/1", "one");
+        f.write("Save/2", "two");
+        let first = f.saves.back_up(&place, Reason::Asked).unwrap().unwrap();
+        f.write("Save/1", "changed");
+        let next = f.saves.back_up(&place, Reason::Asked).unwrap().unwrap();
+        let stored = |b: &Backup, name: &str| f.dir.path().join("backups").join(&b.id).join(name);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let links = |name| stored(&next, name).metadata().unwrap().nlink();
+            assert_eq!((links("000/Save/1"), links("000/Save/2")), (1, 2));
+        }
+        // Deleting one leaves the other whole.
+        fs::remove_dir_all(stored(&first, "")).unwrap();
+        f.write("Save/2", "lost");
+        f.saves.restore(&place, &next.id).unwrap();
+        assert_eq!(f.text("Save/2"), "two");
+    }
+
+    #[test]
+    fn refuses_what_is_too_large_to_be_saves() {
+        let f = Fixture::new();
+        f.write("Save/1", "one");
+        let file = fs::File::create(f.dir.path().join("x/Save/disk")).unwrap();
+        file.set_len(LIMIT).unwrap();
+        let why = f.saves.back_up(&f.place(), Reason::Played).unwrap_err();
+        assert!(why.contains("larger than 256 MB"), "{why}");
+        assert!(f.saves.backups("x").is_empty());
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_backup_that_cannot_be_written_harms_nothing() {
+        let f = Fixture::new();
+        f.write("Save/1", "one");
+        // A file where the folder should be, as root may write anywhere.
+        fs::write(f.dir.path().join("backups"), "in the way").unwrap();
+        assert!(f.saves.back_up(&f.place(), Reason::Playing).is_err());
+        assert_eq!(f.text("Save/1"), "one");
     }
 
     #[test]

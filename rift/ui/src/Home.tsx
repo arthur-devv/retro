@@ -7,7 +7,7 @@ import * as ipc from "./ipc";
 import { isAccept, useKeys } from "./keys";
 import { Card, Poster } from "./Poster";
 import { useGlide } from "./scroll";
-import { everything, useQuery, useRift } from "./store";
+import { everything, useNoGames, useQuery, useRift } from "./store";
 
 const RECENT = { ...everything, played: true, sort: "lastPlayed", descending: true } as const;
 const PLAYING = { ...everything, status: "playing", sort: "lastPlayed", descending: true } as const;
@@ -21,7 +21,7 @@ export function Home({ active, onOpen }: { active: boolean; onOpen: (id: string)
   const { width, unit } = useSize(view);
   const glide = useGlide(view, () => (view.current?.clientHeight ?? 0) * 0.2);
   const games = useRift((s) => s.games);
-  const error = useRift((s) => s.error);
+  const none = useNoGames();
   const find = (ids: string[] | null) => (ids ?? []).flatMap((id) => games.get(id) ?? []);
   const recent = find(useQuery(RECENT)).slice(0, RESUME);
   const current = find(useQuery(PLAYING))[0];
@@ -116,7 +116,7 @@ export function Home({ active, onOpen }: { active: boolean; onOpen: (id: string)
           </div>
 
           {games.size === 0 && (
-            <p className="text-mid">{error || "No games found. Add files to a configured folder and refresh the library."}</p>
+            <p className="whitespace-pre-line text-mid">{none}</p>
           )}
           {featured && <Featured game={featured} selected={picked(1, 0)} width={112 * unit} onOpen={onOpen} />}
           {games.size > 0 && recent.length === 0 && !featured && (

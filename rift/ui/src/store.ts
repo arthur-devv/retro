@@ -10,6 +10,7 @@ import type {
   GameQuery,
   Iidb,
   LibraryKind,
+  NewRelease,
   Performance,
   Portraits,
   Ports,
@@ -19,6 +20,7 @@ import type {
   ProjectQuery,
   ReleaseQuery,
   Releases,
+  Report,
   Running,
 } from "./bindings";
 import * as ipc from "./ipc";
@@ -36,12 +38,17 @@ export interface State {
   /** Changes when any game does, so that views ask Rust for their order again. */
   revision: number;
   consoles: Console[];
+  /** Those whose folder cannot be opened, with the reason. */
+  away: Console[];
   facets: Facets;
   running: Running | null;
   refreshing: boolean;
   error: string;
+  /** How many games you played are no longer where they were. */
+  lost: number;
+  release: NewRelease;
   toast: { text: string; id: number } | null;
-  problem: { game: string; option: string; emulator: string; problem: Problem } | null;
+  problem: { game: string; option: string; emulator: string; problem: Problem; report: Report | null } | null;
   emulators: Emulators;
   ports: Ports;
   /** Ways to play natively that were found on GitHub. */
@@ -65,10 +72,13 @@ let state: State = {
   games: new Map(),
   revision: 0,
   consoles: [],
+  away: [],
   facets: { genres: [], decades: [], franchises: [] },
   running: null,
   refreshing: false,
   error: "",
+  lost: 0,
+  release: { newer: "", checking: false },
   toast: null,
   problem: null,
   emulators: {
@@ -79,6 +89,7 @@ let state: State = {
     checking: false,
     autoCheck: true,
     fullscreen: true,
+    backUpSaves: false,
   },
   ports: { items: [], updates: 0, checking: false },
   projects: {
@@ -131,6 +142,7 @@ async function load() {
   const { games, ...rest } = await ipc.snapshot();
   set({
     ...rest,
+    away: rest.consoles.filter((c) => c.problem),
     consoles: rest.consoles
       .filter((c) => c.count > 0)
       .sort((a, b) => (a.year || Infinity) - (b.year || Infinity) || a.order - b.order || a.name.localeCompare(b.name)),
@@ -155,6 +167,8 @@ export function receive(event: Exclude<Event, { type: "key" }>) {
       return set({ refreshing: event.refreshing });
     case "emulatorsChanged":
       return set({ emulators: event.emulators });
+    case "releaseChanged":
+      return set({ release: event.release });
     case "portsChanged":
       return set({ ports: event.ports });
     case "projectsChanged":
@@ -172,11 +186,16 @@ export function receive(event: Exclude<Event, { type: "key" }>) {
     case "notice":
       return toast(event.text);
     case "launchProblem":
-      // Only some have something to decide.
-      if (event.problem.kind === "failed") toast(event.problem.message);
+      // Only some have something to decide or to read.
+      if (event.problem.kind === "failed" && !event.report) toast(event.problem.message);
       else set({ problem: event });
   }
 }
+
+/** Why there are no games, when that is known. */
+export const useNoGames = () =>
+  useRift((s) => s.error || s.away.map((c) => `${c.name}: ${c.problem}`).join("\n")) ||
+  "No games found. Add files to a configured folder and refresh the library.";
 
 /** Listen first, so that nothing said while loading is missed. */
 export async function connect(onKey: (key: string) => void) {

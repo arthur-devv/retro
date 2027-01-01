@@ -1,5 +1,6 @@
 // One path for the keyboard and the controller, which Rust turns into keys.
 import { useEffect, useRef } from "react";
+import { current as typing, openTyping, typeFromKeyboard, typeFromPad } from "./typing";
 
 export interface Key {
   key: string;
@@ -64,9 +65,14 @@ export const setMeanings = (map: Record<string, string>) => void (meanings = map
 export const meaning = (key: string) => meanings[key] ?? key;
 
 export function pressFromPad(key: string) {
-  const typing = field();
-  // Nothing on a controller types, but it can leave the field.
-  if (typing && (key === "Enter" || key === "Escape")) typing.blur();
+  // While the keyboard is open, no button is a shortcut.
+  if (typing()) return typeFromPad(key);
+  const filling = field();
+  if ((key === "h" || key === "/") && openTyping()) {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  }
+  // A controller cannot type into a field, but it can leave it.
+  else if (filling && (key === "Enter" || key === "Escape")) filling.blur();
   // The buttons keep working whatever the keyboard does.
   else press({ key: meaning(key) || key, repeat: false });
 }
@@ -74,6 +80,10 @@ export function pressFromPad(key: string) {
 export function listenToKeyboard() {
   addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
+    if (typing()) {
+      event.preventDefault();
+      return typeFromKeyboard(event.key);
+    }
     const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
     if (field()) {
       // The field keeps its keys, apart from leaving it.

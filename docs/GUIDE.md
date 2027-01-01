@@ -30,7 +30,9 @@ Save [examples/library.json](../examples/library.json) there, creating the folde
 4. Run `rift --check`. It lists each console’s folder, game count, covers found and emulator, and reports a custom emulator or core path that does not exist.
 5. Start `./bin/rift` from the unpacked archive. Select **Refresh library** or press **F5** after adding games or editing the configuration.
 
-Rift scans subdirectories and skips symlinks. Each matching file becomes a game. Keep the system ID and relative ROM path stable when moving a library to preserve progress.
+Rift scans subdirectories and skips symlinks. Each matching file becomes a game. Its progress belongs to the system ID and the path below the console’s folder, so you can move the whole folder and keep everything. For a single file, see [moved or renamed games](#moved-or-renamed-games).
+
+If a console’s folder cannot be opened, for example because its drive is not connected, Rift leaves that console out and loads the rest. **Settings → Game Library** marks it **Unavailable** and says why. Its progress is kept. Connect the drive and refresh.
 
 To try Rift before configuring anything, open the bundled two-console sample with `rift --config share/doc/rift/examples/sample/library.json`. It contains placeholder files and needs no emulator.
 
@@ -100,6 +102,7 @@ A checksum confirms that the download matches the published file. Review the aut
 | Open filters | T | Y |
 | Cycle game grid sort modes | S | Left stick click |
 | Change the status on a game page | S | Left stick click |
+| Search with the on-screen keyboard | | Right stick click |
 | Change the cover on a game page | C, or right-click the cover | |
 | Larger or smaller covers | + / - | Y then LB for **Settings** |
 | Switch between Home, Library and Discover | Q / E | Left / right shoulder |
@@ -108,6 +111,8 @@ A checksum confirms that the download matches the published file. Review the aut
 Press `/` to search. Open **Show** to choose Favourites, Not started, Playing, Beaten or Mastered. Select the same option again to clear it. **Settings → Game Library → More filters** combines filters such as genre and decade. **All consoles** lists your systems by release year, oldest first. With a menu open, use Q/E or LB/RB to switch menus. In the game grid, click to open details or right-click to play. On the Home game cards, click to resume or right-click for details. Click the time-to-beat estimate on a game page to enter a value such as `8h 30m`, `90m` or `2.5h`.
 
 The library is sorted by status. Press **S** in the game grid to cycle through the other orders. **Status** shows the games you are playing first, then not started, beaten and mastered. Each group is in order of series, then release. **New to Library** shows newer files first, using file modification time rather than the game's release date.
+
+The on-screen keyboard opens for the search in Library, Discover and Missing Games. Move with the D-pad and press A to type. X deletes, Y adds a space, a left stick click clears everything and B closes it. The results change while you type, and a real keyboard keeps working.
 
 **Settings → Controllers** shows the connected controller and what each button does. If A and B feel reversed, use `--pad-test` to identify the SDL names. Edit `pad.json` in the configuration directory and restart Rift. For example, set `"a": "escape"` and `"b": "return"` to swap them. Use an empty string to unbind a button.
 
@@ -119,12 +124,16 @@ Select the gear at the top right or press the comma key. In Settings, **Q** / **
 | --- | --- |
 | General | Frame rate over games, and what this computer has |
 | Appearance | Cover size and portrait covers |
-| Game Library | Sorting, refreshing, filters, collections and missing games |
-| Emulation | Fullscreen play and your emulators |
+| Game Library | Sorting, refreshing, unavailable consoles, moved or renamed games, filters, collections and missing games |
+| Emulation | Fullscreen play, save backups and your emulators |
 | Native Gaming | Native versions, Discover, your GitHub account, Proton and Wine |
 | Controllers | The connected controller and its buttons |
-| Downloads | Daily update checks, available updates and running installs |
-| About Rift | Version, release notes and problem reports |
+| Downloads | Daily update checks, available updates, a new version of Rift and running installs |
+| About Rift | Version, a newer one if there is, release notes and problem reports |
+
+### New versions of Rift
+
+With **Check for updates daily** on, Rift also asks GitHub once a day whether there is a newer Rift, and says so once. **Settings → About Rift** then opens its release page. Rift never replaces itself: [install the new version](INSTALL.md) when it suits you. An installed beta is also told about new betas.
 
 ## Command line
 
@@ -187,7 +196,22 @@ While a game is open, **Play** on its page becomes **Cancel**. Save in the game 
 
 ## Play history
 
-Rift records a session after the emulator exits successfully and has run for at least five seconds. Failed or shorter launches do not add play time.
+Rift records a session that lasted at least five seconds. If the game crashed or closed with an error, it counts from one minute, so a long session is never lost and a failed start is not play time.
+
+### When a game closes with an error
+
+Rift shows the exit status and the last lines the emulator wrote, which usually name the cause. Scroll with the arrow keys or D-pad. **Copy details** copies the command and the output for a problem report. They can contain folder names, so read them before you post them.
+
+### Moved or renamed games
+
+Rift knows a game by its place, so a renamed file looks like a new game. For games with progress, your own cover or a native version, Rift remembers what the file was. When such a file is gone, **Settings → Game Library → Moved or renamed games** lists it with the files it could be now:
+
+- **Same contents** means the file matches the old one by size and by samples of its contents.
+- **Same title, other contents** is only a guess, for example another revision.
+
+Choose the right one, or any other game of that console, and confirm. It then gets the favourite, status, play time, cover, native versions and save backups. Progress that both have is added together, which cannot be undone. Rift changes nothing without asking and never renames your files. If the emulator keeps saves beside the game, rename the save file to match yourself.
+
+Only games that Rift has seen since this version can be found again. Games you deleted need no action: choose **Do not list it**, or leave them. Consoles that are unavailable or empty are not listed.
 
 ### How well a game runs
 
@@ -206,7 +230,20 @@ A game is not started until you play it, and playing after that. Choose any stat
 
 ## Backups
 
-Back up `${XDG_CONFIG_HOME:-$HOME/.config}/retro/retro/` for progress, preferences, controller mappings and covers. Back up your emulator saves separately.
+Back up `${XDG_CONFIG_HOME:-$HOME/.config}/retro/retro/` for progress, preferences, controller mappings and covers. Play history of native versions is in `~/.local/share/rift/rift.db`.
+
+### Emulator saves
+
+Rift can copy the in-game saves of its managed emulators before and after you play. This is **off** until you turn on **Settings → Emulation → Back up saves**. It is also on each game’s **Saves** page, where you can make a backup at any time and restore an earlier one.
+
+- Save states are not copied, and neither are saves made by a command of your own or by RetroArch.
+- Some emulators keep the saves of all games together. A backup then holds, and restores, those of every game in that emulator. The page says so before you restore.
+- **xemu** keeps saves inside a large disk image, which Rift does not copy. Copy it yourself.
+- Before restoring, Rift backs up what you have now. It never restores while a game is running.
+- A backup is made only when something changed. Rift keeps up to 30 automatic backups and 1 GB for each game or emulator, but always the newest five. Those you make yourself stay.
+- Saves over 256 MB are not copied. If a backup fails before a game starts, Rift says why and lets you **Play anyway**.
+
+Backups are in `~/.local/share/rift/backups`, on the same disk as your saves. Copy that folder elsewhere to be safe from a broken disk.
 
 ## Troubleshooting
 
@@ -215,7 +252,7 @@ Back up `${XDG_CONFIG_HOME:-$HOME/.config}/retro/retro/` for progress, preferenc
 | An imported game is blocked | Its console has no managed emulator, or its file type has to be converted or installed first. Start it to see the reason. Use the explicit trusted export command above only for a reviewed file. |
 | An emulator fails to install | Open **Emulators** and select it to read the reason, then **Retry**. See [sources and limits](EMULATORS.md#install-and-update). |
 | The shelf is empty | Run `rift --check`. Check the configuration path in Home, the folder permissions and the allowed extensions. Use **Refresh library** after correcting them. |
-| A game fails to launch | Open the emulator from **Emulators** to finish its first setup. For your own command, run `rift --check`, then run the emulator with the same arguments in a terminal. Check the executable path, core path, file permissions and emulator-specific BIOS setup. |
+| A game fails to launch | Read the output Rift shows. Open the emulator from **Emulators** to finish its first setup. For your own command, run `rift --check`, then run the emulator with the same arguments in a terminal. Check the executable path, core path, file permissions and emulator-specific BIOS setup. |
 | Covers are not found | Compare the image name with the game’s file name. `rift --check` shows how many covers each console found. Refresh after adding images. |
 | `--launch` reports several games | Two releases share the title. Use the file name, such as `rift --launch "Tetris (USA)"`, or one of the listed IDs. |
 | A pad is present but inactive | Check `rift --pad-test`, then focus the Rift window. The first SDL-mapped controller controls Rift. |

@@ -1,5 +1,16 @@
 # Release notes
 
+## Rift, unreleased
+
+- **Save backups for emulators.** Rift can copy in-game saves before and after you play, and restore them from the game's page. Off until you turn it on under **Settings → Emulation**. [What is covered](docs/GUIDE.md#emulator-saves)
+- **Renamed and moved games keep their progress.** Rift finds the file again and asks before it gives it the status, play time, cover and backups. [How](docs/GUIDE.md#moved-or-renamed-games)
+- **Search with a controller.** Click the right stick for an on-screen keyboard.
+- **Why a game did not start.** Rift shows the last lines the emulator wrote, ready to copy.
+- **One missing folder no longer empties the library.** That console is marked unavailable, with the reason, and the rest loads.
+- **Crashes keep your play time** if you played for at least a minute.
+- **New versions of Rift** are announced once, in the app.
+- Older versions of Rift cannot open the play history after this one has. Copy `~/.local/share/rift/rift.db` first if you may go back.
+
 ## Rift v0.3.0 (public beta)
 
 - **Set up without writing a file.** Choose your games folder and Rift recognises the consoles, adds the games and installs the emulators they need. It finds usual places like `~/ROMs` by itself, and asks about files it cannot tell apart. Later, use **Settings → Game Library → Add games**. [How it works](docs/GUIDE.md#library-setup)

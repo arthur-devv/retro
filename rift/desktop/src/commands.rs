@@ -8,7 +8,7 @@ use rift_core::Engine;
 use rift_core::catalogue::{Collections, Decision, ReleaseQuery, Releases};
 use rift_core::emulators::manager::{Action, Plan, Wish};
 use rift_core::emulators::registry::Source;
-use rift_core::engine::{GameDetails, PortDetails, Snapshot};
+use rift_core::engine::{GameDetails, GameSaves, LostGame, PortDetails, Snapshot};
 use rift_core::hardware::Hardware;
 use rift_core::iidb::ArtKind;
 use rift_core::native::{NativeVersion, Runner, WindowsRunner};
@@ -183,6 +183,24 @@ const PAGES: [&str; 6] = [
     "https://iidb.iisu.network/",
 ];
 
+/// For the interface, which may copy only after a click of the mouse.
+#[tauri::command]
+pub fn copy_text(text: String) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        // Commands that are not async run on the main thread, as GTK needs.
+        let display = gtk::gdk::Display::default().ok_or("There is no display.")?;
+        let clipboard = gtk::Clipboard::default(&display).ok_or("There is no clipboard.")?;
+        clipboard.set_text(&text);
+        Ok(())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        drop(text);
+        Err("The page copies it itself.".into())
+    }
+}
+
 /// Only pages from Rift's own list, never an address from elsewhere.
 #[tauri::command(async)]
 pub fn open_website(url: String) -> Result<(), String> {
@@ -263,6 +281,49 @@ pub fn back_up_saves(rift: Rift, port: String) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn restore_saves(rift: Rift, port: String, backup: String) -> Result<(), String> {
     rift.restore_saves(&port, &backup)
+}
+
+#[tauri::command(async)]
+pub fn game_saves(rift: Rift, game: String) -> Option<GameSaves> {
+    rift.game_saves(&game)
+}
+
+#[tauri::command(async)]
+pub fn back_up_game(rift: Rift, game: String) -> Result<(), String> {
+    rift.back_up_game(&game)
+}
+
+#[tauri::command]
+pub async fn restore_game(rift: Rift<'_>, game: String, backup: String) -> Result<(), String> {
+    rift.restore_game(&game, &backup).await
+}
+
+/// Look for a newer Rift.
+#[tauri::command]
+pub async fn check_release(rift: Rift<'_>) -> Result<(), String> {
+    rift.releases_of_rift().check();
+    Ok(())
+}
+
+/// Games you did something with that are no longer where they were.
+#[tauri::command(async)]
+pub fn lost_games(rift: Rift) -> Vec<LostGame> {
+    rift.lost_games()
+}
+
+#[tauri::command(async)]
+pub fn reconnect_game(rift: Rift, lost: String, game: String) -> Result<(), String> {
+    rift.reconnect(&lost, &game)
+}
+
+#[tauri::command(async)]
+pub fn forget_lost(rift: Rift, lost: String) -> Result<(), String> {
+    rift.forget_lost(&lost)
+}
+
+#[tauri::command(async)]
+pub fn set_back_up_saves(rift: Rift, on: bool) {
+    rift.emulators().set_back_up_saves(on);
 }
 
 #[tauri::command(async)]

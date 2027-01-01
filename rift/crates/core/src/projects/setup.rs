@@ -651,6 +651,7 @@ impl Installed {
             name: self.setup.title.clone(),
             roots: roots.collect(),
             largest: Some(64 * 1024 * 1024),
+            shared: false,
         }
     }
 

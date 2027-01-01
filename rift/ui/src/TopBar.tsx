@@ -6,6 +6,7 @@ import { Icon } from "./icons";
 import * as ipc from "./ipc";
 import { ConsoleMark, StatusMark } from "./marks";
 import { useRift } from "./store";
+import { useTyping } from "./typing";
 import type { CatalogueMenu } from "./Catalogue";
 import { PLACES, type Place, type View } from "./view";
 
@@ -20,6 +21,8 @@ export function TopBar(props: {
   menu: MenuName;
   onMenu: (menu: MenuName) => void;
   onSettings: () => void;
+  /** Nothing covers the bar. */
+  active: boolean;
 }) {
   const { view, onView, search, onSearch, field, menu, onMenu } = props;
   const { filters } = view;
@@ -31,6 +34,13 @@ export function TopBar(props: {
   const console = consoles.find((c) => c.shortName === filters.console);
   const close = () => onMenu("");
   const toggle = (name: MenuName) => onMenu(menu === name ? "" : name);
+
+  const place = discovering ? "Search projects" : "Search";
+  const type = (text: string) => {
+    onSearch(text);
+    if (text && view.place === "home") onView({ place: "library" });
+  };
+  useTyping({ label: place, text: search, onText: type, onOpen: close }, props.active);
 
   const shown = filters.status ?? (filters.favourites ? "favourites" : filters.favourites === false ? "others" : "");
   const labels: Record<string, string> = { ...STATUS_LABELS, favourites: "Favourites", others: "Not favourites", "": "Show" };
@@ -50,14 +60,11 @@ export function TopBar(props: {
         <input
           ref={field}
           value={search}
-          placeholder={discovering ? "Search projects" : "Search"}
-          aria-label={discovering ? "Search projects" : "Search"}
+          placeholder={place}
+          aria-label={place}
           spellCheck={false}
           onFocus={close}
-          onChange={(event) => {
-            onSearch(event.target.value);
-            if (event.target.value && view.place === "home") onView({ place: "library" });
-          }}
+          onChange={(event) => type(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter") event.currentTarget.blur();
             // Once empties the field, twice leaves it.

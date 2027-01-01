@@ -26,7 +26,7 @@ const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number]["key"];
 
 /** Where a setting leads. */
-export type Destination = "setup" | "portraits" | "filters" | "collections" | "missing" | "emulators" | "native" | "discover";
+export type Destination = "setup" | "portraits" | "filters" | "collections" | "missing" | "lost" | "emulators" | "native" | "discover";
 
 interface Pane {
   view: View;
@@ -46,8 +46,10 @@ export function SettingsPage(
   const glide = useGlide(pane, () => 100);
   const missing = useRift((s) => s.emulators.requiredMissing);
   const updates = useRift((s) => s.emulators.updates + s.ports.updates + s.projects.updates);
+  const newer = useRift((s) => s.release.newer);
   const notes: Partial<Record<Category, string>> = {
     emulation: missing ? `${missing} needed` : "",
+    about: newer ? "New version" : "",
     downloads: updates ? plural(updates, "update", "updates") : "",
   };
   const current = CATEGORIES.find((c) => c.key === category)!;
@@ -369,6 +371,8 @@ function Library({ view, onView, onOpen }: Pane) {
   const [sorting, setSorting] = useState(false);
   const games = useRift((s) => s.games.size);
   const consoles = useRift((s) => s.consoles.length);
+  const away = useRift((s) => s.away);
+  const lost = useRift((s) => s.lost);
   const refreshing = useRift((s) => s.refreshing);
   const error = useRift((s) => s.error);
   return (
@@ -399,6 +403,19 @@ function Library({ view, onView, onOpen }: Pane) {
         <Row title={`${plural(games, "game", "games")} on ${plural(consoles, "console", "consoles")}`} note={error || "Refresh after you add or remove game files."}>
           <PillButton onClick={() => refreshing || ipc.refresh()}>{refreshing ? "Refreshing…" : "Refresh library"}</PillButton>
         </Row>
+        {away.map((c) => (
+          <Row key={c.shortName} title={c.name} note={`${c.problem} Connect the drive or check the folder, then refresh. Your progress is kept.`}>
+            <span className="text-small font-semibold text-gold">Unavailable</span>
+          </Row>
+        ))}
+        {lost > 0 && (
+          <LinkRow
+            title="Moved or renamed games"
+            note="Give their progress to the files they are now."
+            state={plural(lost, "game", "games")}
+            onClick={() => onOpen("lost")}
+          />
+        )}
         {library !== "export" && (
           <LinkRow title="Add games" note="Choose a folder. Rift recognises the consoles and installs their emulators." icon="add" onClick={() => onOpen("setup")} />
         )}
@@ -411,11 +428,17 @@ function Library({ view, onView, onOpen }: Pane) {
 }
 
 function Emulation({ onOpen }: Pane) {
-  const { items, installed, requiredMissing, fullscreen } = useRift((s) => s.emulators);
+  const { items, installed, requiredMissing, fullscreen, backUpSaves } = useRift((s) => s.emulators);
   return (
     <>
       <Group title="Playing">
         <SwitchRow title="Play fullscreen" note="Emulators Rift manages start games over the whole screen." on={fullscreen} onChange={ipc.setFullscreen} />
+        <SwitchRow
+          title="Back up saves"
+          note="Copies your saves before and after you play in an emulator Rift manages. To restore one, open the game and choose Saves."
+          on={backUpSaves}
+          onChange={ipc.setBackUpSaves}
+        />
       </Group>
       <Group title="Emulators">
         <LinkRow
@@ -530,7 +553,8 @@ function Downloads({ onOpen }: Pane) {
   const ports = useRift((s) => s.ports);
   const projects = useRift((s) => s.projects);
   const portraits = useRift((s) => s.portraits);
-  const checking = emulators.checking || ports.checking;
+  const release = useRift((s) => s.release);
+  const checking = emulators.checking || ports.checking || release.checking;
   const now: Transfer[] = [
     ...emulators.items
       .filter((e) => e.busy)
@@ -552,21 +576,23 @@ function Downloads({ onOpen }: Pane) {
       <Group title="Updates">
         <SwitchRow
           title="Check for updates daily"
-          note="When Rift starts, it looks for new releases of the emulators and native versions you have. Nothing is installed by itself."
+          note="When Rift starts, it looks for new releases of Rift itself, and of the emulators and native versions you have. Nothing is installed by itself."
           on={emulators.autoCheck}
           onChange={ipc.setAutoCheck}
         />
-        <Row title="Check now" note="Emulators and native versions.">
+        <Row title="Check now" note="Rift, emulators and native versions.">
           <PillButton
             disabled={checking}
             onClick={() => {
               ipc.checkForUpdates();
               ipc.checkPorts();
+              ipc.checkRelease();
             }}
           >
             {checking ? "Checking…" : "Check for updates"}
           </PillButton>
         </Row>
+        {release.newer && <NewVersion version={release.newer} />}
         {update("Emulators", emulators.updates, "emulators")}
         {update("Native versions", ports.updates, "native")}
         {update("Projects from Discover", projects.updates, "discover")}
@@ -593,7 +619,21 @@ function Downloads({ onOpen }: Pane) {
 
 const PROJECT = "https://github.com/arthur-devv/rift";
 
+/** Where to get it. Rift does not replace itself. */
+function NewVersion({ version }: { version: string }) {
+  return (
+    <LinkRow
+      title={`Rift ${version} is available`}
+      note="Opens its page on GitHub, with the changes and the download."
+      state="New"
+      icon="external"
+      onClick={() => void ipc.openWebsite(`${PROJECT}/releases`).catch(complain)}
+    />
+  );
+}
+
 function About() {
+  const newer = useRift((s) => s.release.newer);
   const version = useRift((s) => s.version);
   const beta = useRift((s) => s.beta);
   const open = (url: string) => () => void ipc.openWebsite(url).catch(complain);
@@ -612,6 +652,11 @@ function About() {
           {beta && <p className="mt-6 text-small text-dim">Expect bugs and changes. Back up your settings and saves.</p>}
         </div>
       </div>
+      {newer && (
+        <Group title="Update">
+          <NewVersion version={newer} />
+        </Group>
+      )}
       <Group title="On GitHub">
         <LinkRow title="What is new" note="Every release, with its changes." icon="external" onClick={open(`${PROJECT}/releases`)} />
         <LinkRow title="Report a problem" note="Say what went wrong, or ask for something." icon="external" onClick={open(`${PROJECT}/issues/new/choose`)} />
