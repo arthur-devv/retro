@@ -1,6 +1,7 @@
 //! Packs what `discover` found into the file Rift fetches:
-//! `catalogue <index.db> <projects.json.gz> [least]`. Fails when there are
-//! fewer than `least` projects, so that a bad day does not empty Discover.
+//! `catalogue <index.db> <projects.json.gz> [least] [published]`. Fails when
+//! there are fewer than `least` projects, or a fifth fewer than are published,
+//! so that a bad day does not empty Discover.
 
 use rift_core::projects::index::Index;
 use rift_core::projects::shared::{pack, unpack};
@@ -10,6 +11,9 @@ fn main() {
     let index = words.next().expect("the index");
     let out = words.next().expect("where to put it");
     let least: usize = words.next().map_or(1, |n| n.parse().expect("a number"));
+    let published = words.next().and_then(|p| std::fs::read(p).ok());
+    let published = published.and_then(|p| unpack(&p).ok());
+    let least = least.max(published.map_or(0, |p| p.projects.len() * 4 / 5));
     let index = Index::open(index.as_ref()).expect("the index opens");
     let packed = pack(&index).expect("what was found can be packed");
     let count = unpack(&packed)

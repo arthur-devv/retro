@@ -250,10 +250,6 @@ impl<'a> Run<'a> {
             return Ok(false);
         }
         self.tally.done += 1;
-        if !self.described().await? {
-            return Ok(false);
-        }
-        self.tally.done += 1;
         let words = WORDS.iter().map(|w| Search {
             words: w.to_string(),
             most: u64::MAX,
@@ -265,6 +261,12 @@ impl<'a> Run<'a> {
         if !self.search(words.collect()).await? {
             return Ok(false);
         }
+        // GitHub allows few of these and can ask for minutes of patience, so
+        // the rest does not wait for it.
+        if !self.described().await? {
+            return Ok(false);
+        }
+        self.tally.done += 1;
         // What was found says where else to look.
         let known = self.index.accepted().map_err(stored)?;
         let topics = learned(&known).into_iter().map(|words| Search {

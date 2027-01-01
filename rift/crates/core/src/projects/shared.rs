@@ -81,6 +81,10 @@ pub fn pack(index: &Index) -> Result<Vec<u8>, String> {
     let found = index.accepted().map_err(|e| e.to_string())?;
     let projects = found.into_iter().filter_map(|repository| {
         let seen = seen.get(&repository.id)?.clone();
+        // Not there any more when the last run asked again.
+        if seen.checked == 0 {
+            return None;
+        }
         Some(Entry {
             node: seen.node,
             released: seen.released,
@@ -212,12 +216,13 @@ mod tests {
             (project(1, "a/one", "v2"), 20),
             (project(2, "a/two", "v2"), 20),
             (elsewhere, 20),
+            (project(4, "a/gone", "v1"), 0),
         ]);
         let catalogue = unpack(&pack(&made).unwrap()).unwrap();
         assert_eq!(
             catalogue.projects.len(),
             2,
-            "files only from their own home"
+            "files only from their own home, and nothing that is gone"
         );
         let releases = &catalogue.projects[0].repository.releases;
         assert_eq!(releases.len(), 1);
