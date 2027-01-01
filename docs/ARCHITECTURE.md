@@ -81,7 +81,7 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 | `hardware` | Processor, memory, graphics, Vulkan and helper programs, read from files |
 | `performance` | Load and memory of the running game, and the averages kept with each session |
 
-`ports.json` lists the projects. One with a `guide` can be installed by Rift. The others publish no checksum or need steps of their own, so Rift only links to their page. `cargo test --test ports -- --ignored` installs every guided project from its real release.
+`ports.json` lists the projects. One with a `guide` can be installed by Rift. The others publish no checksum or need steps of their own, so Rift only links to their page. `windows` in a guide names the Windows file, its program and, where it differs, the folder the project keeps its files in. `cargo test --test guides -- --ignored` installs every guided project from its real release, for Linux and for Windows; GitHub runs it once a week.
 
 - **Your copy.** Cartridges are compared by SHA-1 in any byte order, discs only by their ID. A project that wants the game in its own folder gets a copy, never a link, because some write to it. Your file is only read.
 - **Saves.** Rift backs them up before and after playing and before an update, removal, restore or import. A backup is made only when something changed. Of those made around playing, the newest 30 are kept within 1 GB, and never fewer than five. All others stay. Files that did not change are hard links to the previous backup. Removing a project leaves its saves alone.
@@ -102,6 +102,7 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 | `art` | A cover for every project, from SteamGridDB with your key, kept in the cache |
 | `builds` | Which file of a release is for Linux or Windows |
 | `index` | What was found, in SQLite |
+| `shared` | Rift's own catalogue: packing an index, fetching it and merging it into yours |
 | `manifest` | Reads and checks `recomplauncher.json`, the open setup format |
 | `identify`, `matching` | Which of your games a project plays, by the ID in your copy or by title |
 | `install`, `program` | Download, checksum, unpack, look at the real file headers, move into place |
@@ -109,6 +110,7 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 | `setup`, `values` | Your inputs, options and settings, and what is still needed to play |
 | `manager` | The list, and one change at a time |
 
+- **The shared catalogue.** `.github/workflows/catalogue.yml` runs the search every day and replaces the branch `catalogue` with one file. Rift fetches it at most once a day by itself and merges it into the local index; what you looked up later yourself wins. It is metadata only. Before an install `manager` asks GitHub for the project again, by its ID, and uses that answer's release, checksum and setup file, so a wrong catalogue cannot choose what is installed.
 - **Discover.** The tab reads the local index and built-in guides. Optional [public project lists](GUIDE.md#optional-public-project-lists) supply GitHub names only. Looking on GitHub starts from its button, or once a day after a full search has finished.
 - **How far it is.** Discovered, compatible (your copy has the ID it asks for), likely match (only the title is the same), needs setup, ready to play. The core decides which.
 - **Trust.** Being found is not a recommendation. A project is installed only when you ask, from GitHub over HTTPS, and only with a SHA-256 published by GitHub that matches. That proves the file is the one on GitHub, not that it is harmless. Setup steps run sandboxed; the game itself runs with your rights, like any other program.
@@ -116,7 +118,7 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 - **Your copy.** An ID that differs from the one a project asks for stops the setup before anything runs.
 - **Doubles.** Several projects for one game are listed under that game. A project that `ports` can install is shown once and installed there.
 - **Downloads** (`opinion`) are GitHub's own counts for all files in a project's releases, kept for a day in `downloads.json`. Without an account GitHub allows 60 questions an hour, so only projects you open are counted; with one, those on screen are.
-- **Recommended** explains one native suggestion per game. Rift checks the match, release status, Linux build or guide, setup features and your review. An incompatible copy, an archived project, an early build, a prerelease or your own **Won’t run** rules it out. Ways to play falls back to a configured emulator when no native option qualifies.
+- **Recommended** explains one native suggestion per game. Rift checks the match, release status, a build for your system or a guide, setup features and your review. An incompatible copy, an archived project, an early build, a prerelease or your own **Won’t run** rules it out. Ways to play falls back to a configured emulator when no native option qualifies.
 - **Refresh** walks the tree to detect additions, deletions and artwork changes. It reuses parsed filenames and, for single files with the same path, size and modification time, their IDs. Matching also requires an unchanged title, console and project index. Folders, sheets and playlists are always checked. These in-memory caches never replace installation checks.
 - **Verdicts** are your own, with a note, in `reviews.json`. A score from an earlier Rift becomes one of the three. Only they affect recommendations. What others think comes from reviews published with a Rift account (`account/reviews`). A build with `VITE_SAMPLES=1` shows made-up ones to work on the design; published builds never do.
 - **RecompLauncher's catalogue** is not used. Its data has no licence that allows it.
@@ -192,7 +194,9 @@ Each phase ends with both apps working and the tests passing.
 - An older build cannot open `rift.db` once a newer one has changed its layout. v0.3.0 and earlier cannot after the version that finds renamed games.
 - xemu's saves are inside a disk image and are not backed up.
 - Discovery on GitHub is by words, so it lists some projects that are not games and misses some that are.
-- Setup programs of projects run only in bubblewrap. On a system that forbids unprivileged user namespaces they stop with an error, and Rift never runs them without it.
+- Guided installs on Windows were tested with the real releases, and the programs were started under Wine to see where they keep their files. Nobody has played them on a real Windows PC with Rift yet.
+- Starship and Unleashed Recompiled publish no checksums, so Rift only links to them.
+- Setup programs of projects run only in bubblewrap, so these projects cannot be set up on Windows. On a system that forbids unprivileged user namespaces they stop with an error, and Rift never runs them without it.
 - Some projects' setup programs do not work under Proton. You can cancel them; the end of their output is shown and all of it is in `setup.log`.
 - The system keyring for Rift accounts has been tried only without one on Linux, where a private file takes its place. Windows and macOS are untested, and there is no Rift for macOS yet.
 

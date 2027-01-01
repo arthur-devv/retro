@@ -42,6 +42,8 @@ pub struct Port {
 pub struct Guide {
     pub release: Release,
     pub folder: Folder,
+    /// What is different about its build for Windows.
+    pub windows: Option<Windows>,
     /// `{folder}` is the folder above.
     #[serde(default)]
     pub environment: BTreeMap<String, String>,
@@ -73,6 +75,16 @@ pub struct Folder {
     path: String,
 }
 
+/// The same project on Windows. Everything else in its guide holds there too.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Windows {
+    pub asset: String,
+    pub member: String,
+    /// When it is another one than on Linux.
+    pub folder: Option<Folder>,
+}
+
 /// An emulator whose saves of this game it can use, and in which format.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -98,10 +110,9 @@ pub fn ports() -> &'static [Port] {
     static PORTS: LazyLock<Vec<Port>> = LazyLock::new(|| {
         let mut ports: Vec<Port> =
             serde_json::from_str(include_str!("ports.json")).expect("the embedded list is valid");
-        // The curated installation recipes download Linux binaries.
         if cfg!(windows) {
             for port in &mut ports {
-                port.guide = None;
+                port.guide = port.guide.take().and_then(Guide::for_windows);
             }
         }
         ports
@@ -130,6 +141,20 @@ pub fn known(console: &str, title: &str) -> Vec<&'static Port> {
 }
 
 impl Guide {
+    /// How to set it up on Windows, when it has a build for that.
+    pub fn for_windows(mut self) -> Option<Self> {
+        let windows = self.windows.take()?;
+        self.release.asset = windows.asset;
+        self.release.member = windows.member;
+        self.release.inner.clear();
+        self.folder = windows.folder.unwrap_or(self.folder);
+        // Only Linux builds look at these. The others use the folder they are
+        // started in, and Direct3D instead of Vulkan.
+        self.environment.clear();
+        self.vulkan.clear();
+        Some(self)
+    }
+
     pub fn folder(&self, host: &Host) -> PathBuf {
         let base = match self.folder.base {
             Base::Data => &host.data_home,
@@ -185,9 +210,21 @@ mod tests {
             let Some(guide) = &port.guide else { continue };
             Regex::new(&guide.release.asset).unwrap();
             assert!(!guide.save_patterns().is_empty());
-            // Its folder outlives its program.
+            // Its folder outlives its program, on both systems.
             let app = format!("rift/ports/{}/app", port.id);
-            assert!(!guide.folder.path.starts_with(&app));
+            let windows = guide.clone().for_windows();
+            for guide in std::iter::once(guide).chain(&windows) {
+                assert!(!guide.folder.path.starts_with(&app));
+            }
+            if let Some(windows) = &windows {
+                Regex::new(&windows.release.asset).unwrap();
+                assert!(windows.release.member.ends_with(".exe"), "{}", port.id);
+                assert!(windows.release.inner.is_empty());
+                assert!(windows.environment.is_empty() && windows.vulkan.is_empty());
+                // Relative to where it is started, so that must be its folder.
+                let beside = windows.folder.path.starts_with("rift/ports/");
+                assert_eq!(beside, windows.works_in_folder, "{}", port.id);
+            }
             if let Some(import) = &guide.import {
                 assert!(registry::emulator(&import.emulator).is_some());
                 assert!(

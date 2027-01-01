@@ -348,31 +348,3 @@ async fn brings_over_the_save_of_an_emulator() {
     s.engine.restore_saves("zelda64recomp", &backup.id).unwrap();
     assert_eq!(read(&own), "mine");
 }
-
-/// Downloads about 500 MB: `cargo test --test ports -- --ignored`.
-#[tokio::test(flavor = "multi_thread")]
-#[ignore]
-async fn every_guided_project_can_be_installed_today() {
-    use rift_core::emulators::jobs::{Job, Outcome};
-    use rift_core::emulators::payload;
-    let dir = tempfile::tempdir().unwrap();
-    let host = Host {
-        store: dir.path().into(),
-        path: vec!["/usr/bin".into()],
-        ..Default::default()
-    };
-    let network = rift_core::network::Https::default();
-    for port in rift_core::ports::ports() {
-        let Some(guide) = &port.guide else { continue };
-        let id = port.id.clone();
-        let release = guide.release.clone();
-        let (_keep, cancel) = tokio::sync::watch::channel(false);
-        let job = Job::Download { id, release };
-        let outcome = job.run(&host, &network, cancel, &|_| ()).await;
-        assert_eq!(outcome, Outcome::Done(String::new()), "{}", port.id);
-        let app = payload::app(&host.store, &port.id);
-        let found = payload::read(&app).expect(&port.id);
-        println!("{} {}", port.id, found.version);
-        assert_eq!(payload::remove(&host.store, &port.id), Ok(false));
-    }
-}

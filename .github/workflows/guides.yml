@@ -1,0 +1,44 @@
+name: Guides
+
+# Do Rift's guides still fit what the projects publish? Installs every one of
+# them from its real release, on both systems.
+on:
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/guides.yml'
+      - 'rift/crates/core/src/ports/**'
+      - 'rift/crates/core/tests/guides.rs'
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-24.04, windows-2022]
+    env:
+      RUST: 1.100.1
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install ${{ env.RUST }} --profile minimal --no-self-update
+          rustup default ${{ env.RUST }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rift
+          shared-key: guides
+          cache-on-failure: true
+      - name: Install every guided project
+        working-directory: rift
+        run: cargo test --locked -p rift-core --test guides -- --ignored --nocapture --test-threads 1

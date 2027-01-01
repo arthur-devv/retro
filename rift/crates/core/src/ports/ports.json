@@ -21,6 +21,14 @@
         "base": "data",
         "path": "soh"
       },
+      "windows": {
+        "asset": "^SoH-.*-Win64\\.zip$",
+        "member": "soh.exe",
+        "folder": {
+          "base": "data",
+          "path": "rift/ports/soh/data"
+        }
+      },
       "environment": {
         "SHIP_HOME": "{folder}"
       },
@@ -140,6 +148,14 @@
         "base": "home",
         "path": ".config/Zelda64Recompiled"
       },
+      "windows": {
+        "asset": "^Zelda64Recompiled-.*-Windows\\.zip$",
+        "member": "Zelda64Recompiled.exe",
+        "folder": {
+          "base": "data",
+          "path": "Zelda64Recompiled"
+        }
+      },
       "copy": {
         "kind": "cartridge",
         "accepted": [
@@ -184,6 +200,10 @@
       "folder": {
         "base": "data",
         "path": "rift/ports/2ship/data"
+      },
+      "windows": {
+        "asset": "^2Ship-.*-Win64\\.zip$",
+        "member": "2ship.exe"
       },
       "environment": {
         "SHIP_HOME": "{folder}"
@@ -231,6 +251,10 @@
       "folder": {
         "base": "data",
         "path": "rift/ports/ghostship/data"
+      },
+      "windows": {
+        "asset": "-Win64\\.zip$",
+        "member": "Ghostship.exe"
       },
       "environment": {
         "SHIP_HOME": "{folder}"
@@ -280,6 +304,10 @@
         "base": "data",
         "path": "rift/ports/spaghettikart/data"
       },
+      "windows": {
+        "asset": "^spaghetti-windows\\.zip$",
+        "member": "Spaghettify.exe"
+      },
       "environment": {
         "SHIP_HOME": "{folder}"
       },
@@ -324,6 +352,14 @@
       "folder": {
         "base": "home",
         "path": ".config/Starfox64Recompiled"
+      },
+      "windows": {
+        "asset": "^Starfox64Recompiled-.*-Windows-.*\\.zip$",
+        "member": "Starfox64Recompiled.exe",
+        "folder": {
+          "base": "data",
+          "path": "Starfox64Recompiled"
+        }
       },
       "copy": {
         "kind": "cartridge",
@@ -370,6 +406,14 @@
         "base": "data",
         "path": "BattleShip"
       },
+      "windows": {
+        "asset": "^BattleShip-windows\\.zip$",
+        "member": "BattleShip.exe",
+        "folder": {
+          "base": "data",
+          "path": "rift/ports/battleship/data"
+        }
+      },
       "environment": {
         "SHIP_HOME": "{folder}"
       },
@@ -413,6 +457,14 @@
         "base": "home",
         "path": ".config/BanjoRecompiled"
       },
+      "windows": {
+        "asset": "^BanjoRecompiled-.*-Windows\\.zip$",
+        "member": "BanjoRecompiled.exe",
+        "folder": {
+          "base": "data",
+          "path": "BanjoRecompiled"
+        }
+      },
       "copy": {
         "kind": "cartridge",
         "accepted": [
@@ -451,6 +503,14 @@
       "folder": {
         "base": "data",
         "path": "TwilitRealm/Dusklight"
+      },
+      "windows": {
+        "asset": "^Dusklight-.*-win32-x86_64\\.zip$",
+        "member": "dusklight.exe",
+        "folder": {
+          "base": "config",
+          "path": "TwilitRealm/Dusklight"
+        }
       },
       "arguments": [
         "--dvd",

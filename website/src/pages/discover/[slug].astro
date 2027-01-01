@@ -122,7 +122,7 @@ const facts = [
                 <strong>{p.setup}</strong>
                 <span>
                   {p.guided
-                    ? 'Rift has a setup guide for the Linux build.'
+                    ? `Rift can install it on ${p.guides.join(' and ')}.`
                     : p.setup === 'Manual Setup'
                       ? 'Rift has no setup guide for this project. Follow the project’s own instructions.'
                       : 'Rift’s setup guide doesn’t match the latest known build.'}

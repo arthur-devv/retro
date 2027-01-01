@@ -222,7 +222,7 @@ export function Catalogue(props: {
           <div className="text-large font-semibold">{all.total ? "Nothing here" : "No native games found yet"}</div>
           <p className="mt-8 leading-[1.35] text-mid">
             {!all.total
-              ? "Native games run directly on your PC instead of in an emulator. Refresh the catalogue to look on GitHub for ports, decompilations and recompilations. Only general search words are sent, never the names of your games."
+              ? "Native games run directly on your PC instead of in an emulator. Refresh the catalogue to get Rift’s list of ports, decompilations and recompilations. The names of your games are never sent."
               : scope === "installed" || scope === "playable"
                 ? "Native games you install from here show up in this list, and as a way to play on the game’s own page."
                 : "No native game matches the search and filters."}

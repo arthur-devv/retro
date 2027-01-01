@@ -245,3 +245,126 @@ async fn verifies_installs_and_removes_a_windows_release_without_losing_saves() 
     assert!(!game.program.exists());
     assert_eq!(fs::read_to_string(save).unwrap(), "progress");
 }
+
+#[tokio::test]
+async fn sets_up_backs_up_and_removes_a_guided_project() {
+    use rift_core::emulators::manager::Action;
+    use rift_core::engine::Engine;
+    use rift_core::network::{Answer, Network, Reply, Request};
+    use sha2::{Digest, Sha256};
+    use std::sync::Arc;
+
+    // The layout of the real release, with this test as its program.
+    let tmp = tempfile::tempdir().unwrap();
+    let packed = tmp.path().join("packed");
+    fs::create_dir_all(packed.join("res")).unwrap();
+    fs::copy(
+        std::env::current_exe().unwrap(),
+        packed.join("dusklight.exe"),
+    )
+    .unwrap();
+    fs::write(packed.join("res/logo.png"), "x").unwrap();
+    let archive = tmp.path().join("a.zip");
+    let mut tar = std::process::Command::new("tar.exe");
+    tar.args(["-a", "-cf"]).arg(&archive);
+    tar.arg("-C").arg(&packed).args(["dusklight.exe", "res"]);
+    assert!(tar.status().unwrap().success());
+
+    struct Release(Vec<u8>);
+    impl Network for Release {
+        fn get(&self, request: Request) -> Answer<'_> {
+            let asset = "Dusklight-v2.0-win32-x86_64.zip";
+            let url = format!("https://github.com/TwilitRealm/dusklight/releases/v2.0/{asset}");
+            let about = "https://api.github.com/repos/TwilitRealm/dusklight/releases/latest";
+            let page = match request.url.as_str() {
+                u if u == url => Some(self.0.clone()),
+                u if u == about => Some(
+                    json!({ "tag_name": "v2.0", "published_at": "2026-01-01T00:00:00Z",
+                        "assets": [{ "name": asset, "size": self.0.len(),
+                            "browser_download_url": url,
+                            "digest": format!("sha256:{:x}", Sha256::digest(&self.0)) }] })
+                    .to_string()
+                    .into(),
+                ),
+                _ => None,
+            };
+            Box::pin(async move {
+                let (sender, body) = tokio::sync::mpsc::channel(1);
+                let status = if page.is_some() { 200 } else { 404 };
+                sender.send(Ok(page.unwrap_or_default())).await.unwrap();
+                Ok(Reply {
+                    status,
+                    wait: None,
+                    body,
+                })
+            })
+        }
+    }
+
+    let root = tmp.path().join("Étoile Player");
+    let roms = root.join("My Games");
+    fs::create_dir_all(&roms).unwrap();
+    let name = "The Legend of Zelda - Twilight Princess.iso";
+    fs::write(roms.join(name), b"GZ2E01").unwrap();
+    let config = root.join("config/library.json");
+    fs::create_dir_all(config.parent().unwrap()).unwrap();
+    let systems = json!({ "systems": [{ "id": "gamecube", "name": "GameCube",
+        "directory": roms, "extensions": ["iso"], "emulator": { "id": "dolphin" } }] });
+    fs::write(&config, systems.to_string()).unwrap();
+    let mut host = Host::current();
+    host.config_home = root.join("Roaming");
+    host.data_home = root.join("Local");
+    host.cache_home = root.join("cache");
+    host.store = host.data_home.join("rift/emulators");
+    let engine = Engine::open_with(
+        host.clone(),
+        root.join("config"),
+        Source::Config(config),
+        Arc::new(|_| {}),
+        Arc::new(Release(fs::read(&archive).unwrap())),
+    )
+    .unwrap();
+    let game = engine.snapshot().games[0].id.clone();
+    let port = || {
+        let items = engine.ports().view().items;
+        items.into_iter().find(|p| p.id == "dusklight").unwrap()
+    };
+    assert!(port().guided);
+    let settled = async |what: &str, test: &dyn Fn() -> bool| {
+        for _ in 0..1500 {
+            if test() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        panic!("never happened: {what}; {:?}", port());
+    };
+    engine.ports().change("dusklight", Action::Install, &game);
+    settled("the install", &|| !port().busy).await;
+    assert_eq!(
+        (port().detail.as_str(), port().installed_version.as_str()),
+        ("", "2.0")
+    );
+    let options = engine.details(&game).unwrap();
+    assert_eq!(options.preferred, options.options[1].key);
+    assert_eq!(options.options[1].problem, "");
+
+    // It keeps its saves where the real one does on Windows.
+    let save = host.config_home.join("TwilitRealm/Dusklight/a.gci");
+    fs::create_dir_all(save.parent().unwrap()).unwrap();
+    fs::write(&save, "first").unwrap();
+    engine.launch(&game, None, false);
+    settled("the end", &|| !engine.is_playing()).await;
+    engine.back_up_saves("dusklight").unwrap();
+    let details = engine.port_details("dusklight", &game).unwrap();
+    assert_eq!(details.saves, 1);
+    fs::write(&save, "second").unwrap();
+    let oldest = details.backups.last().unwrap().id.clone();
+    engine.restore_saves("dusklight", &oldest).unwrap();
+    assert_eq!(fs::read_to_string(&save).unwrap(), "first");
+
+    engine.ports().change("dusklight", Action::Uninstall, "");
+    settled("the removal", &|| !port().busy).await;
+    assert!(!port().installed, "{}", port().detail);
+    assert_eq!(fs::read_to_string(&save).unwrap(), "first");
+}

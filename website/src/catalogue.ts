@@ -22,7 +22,13 @@ function project(id: string, { kind, added }: Listing) {
   const evidence = snapshots[id as keyof typeof snapshots];
   const release = evidence?.website === port.website ? evidence : undefined;
   const guide = port.guide?.release;
-  const guided = !!(guide && release?.assets.some((a) => new RegExp(guide.asset).test(a)));
+  const fits = (asset?: string) =>
+    !!asset && !!release?.assets.some((a) => new RegExp(asset).test(a));
+  const guides = [
+    ...(fits(guide?.asset) ? ['Linux'] : []),
+    ...(fits(port.guide?.windows.asset) ? ['Windows'] : []),
+  ];
+  const guided = guides.length > 0;
   const copy = port.guide?.copy;
   return {
     id,
@@ -40,6 +46,7 @@ function project(id: string, { kind, added }: Listing) {
         : 'Untested in Rift',
     setup: guided ? 'Supported Installer' : guide ? 'Installer Unverified' : 'Manual Setup',
     guided,
+    guides,
     releaseUrl: release?.url,
     needs: port.needs,
     limitations: port.limitations,

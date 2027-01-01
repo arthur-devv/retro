@@ -23,6 +23,7 @@ pub mod opinion;
 pub mod program;
 pub mod sandbox;
 pub mod setup;
+pub mod shared;
 pub mod values;
 
 use std::path::PathBuf;
@@ -182,9 +183,9 @@ impl Project {
         }
     }
 
-    /// Is there a build for it? The guides are all for Linux.
+    /// Is there a build for it? A guide is for the system Rift runs on.
     pub fn on(&self, system: System) -> bool {
-        self.file(system).is_some() || (system == System::Linux && !self.port.is_empty())
+        self.file(system).is_some() || (system == System::HERE && !self.port.is_empty())
     }
 
     pub fn installable(&self) -> bool {
