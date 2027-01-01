@@ -895,3 +895,20 @@ async fn opens_folders_that_exist() {
     assert_eq!(app.manager.folder("rpcs3", settings), Ok(config));
     assert!(app.manager.folder("rpcs3", 99).is_err());
 }
+
+#[tokio::test]
+async fn update_check_rescans_manual_emulators_without_treating_windows_files_as_linux_programs() {
+    let machine = Machine::new("arch");
+    machine.program("sameboy.exe", "");
+    let app = machine.manager();
+    assert!(!app.get("sameboy").installed);
+    machine.program("sameboy", "");
+    app.manager.check_for_updates();
+    assert_eq!(app.status("sameboy"), Installed);
+    assert!(!app.get("sameboy").can_uninstall);
+    app.until("update check finishes", |a| !a.manager.view().checking)
+        .await;
+    fs::remove_file(machine.root.join("bin/sameboy")).unwrap();
+    app.manager.check_for_updates();
+    assert!(!app.get("sameboy").installed);
+}

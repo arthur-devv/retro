@@ -41,7 +41,7 @@ impl Host {
             config_home: dirs::config_dir().unwrap_or_else(|| home.join("AppData/Roaming")),
             config_home_set: true,
             cache_home: data_home.join("rift/cache"),
-            store: data_home.join("rift/emulators"),
+            store: data_home.join("rift").join("emulators"),
             path: env::split_paths(&env::var_os("PATH").unwrap_or_default())
                 .filter(|p| p.is_absolute())
                 .collect(),
@@ -177,7 +177,10 @@ impl Host {
 }
 
 #[cfg(windows)]
-pub fn is_executable(path: &Path) -> bool {
+pub use windows_executable as is_executable;
+
+#[cfg(any(windows, test))]
+pub fn windows_executable(path: &Path) -> bool {
     path.is_file()
         && path
             .extension()

@@ -36,7 +36,9 @@ test('rate limit keeps a link to releases', async ({ page }) => {
   await page.route('https://api.github.com/**', (r) => r.fulfill({ status: 403 }));
   await page.goto('./#download');
   await expect(page.locator('#status')).toContainText('Couldn’t');
-  await expect(page.locator('#primary')).toHaveAttribute('href', /\/releases$/);
+  const rift = 'https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true';
+  await expect(page.locator('#primary')).toHaveAttribute('href', rift);
+  await expect(page.getByRole('link', { name: /GitHub releases/ })).toHaveAttribute('href', rift);
 });
 test('discover search, combined filters and shareable state', async ({ page }) => {
   await page.goto('discover/');
@@ -211,6 +213,8 @@ for (const [ua, os, tag] of [
     await page.route('https://api.github.com/**', (route) => route.fulfill({ json: releases }));
     await page.goto('./');
     await expect(page.locator('#primary')).toHaveText('Download for ' + os);
+    if (os === 'Windows')
+      await expect(page.locator('#primary')).toHaveAttribute('href', '#download');
     await expect(page.locator('#version')).toHaveText(tag + ' · Release notes');
     await page.locator('#version').click();
     const dialog = page.getByRole('dialog');
@@ -270,4 +274,29 @@ test('game pages separate installer support from upstream project builds', async
     await page.goto('discover/' + slug + '/');
     await expect(page.locator('.version').filter({ hasText: project })).toContainText(text);
   }
+});
+
+test('Windows shows the warning and recommends setup even when ZIP is first', async ({ page }) => {
+  const assets = ['Rift_0.4.0_x64-portable.zip', 'Rift_0.4.0_x64-setup.exe'].map((name) => ({
+    name,
+    browser_download_url:
+      'https://github.com/arthur-devv/rift/releases/download/rift-v0.4.0/' + name,
+  }));
+  await page.route('https://api.github.com/**', (route) =>
+    route.fulfill({ json: [{ tag_name: 'rift-v0.4.0', published_at: '2026-12-01', assets }] }),
+  );
+  await page.goto('./');
+  await expect(page.getByText(/On Linux, Rift installs emulators for 22 consoles/)).toContainText(
+    'On Windows, it installs only DuckStation, melonDS and xemu automatically',
+  );
+  await page.locator('.platforms').getByText('Windows').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/experimental and unsigned/)).toBeVisible();
+  const links = dialog.locator('#files a');
+  await expect(links.first()).toContainText('Installer (recommended)');
+  await expect(links.first()).toHaveAttribute('href', assets[1].browser_download_url);
+  await expect(links.last()).toContainText('Portable ZIP');
+  await expect(links.last()).toHaveAttribute('href', assets[0].browser_download_url);
+  await dialog.getByRole('button', { name: 'Linux' }).click();
+  await expect(dialog.getByText(/experimental and unsigned/)).toBeHidden();
 });

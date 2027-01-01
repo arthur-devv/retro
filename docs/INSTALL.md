@@ -33,7 +33,7 @@ To remove Rift, turn off its entry in the application menu and delete its folder
 
 ## Windows
 
-The Windows version is experimental and has not been tested on real PCs yet. You need 64-bit Windows 10 or 11 on an x86-64 PC. Download one of these from [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true), with `SHA256SUMS-windows` from the same release:
+The Windows version is experimental and testing on real PCs is limited. You need 64-bit Windows 10 or 11 on an x86-64 PC. Download one of these from [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true), with `SHA256SUMS-windows` from the same release:
 
 | File | Use it to |
 | --- | --- |

@@ -259,7 +259,7 @@ pub fn pick_program(app: AppHandle, pad: bool) -> Option<String> {
 const PAGES: [&str; 6] = [
     "https://arthur-devv.github.io/rift/submit/",
     "https://github.com/arthur-devv/rift",
-    "https://github.com/arthur-devv/rift/releases",
+    "https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true",
     "https://github.com/arthur-devv/rift/issues/new/choose",
     "https://www.steamgriddb.com/profile/preferences/api",
     "https://iidb.iisu.network/",

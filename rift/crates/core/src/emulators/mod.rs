@@ -8,5 +8,5 @@ pub mod payload;
 pub mod registry;
 pub mod releases;
 pub mod version;
-#[cfg(windows)]
+#[cfg(any(windows, test))]
 mod windows;
