@@ -78,7 +78,7 @@ save paths. External saves need an explicit mapping.
 | Metrics and disk space | Linux system files and filesystem calls | Windows process CPU and memory counters and free space API. GPU telemetry is unavailable |
 | Opening folders and project links | xdg-open | Windows shell open |
 | Emulator sources | Distribution packages, Flatpak and upstream builds | Local executables and checksum-verified ZIPs for DuckStation, melonDS and xemu. ZIP extraction needs Windows tar.exe or bsdtar |
-| Recompilations | Native, Wine and Proton | Native Windows executables. Linux guided port recipes and bubblewrap setup programs are unavailable |
+| Recompilations | Native, Wine and Proton | Native Windows executables and the same guided installs as on Linux. Setup programs that need bubblewrap are unavailable |
 | Packaging | package.sh and Linux tarball | package-windows.ps1 and NSIS |
 
 Cemu can be linked locally. Its Windows archive lacked a published digest
@@ -99,6 +99,7 @@ revision and installer hash with the results.
 - [ ] **WebView2** — Check that the library, artwork and settings render. Try fullscreen, a folder dialog and an external link.
 - [ ] **ROM scanning** — Scan a folder on a second drive with spaces and non-ASCII names. Compare the library with `rift.exe --check` and rescan for duplicates.
 - [ ] **Emulators** — Launch a game with a local emulator and one installed by Rift. Stop and relaunch it. Check play time and that child processes close.
+- [ ] **Guided installs** — Install a guided project such as Ship of Harkinian, choose your copy, play and save. Check that Rift lists a save backup, then update or remove the project and confirm the save is still there.
 - [ ] **Native recompilations** — Install a Windows release and link a separate local `.exe`. Launch each directly, exit and check that focus returns to Rift.
 - [ ] **Controllers** — Connect a gamepad, navigate, select, go back and launch a game. Disconnect and reconnect the pad.
 - [ ] **Saves** — Back up a disposable save, change it, restore it and load it in the game. Confirm an update and uninstall leave saves, ROMs and configuration intact.

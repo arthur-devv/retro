@@ -104,7 +104,21 @@ Open a game and choose **Play with** to select your emulator, link a program you
 
 A recompilation translates the original game code for a PC. A decompilation reconstructs source code that developers can build for a PC. A port adapts the game or its engine. Bring your own game files. Rift checks the selected copy against the project's setup file when available. A **Likely match** is based on a title. An **Incompatible copy** may need a different region or revision. Check the listed requirements before downloading.
 
-Start with **Discover → Refresh catalogue**. After the first successful full search, Rift checks again daily while open or at the next start. Searching for one game sends its title to GitHub and reuses a successful lookup for 15 minutes. Use the **Archived** maturity filter for retired projects. Installed projects remain visible.
+### Who keeps what
+
+| Where | What |
+| --- | --- |
+| Rift | The list of projects, what is known about each one, and the reviews people publish |
+| The developers' GitHub repositories | The native ports and recompilations. Rift hosts none and links to no other copies |
+| Your computer | The builds you install, your own game files and your saves. Rift uploads none of them |
+
+### The catalogue
+
+Discover shows Rift's own list of native games on GitHub. It is made anew every day and holds names, descriptions, releases and setup files, never a game. Rift fetches it once a day while **Check for updates daily** is on, or when you choose **Discover → Refresh catalogue**. No account is needed. It is the same file for everyone, and fetching it sends nothing about you or your library.
+
+The list only says what there is. Before Rift installs a project, it asks GitHub for its current release and checksum, and installs nothing if GitHub does not answer.
+
+With a GitHub account connected, **Refresh catalogue** also searches GitHub from your computer. After the first successful full search, Rift repeats it daily while open or at the next start. Searching for one game sends its title to GitHub and reuses a successful lookup for 15 minutes. Use the **Archived** maturity filter for retired projects. Installed projects remain visible.
 
 ### Optional public project lists
 

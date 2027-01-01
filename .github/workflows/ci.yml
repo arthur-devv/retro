@@ -138,6 +138,32 @@ jobs:
         working-directory: rift
         run: cargo test --locked -p rift-core
 
+  rift-windows:
+    name: Rift · Windows
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Preserve LF endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install $env:RUST --profile minimal --no-self-update
+          rustup default $env:RUST
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rift
+          shared-key: windows
+          # A failing test must not cost the next run its dependencies.
+          cache-on-failure: true
+      - name: Test
+        working-directory: rift
+        run: cargo test --locked -p rift-core --lib --test windows
+
   rift-desktop:
     name: Rift · desktop
     needs: changes
@@ -413,7 +439,7 @@ jobs:
     # One name to require, whatever a change needed.
     name: All checks passed
     if: always()
-    needs: [changes, rift-ui, accounts, rift-core, rift-desktop, rift-package, rift-runtime, qt, qt-runtime]
+    needs: [changes, rift-ui, accounts, rift-core, rift-windows, rift-desktop, rift-package, rift-runtime, qt, qt-runtime]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

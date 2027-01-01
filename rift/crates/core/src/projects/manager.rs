@@ -23,11 +23,11 @@ use super::matching::{Evidence, Owned, matches, without_doubles};
 use super::naming;
 use super::opinion::{Count, Kept, Outcome, Review, key, reason, suits};
 use super::setup::{self, Installed, Need};
-use super::{Project, identify, store, values};
+use super::{Project, identify, shared, store, values};
 use crate::Quiet;
 use crate::emulators::host::Host;
 use crate::emulators::installation::program_runs;
-use crate::emulators::jobs::{Progress, describe};
+use crate::emulators::jobs::{Progress, cancelled, describe};
 use crate::emulators::payload;
 use crate::emulators::registry;
 use crate::engine::{Event, Sink};
@@ -447,6 +447,8 @@ struct Job {
 #[serde(default)]
 struct Known {
     searched: i64,
+    /// When Rift's own catalogue was fetched, in seconds since 1970.
+    fetched: i64,
     account: Account,
     token: String,
 }
@@ -511,6 +513,10 @@ pub struct Manager {
     settled: Condvar,
     /// The list changed, so covers may be missing.
     covers: Arc<Notify>,
+    /// Held while Rift's own catalogue is fetched.
+    fetching: tokio::sync::Mutex<()>,
+    /// Held while the index is read.
+    reading: Mutex<()>,
 }
 
 fn number(id: &str) -> u64 {
@@ -761,6 +767,8 @@ impl Manager {
             around,
             settled: Condvar::new(),
             covers: Arc::default(),
+            fetching: tokio::sync::Mutex::default(),
+            reading: Mutex::default(),
         })
     }
 
@@ -805,7 +813,7 @@ impl Manager {
             ),
             search_progress: tally.done as f64 / tally.searches.max(1) as f64,
             error: state.error.clone(),
-            searched: state.known.searched,
+            searched: state.known.searched.max(state.known.fetched),
             account: state.known.account,
             tool: self.host.find("gh").is_some(),
             jobs: state
@@ -838,14 +846,15 @@ impl Manager {
     /// Clean up after an interrupted change, read what was found before, and
     /// look again when that is due. Call it once, inside a runtime.
     pub fn begin(self: &Arc<Self>) {
-        self.start_discovery(None);
+        self.start_discovery(None, false);
     }
 
-    pub(crate) fn begin_with(self: &Arc<Self>, games: Vec<Owned>) {
-        self.start_discovery(Some(games));
+    /// With `daily`, Rift's own catalogue is fetched once a day.
+    pub(crate) fn begin_with(self: &Arc<Self>, games: Vec<Owned>, daily: bool) {
+        self.start_discovery(Some(games), daily);
     }
 
-    fn start_discovery(self: &Arc<Self>, games: Option<Vec<Owned>>) {
+    fn start_discovery(self: &Arc<Self>, games: Option<Vec<Owned>>, daily: bool) {
         let folder = store(&self.host);
         if folder.is_dir()
             && let Ok(_lock) = payload::lock(&folder)
@@ -880,12 +889,16 @@ impl Manager {
                     let Some(this) = weak.upgrade() else {
                         return;
                     };
-                    let state = this.state();
-                    if state.closing {
+                    let (closing, last) = {
+                        let state = this.state();
+                        (state.closing, state.known.searched)
+                    };
+                    if closing {
                         return;
                     }
-                    let last = state.known.searched;
-                    drop(state);
+                    if daily {
+                        this.update_catalogue().await;
+                    }
                     if last > 0 && (Utc::now().timestamp() - last).abs() >= DAY {
                         this.search();
                     }
@@ -895,8 +908,40 @@ impl Manager {
         });
     }
 
+    /// Fetch Rift's own catalogue when a day has passed. Without it there is
+    /// what was known before, so a failure is only written down.
+    async fn update_catalogue(self: &Arc<Self>) {
+        match self.take_catalogue(DAY).await {
+            Ok(true) => {
+                let this = self.clone();
+                let _ = tokio::task::spawn_blocking(move || this.read_index()).await;
+            }
+            Ok(false) => {}
+            Err(why) => log::warn!("{why}"),
+        }
+    }
+
+    /// Says whether a new one was taken in. `age` is how many seconds old the
+    /// present one may be.
+    async fn take_catalogue(&self, age: i64) -> Result<bool, String> {
+        let _turn = self.fetching.lock().await;
+        let last = self.state().known.fetched;
+        if (Utc::now().timestamp() - last).abs() < age {
+            return Ok(false);
+        }
+        let catalogue = shared::fetch(&*self.network).await?;
+        let mut index = self.index()?;
+        let merged = tokio::task::spawn_blocking(move || shared::merge(&mut index, &catalogue));
+        merged.await.map_err(|e| e.to_string())??;
+        self.state().known.fetched = Utc::now().timestamp();
+        self.save_known()?;
+        Ok(true)
+    }
+
     /// Blocks while it reads and compares everything.
     fn read_index(&self) {
+        // One after another, so that the last one has everything.
+        let _turn = self.reading.lock().unwrap_or_else(|e| e.into_inner());
         if !store(&self.host).join("index.db").exists() {
             self.adopt(vec![]);
             return self.changed_much();
@@ -1146,6 +1191,15 @@ impl Manager {
 
     async fn look(self: &Arc<Self>, title: Option<&str>) -> Result<bool, String> {
         let github = GitHub::new(self.network.clone(), self.token().await?);
+        // Asked for again it is at most an hour old. GitHub is asked for the
+        // rest, or for everything when the catalogue cannot be had.
+        let fetched = match title {
+            Some(_) => Ok(false),
+            None => self.take_catalogue(3600).await,
+        };
+        if let Err(why) = &fetched {
+            log::warn!("{why}");
+        }
         let mut index = self.index()?;
         let said = |t: Trouble| t.text();
         if title.is_none() {
@@ -1189,6 +1243,9 @@ impl Manager {
                 discover::refresh(&github, &mut index, installed)
                     .await
                     .map_err(said)?;
+                if fetched.is_ok() {
+                    return Ok(true);
+                }
             }
             let found = discover::plainly(&github, &mut index, title, PLAIN, &plays);
             found.await.map_err(said)?;
@@ -2002,10 +2059,39 @@ impl Manager {
             .and_then(|i| projects.get(i))
             .ok_or("It is no longer known.")?;
         let report = |progress| self.progress(id, progress);
-        let done = install::install(project, system, &self.host, &*self.network, cancel, &report);
+        let mut stopped = cancel.clone();
+        let project = tokio::select! {
+            project = self.confirmed(&project.repository) => project?,
+            () = cancelled(&mut stopped) => return Err(Stop::Cancelled),
+        };
+        let done = install::install(
+            &project,
+            system,
+            &self.host,
+            &*self.network,
+            cancel,
+            &report,
+        );
         done.await?;
         self.locate();
         Ok(())
+    }
+
+    /// What GitHub itself says of a project now. Its files and checksums are
+    /// never taken from a list, and a name may have gone to someone else.
+    async fn confirmed(&self, known: &Repository) -> Result<Project, String> {
+        let github = GitHub::new(self.network.clone(), self.token().await?);
+        let said = |t: Trouble| t.text();
+        let now = github.public(&known.name).await.map_err(said)?;
+        if now.is_none_or(|r| r.id != known.id) {
+            return Err(format!(
+                "{} is no longer on GitHub under this name. Refresh the catalogue.",
+                known.name
+            ));
+        }
+        let mut repository = known.clone();
+        github.complete(&mut repository).await.map_err(said)?;
+        Ok(Project::new(repository))
     }
 
     /// Give a new project the copy it was installed for, if it takes it.

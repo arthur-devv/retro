@@ -124,11 +124,7 @@ pub fn key(name: &str) -> String {
     name.to_lowercase()
 }
 
-const NATIVE: System = if cfg!(windows) {
-    System::Windows
-} else {
-    System::Linux
-};
+const NATIVE: System = System::HERE;
 
 /// How well a project suits a game, only to compare it with the others.
 pub fn suits(project: &Project, evidence: Evidence, review: Option<&Review>) -> i32 {

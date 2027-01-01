@@ -12,6 +12,7 @@ ts-rs.workspace = true
 log.workspace = true
 base64 = "0.23"
 crc32fast = "1"
+flate2 = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 getrandom = "0.3"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "bmp"] }

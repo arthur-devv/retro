@@ -691,6 +691,17 @@ async fn publishes_changes_and_removes_a_review() {
     let opinion = rift.opinion("a/b").await.unwrap();
     assert_eq!(opinion.yours, Some(page.reviews[0].clone()));
     assert_eq!(opinion.rating.unwrap().great, 8);
+    for (who, system) in [("bob", "windows"), ("eve", "")] {
+        computer.remote.lock().reviews.push(json!({
+            "user_id": who, "project": "a/b", "verdict": "great",
+            "system": system, "hidden": false,
+        }));
+    }
+    let systems = rift.opinion("a/b").await.unwrap().systems;
+    assert_eq!(systems.keys().collect::<Vec<_>>(), ["linux", "windows"]);
+    assert_eq!((systems["linux"].problems, systems["linux"].great), (1, 0));
+    assert_eq!(systems["windows"].great, 1);
+    computer.remote.lock().reviews.truncate(1);
 
     // Taken down: gone for others, and you see why.
     computer.remote.lock().reviews[0]["hidden"] = true.into();

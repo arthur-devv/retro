@@ -149,8 +149,8 @@ impl Engine {
         let place = self.place(port, guide);
         let folder = guide.folder(&self.host);
         let folder = match folder.strip_prefix(&self.host.home) {
-            Ok(rest) => format!("~/{}", rest.display()),
-            Err(_) => folder.display().to_string(),
+            Ok(rest) if !cfg!(windows) => format!("~/{}", rest.display()),
+            _ => folder.display().to_string(),
         };
         let versions = self.state().store.native_versions(game);
         let linked = versions.unwrap_or_default().into_iter();
@@ -224,7 +224,10 @@ impl Engine {
                     name: port.name.clone(),
                     program: program.to_string_lossy().into_owned(),
                     arguments: vec![],
-                    runner: Runner::Linux,
+                    runner: match cfg!(windows) {
+                        true => Runner::Windows,
+                        false => Runner::Linux,
+                    },
                     proton: String::new(),
                     port: id.into(),
                 };

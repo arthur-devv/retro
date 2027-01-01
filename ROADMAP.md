@@ -4,7 +4,7 @@ Rift is in beta and focuses on reliable local libraries and launching games on L
 
 ## Now · Out of beta
 
-- Collect and fix reports from the [public beta](https://github.com/arthur-devv/rift/releases/tag/rift-v0.4.0), on Windows, Debian 13 and Arch Linux.
+- Collect and fix reports from the [public beta](https://github.com/arthur-devv/rift/releases/tag/rift-v0.5.0), on Windows, Debian 13 and Arch Linux.
 - [Test iiDB end to end](https://github.com/arthur-devv/rift/issues/3). Keep the experimental label until authenticated search, previews, download and restart have been checked with the live service.
 - [Test controller handoff](https://github.com/arthur-devv/rift/issues/4). Record physical controller results on Wayland and X11, including reconnects and return from an emulator.
 

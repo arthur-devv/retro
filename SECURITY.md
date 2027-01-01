@@ -32,6 +32,6 @@ The key for the server in Rift is public. What someone may do is decided by the 
 
 ### Discover
 
-Discover installs programs that other people publish on GitHub, after you confirm it. Rift checks that the download is the file GitHub has. It does not review the program, which runs with your account permissions. Searching sends general words, or the title of one game when you look for its versions. A GitHub sign-in is optional and is stored in a file that only your user can read.
+Discover installs programs that other people publish on GitHub, after you confirm it. Rift checks that the download is the file GitHub has. It does not review the program, which runs with your account permissions. Searching sends general words, or the title of one game when you look for its versions. A GitHub sign-in is optional and is stored in a file that only your user can read. The list of projects comes from a file on the `catalogue` branch of this repository. It is not trusted with installs: Rift asks GitHub for the release and checksum again each time.
 
 External artwork previews and imports are limited to supported raster formats. Rift uses the distribution's WebKitGTK, GTK and SDL libraries, and Retro uses its Qt and SDL. OpenSSL is part of Rift itself, so its fixes arrive with a new Rift release. Apply security updates through your package manager. [Debian Qt Base security tracker](https://security-tracker.debian.org/tracker/source-package/qt6-base) · [Debian Qt SVG security tracker](https://security-tracker.debian.org/tracker/source-package/qt6-svg)

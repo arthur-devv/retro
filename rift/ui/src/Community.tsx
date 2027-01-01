@@ -2,19 +2,21 @@
 // verdict and notes stay on this computer until you choose to.
 import { useEffect, useState, type ReactNode } from "react";
 import { Avatar, Official, PublicProfile, SignInSheet } from "./Account";
-import type { CommunityRating, Outcome, ProjectOpinion, ProjectRow, PublishedReview } from "./bindings";
+import type { CommunityRating, Outcome, ProjectOpinion, ProjectRow, PublishedReview, System } from "./bindings";
 import { PillButton, Sheet } from "./controls";
 import { useHardware } from "./Computer";
 import { Icon } from "./icons";
 import * as ipc from "./ipc";
 import { MoreReviews, PASSING, ReviewCard, useReviews } from "./Reviews";
 import { LOOKS, OUTCOMES, specsOf } from "./outcome";
+import { system } from "./platform";
 import { Section } from "./Split";
 import { freshenRatings, toast, useRift } from "./store";
 import { VerdictPicker } from "./Verdict";
 import { INPUT, Problem, useWork } from "./work";
 
 const LONGEST = 2000;
+const SYSTEMS: Record<System, string> = { linux: "Linux", windows: "Windows" };
 
 const ASK: Record<Outcome, string> = {
   great: "What runs well, and what should others know?",
@@ -30,6 +32,25 @@ function Counts({ rating }: { rating: CommunityRating }) {
           <Icon name={LOOKS[o].icon} className={`size-15 ${LOOKS[o].text}`} />
           <b className="text-text">{rating[o]}</b> {LOOKS[o].label.toLowerCase()}
         </span>
+      ))}
+    </div>
+  );
+}
+
+/** How it runs on each system. This computer's comes first. */
+function BySystem({ opinion }: { opinion: ProjectOpinion | null }) {
+  const names = Object.keys(opinion?.systems ?? {}).sort((a, b) => Number(b === system) - Number(a === system));
+  if (!names.length) return null;
+  return (
+    <div className="mt-10 flex flex-col gap-6 text-small text-mid">
+      {names.map((name) => (
+        <div key={name} className="flex items-center gap-12">
+          <span className="flex w-80 shrink-0 items-center gap-7 font-semibold text-text">
+            <Icon name={name as System} className="size-15" />
+            {SYSTEMS[name as System]}
+          </span>
+          <Counts rating={opinion!.systems[name]!} />
+        </div>
       ))}
     </div>
   );
@@ -71,7 +92,7 @@ export function Community(props: {
 
   const close = () => ask(null);
   const changed = (yours: PublishedReview | null) => {
-    setOpinion((now) => ({ rating: now?.rating ?? null, yours }));
+    setOpinion((now) => ({ rating: now?.rating ?? null, systems: now?.systems ?? {}, yours }));
     setAsked((n) => n + 1);
     freshenRatings(true);
   };
@@ -101,6 +122,7 @@ export function Community(props: {
       {opinion && (
         <div className="mt-4 text-small text-mid">{opinion.rating ? <Counts rating={opinion.rating} /> : "Nobody has published a review yet."}</div>
       )}
+      <BySystem opinion={opinion} />
       {yours && (
         <ReviewCard
           review={yours}

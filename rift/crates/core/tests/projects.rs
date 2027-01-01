@@ -77,6 +77,8 @@ struct GitHub {
     listed: Mutex<usize>,
     stall: std::sync::atomic::AtomicBool,
     downloading: tokio::sync::Notify,
+    /// Rift's own catalogue, or nothing.
+    catalogue: Mutex<Option<Vec<u8>>>,
     /// Requests to SteamGridDB.
     covers: std::sync::atomic::AtomicUsize,
 }
@@ -128,9 +130,13 @@ impl GitHub {
             assert!(!request.headers.iter().any(|(n, _)| *n == "authorization"));
             return Some(file.1);
         }
+        if url.ends_with("/arthur-devv/rift/catalogue/projects.json.gz") {
+            return self.catalogue.lock().unwrap().clone();
+        }
         if url == "https://api.github.com/repos/someone/StarPort" {
             *self.listed.lock().unwrap() += 1;
-            return Some(json!({"id":77,"full_name":"someone/StarPort","private":false,"description":"Native port of Star Game (GBA)"}).to_string().into());
+            let id = self.node.lock().unwrap()["databaseId"].clone();
+            return Some(json!({"id":id,"full_name":"someone/StarPort","private":false,"description":"Native port of Star Game (GBA)"}).to_string().into());
         }
         if url.starts_with("https://api.github.com/repos/someone/StarPort/releases?") {
             let node = self.node.lock().unwrap();
@@ -202,7 +208,10 @@ impl GitHub {
 impl Network for GitHub {
     fn get(&self, request: Request) -> Answer<'_> {
         let page = self.answer(&request);
-        if self.stall.load(std::sync::atomic::Ordering::Relaxed) {
+        // Before a download GitHub is asked what the release is now.
+        let about = request.url.path().starts_with("/repos/")
+            || request.url.path().ends_with("/recomplauncher.json");
+        if !about && self.stall.load(std::sync::atomic::Ordering::Relaxed) {
             return Box::pin(std::future::pending());
         }
         Box::pin(async move {
@@ -745,6 +754,44 @@ async fn a_stale_signed_out_match_gets_a_new_release_before_installation() {
     s.until("new version", |s| !s.engine.projects().view().searching)
         .await;
     assert_eq!(s.details().version, "v2");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_shared_catalogue_lists_projects_but_github_decides_what_is_installed() {
+    use std::io::Write;
+    let s = setup().await;
+    let url = "https://github.com/someone/StarPort/releases/download/v0/star-linux-x64.tar.gz";
+    let list = json!({ "format": 1, "projects": [{ "node": "R_1", "released": "old",
+        "checked": 1, "repository": { "id": 77, "name": "someone/StarPort",
+            "about": "Native port of Star Game (GBA)", "manifest": manifest().to_string(),
+            "releases": [{ "tag": "v0", "published": "2025-01-01T00:00:00Z", "test": false,
+                "files": [{ "name": "star-linux-x64.tar.gz", "size": 9,
+                    "sha256": "0".repeat(64), "url": url }] }] } }] });
+    let mut packed = flate2::write::GzEncoder::new(vec![], Default::default());
+    packed.write_all(list.to_string().as_bytes()).unwrap();
+    *s.network.catalogue.lock().unwrap() = Some(packed.finish().unwrap());
+
+    s.engine.projects().search();
+    s.until("the catalogue", |s| !s.engine.projects().view().searching)
+        .await;
+    assert_eq!(s.engine.projects().view().error, "");
+    assert!(s.engine.projects().view().searched > 0);
+    assert_eq!(s.details().version, "v0");
+    assert!(
+        s.network.asked.lock().unwrap().is_empty(),
+        "GitHub was not searched"
+    );
+
+    // Someone else has the name now.
+    s.network.node.lock().unwrap()["databaseId"] = json!(78);
+    s.install().await;
+    assert!(s.heard("no longer on GitHub under this name"));
+    assert!(s.engine.projects().installed("77").is_none());
+
+    // The release and checksum come from GitHub, not from the list.
+    s.network.node.lock().unwrap()["databaseId"] = json!(77);
+    s.install().await;
+    assert_eq!(s.engine.projects().installed("77").unwrap().version, "v1");
 }
 
 /// Local measurement only. No network, user files or timing assertions.

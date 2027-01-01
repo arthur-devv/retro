@@ -52,6 +52,9 @@ pub struct ReviewPage {
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct ProjectOpinion {
     pub rating: Option<CommunityRating>,
+    /// The same for each system it was played on, `linux` and `windows`. A
+    /// review can leave that out.
+    pub systems: BTreeMap<String, CommunityRating>,
     /// What you published. Nothing when you are signed out.
     pub yours: Option<PublishedReview>,
 }
@@ -151,6 +154,29 @@ fn rating(value: &Value) -> Option<(String, CommunityRating)> {
     Some((value["project"].as_str()?.into(), rating))
 }
 
+/// Counted here, because the database only keeps the sum of all systems.
+fn by_system(answer: &Value) -> BTreeMap<String, CommunityRating> {
+    let mut systems = BTreeMap::new();
+    for row in answer.as_array().into_iter().flatten() {
+        let system = row["system"].as_str().unwrap_or_default();
+        let verdict = serde_json::from_value(row["verdict"].clone());
+        let (true, Ok(verdict)) = (matches!(system, "linux" | "windows"), verdict) else {
+            continue;
+        };
+        let rating = systems.entry(system.to_owned()).or_insert(CommunityRating {
+            great: 0,
+            problems: 0,
+            broken: 0,
+        });
+        match verdict {
+            Outcome::Great => rating.great += 1,
+            Outcome::Problems => rating.problems += 1,
+            Outcome::Broken => rating.broken += 1,
+        }
+    }
+    systems
+}
+
 fn columns() -> String {
     format!(
         "select=project,verdict,body,specs,system,version,hidden,created_at,profiles({COLUMNS})"
@@ -173,6 +199,14 @@ impl Server {
         );
         let found = all(&self.ask(&path, None, None).await?, rating)?;
         Ok(found.into_iter().next().map(|(_, rating)| rating))
+    }
+
+    /// Of the newest thousand, which is as much as the server gives at once.
+    async fn systems(&self, project: &str) -> Result<BTreeMap<String, CommunityRating>, Trouble> {
+        let path = format!(
+            "rest/v1/reviews?project=eq.{project}&select=system,verdict&order=created_at.desc&limit=1000"
+        );
+        Ok(by_system(&self.ask(&path, None, None).await?))
     }
 
     async fn reviews(&self, of: &str, skip: u32) -> Result<ReviewPage, Trouble> {
@@ -260,6 +294,7 @@ impl Accounts {
         if !is_project(project) {
             return Ok(ProjectOpinion {
                 rating: None,
+                systems: BTreeMap::new(),
                 yours: None,
             });
         }
@@ -270,9 +305,11 @@ impl Accounts {
             let (token, id) = self.token().await?;
             server.own_review(&token, &id, project).await
         };
-        let (rating, yours) = tokio::join!(server.rating(project), yours);
+        let (rating, systems, yours) =
+            tokio::join!(server.rating(project), server.systems(project), yours);
         Ok(ProjectOpinion {
             rating: rating.map_err(|e| e.text())?,
+            systems: systems.map_err(|e| e.text())?,
             yours: yours.map_err(|e| e.text())?,
         })
     }

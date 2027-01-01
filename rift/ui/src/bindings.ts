@@ -563,6 +563,11 @@ export type ReviewPage = { reviews: Array<PublishedReview>, more: boolean, };
 
 export type ProjectOpinion = { rating: CommunityRating | null, 
 /**
+ * The same for each system it was played on, `linux` and `windows`. A
+ * review can leave that out.
+ */
+systems: { [key in string]: CommunityRating }, 
+/**
  * What you published. Nothing when you are signed out.
  */
 yours: PublishedReview | null, };

@@ -19,6 +19,15 @@ pub enum System {
     Windows,
 }
 
+impl System {
+    /// The one Rift runs on.
+    pub const HERE: Self = if cfg!(windows) {
+        Self::Windows
+    } else {
+        Self::Linux
+    };
+}
+
 macro_rules! pattern {
     ($name:ident, $text:expr) => {
         static $name: LazyLock<Regex> = LazyLock::new(|| Regex::new($text).unwrap());

@@ -642,8 +642,10 @@ impl Engine {
                 name: version.name.clone(),
                 play_time: 0,
                 detail: match version.runner {
+                    Runner::Linux | Runner::Windows if !version.port.is_empty() => {
+                        "Installed by Rift".into()
+                    }
                     Runner::Windows => "Native Windows version".into(),
-                    Runner::Linux if !version.port.is_empty() => "Installed by Rift".into(),
                     Runner::Linux => "Native Linux version".into(),
                     Runner::Wine => "Windows version through Wine".into(),
                     Runner::Proton => {
@@ -836,7 +838,8 @@ impl Engine {
             self.releases.begin();
         }
         self.ports.begin(self.emulators.auto_check());
-        self.projects.begin_with(self.owned_games());
+        self.projects
+            .begin_with(self.owned_games(), self.emulators.auto_check());
         self.accounts.begin();
         self.begun.store(true, Relaxed);
         self.remember_all();
