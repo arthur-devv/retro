@@ -1,7 +1,7 @@
 // Your Rift account: the picture in the top bar, signing in, your profile and
 // its settings. Nothing else in Rift asks for one.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { asUsername, initials, PROVIDERS, usernameProblem } from "./account";
+import { asUsername, initials, PROVIDERS, usernameProblem } from "./profile";
 import type { Keeping, Profile, Provider, SignInWays } from "./bindings";
 import { PillButton, Sheet } from "./controls";
 import { day } from "./format";

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { asUsername, initials, usernameProblem } from "./account";
+import { asUsername, initials, usernameProblem } from "./profile";
 
 test("turns what you type into a username", () => {
   expect(asUsername("Ann Plays")).toBe("ann_plays");
