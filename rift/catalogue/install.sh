@@ -30,7 +30,7 @@ install -m 644 rift-catalogue.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable rift-catalogue
 systemctl restart rift-catalogue
-echo "It runs. See what it does: journalctl -fu rift-catalogue"
+echo "It runs. See what it does: sudo journalctl -fu rift-catalogue"
 
 echo
 echo "The database has to know this fingerprint of the key, which is not a secret:"
