@@ -1,0 +1,42 @@
+# Installed by rift/catalogue/install.sh. See docs/CATALOGUE.md.
+[Unit]
+Description=Keeps the catalogue of Rift up to date
+Wants=network-online.target
+After=network-online.target
+# Never give up, however often it fails.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+WatchdogSec=15min
+ExecStart=/usr/local/bin/rift-catalogue run
+LoadCredential=GITHUB_TOKEN:/etc/rift-catalogue/github-token
+LoadCredential=CATALOGUE_KEY:/etc/rift-catalogue/catalogue-key
+StateDirectory=rift-catalogue
+StateDirectoryMode=0700
+Restart=always
+RestartSec=10
+DynamicUser=yes
+MemoryMax=512M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+# It only calls out. Nothing can connect to it.
+SocketBindDeny=any
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

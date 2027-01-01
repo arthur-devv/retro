@@ -12,6 +12,7 @@ Open **SQL Editor**, then paste and run these files in this order:
 2. [`supabase/migrations/20270101000100_community.sql`](../supabase/migrations/20270101000100_community.sql)
 3. [`supabase/migrations/20270102000000_reviews.sql`](../supabase/migrations/20270102000000_reviews.sql)
 4. [`supabase/migrations/20270103000000_verdicts.sql`](../supabase/migrations/20270103000000_verdicts.sql)
+5. [`supabase/migrations/20270104000000_catalogue.sql`](../supabase/migrations/20270104000000_catalogue.sql), for the [catalogue service](CATALOGUE.md)
 
 With the Supabase CLI, `supabase link` and `supabase db push --remote` do the same.
 
@@ -64,7 +65,7 @@ Without them, Rift says that accounts are not set up. To try another project wit
 
 To see whether the project is ready, run `cargo test --workspace --lib the_real_server_is_ready -- --ignored` in `rift/`. It only reads.
 
-The publishable key is made to be public. **Never put the secret key, the `service_role` key, the database password or a provider's client secret in this repository or in Rift.** Nothing here needs them. Rift refuses a key that is not publishable, and a test checks the file.
+The publishable key is made to be public. **Never put the secret key, the `service_role` key, the database password or a provider's client secret in this repository or in Rift.** Nothing here needs them, not even the [catalogue service](CATALOGUE.md). Rift refuses a key that is not publishable, and a test checks the file.
 
 ## Official accounts
 
@@ -100,6 +101,7 @@ The database decides. Anyone can take the publishable key out of Rift and send r
 | `avatars` | See a picture by its address | Add, list and remove your own: JPEG, 512 KB, five at most |
 | `reviews` | Read those that are not hidden | The same, and write, change and remove your own: one for each project, 30 new ones an hour |
 | `project_ratings` | Read how many say what of each project | The same |
+| `catalogue`, `catalogue_status` | Read | The same. Only the [service](CATALOGUE.md) writes, with a key of its own |
 | `sync_records` | Nothing | Nothing yet |
 | `username_state()` | Nothing | Ask whether a name can be had |
 | `delete_account()` | Nothing | Delete your own account |

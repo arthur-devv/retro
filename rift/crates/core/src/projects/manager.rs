@@ -449,6 +449,8 @@ struct Known {
     searched: i64,
     /// When Rift's own catalogue was fetched, in seconds since 1970.
     fetched: i64,
+    /// Up to which change in the database it is known, or 0 without one.
+    revision: u64,
     account: Account,
     token: String,
 }
@@ -849,7 +851,8 @@ impl Manager {
         self.start_discovery(None, false);
     }
 
-    /// With `daily`, Rift's own catalogue is fetched once a day.
+    /// With `daily`, Rift's own catalogue is fetched once a day, and what
+    /// changed in it every hour.
     pub(crate) fn begin_with(self: &Arc<Self>, games: Vec<Owned>, daily: bool) {
         self.start_discovery(Some(games), daily);
     }
@@ -925,17 +928,70 @@ impl Manager {
     /// present one may be.
     async fn take_catalogue(&self, age: i64) -> Result<bool, String> {
         let _turn = self.fetching.lock().await;
-        let last = self.state().known.fetched;
-        if (Utc::now().timestamp() - last).abs() < age {
+        let old = (Utc::now().timestamp() - self.state().known.fetched).abs();
+        // Once a day the whole file, which also has what was found while the
+        // service was away.
+        if self.state().known.revision > 0 && old < DAY {
+            match self.take_changes().await {
+                Ok(some) => return Ok(some),
+                Err(why) => log::warn!("{why}"),
+            }
+        }
+        if old < age {
             return Ok(false);
         }
         let catalogue = shared::fetch(&*self.network).await?;
+        let revision = catalogue.revision;
         let mut index = self.index()?;
-        let merged = tokio::task::spawn_blocking(move || shared::merge(&mut index, &catalogue));
+        let merged =
+            tokio::task::spawn_blocking(move || shared::merge(&mut index, &catalogue.projects));
         merged.await.map_err(|e| e.to_string())??;
-        self.state().known.fetched = Utc::now().timestamp();
+        {
+            let known = &mut self.state().known;
+            known.fetched = Utc::now().timestamp();
+            known.revision = revision;
+        }
         self.save_known()?;
+        // The file is some hours old.
+        if revision > 0
+            && let Err(why) = self.take_changes().await
+        {
+            log::warn!("{why}");
+        }
         Ok(true)
+    }
+
+    /// Ask for what changed since the last time, a page at a time. Each page
+    /// that was taken in is not asked for again.
+    async fn take_changes(&self) -> Result<bool, String> {
+        let Some(project) = crate::account::Project::current() else {
+            return Ok(false);
+        };
+        let mut some = false;
+        loop {
+            let (revision, keep) = {
+                let state = self.state();
+                let keep: HashSet<u64> = state.installed.keys().copied().collect();
+                (state.known.revision, keep)
+            };
+            let changes = shared::changes(&*self.network, &project, revision).await?;
+            if changes.revision <= revision {
+                return Ok(some);
+            }
+            let (next, more) = (changes.revision, changes.more);
+            let mut index = self.index()?;
+            let taken = tokio::task::spawn_blocking(move || {
+                shared::merge(&mut index, &changes.projects)?;
+                shared::drop_gone(&mut index, &changes.gone, &keep)
+            });
+            taken.await.map_err(|e| e.to_string())??;
+            self.state().known.revision = next;
+            self.save_known()?;
+            some = true;
+            if !more {
+                return Ok(true);
+            }
+        }
     }
 
     /// Blocks while it reads and compares everything.

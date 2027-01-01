@@ -22,6 +22,7 @@ pub mod naming;
 pub mod opinion;
 pub mod program;
 pub mod sandbox;
+pub mod service;
 pub mod setup;
 pub mod shared;
 pub mod values;
