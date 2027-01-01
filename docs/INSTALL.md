@@ -8,7 +8,7 @@ Rift through 0.6.0 needs one more manual upgrade to a version with automatic upd
 
 ### AppImage (recommended)
 
-One file for Linux x86-64 with glibc 2.36 or newer, such as Ubuntu 24.04, Debian 12, Fedora or Arch Linux. It brings its own GTK, WebKit and SDL. Releases after 0.7.0 have one.
+One file for Linux x86-64 with glibc 2.36 or newer, such as Ubuntu 24.04, Debian 12, Fedora or Arch Linux. It brings its own GTK, WebKit and SDL.
 
 1. [Download `Rift-x86_64.AppImage`](https://arthur-devv.github.io/rift/?os=linux#download) and keep it in a folder you can write to, such as `~/Applications`.
 2. Allow it to run as a program in the **Properties** of the file, or with `chmod +x Rift-x86_64.AppImage`.
@@ -29,15 +29,15 @@ sudo pacman -S --needed webkit2gtk-4.1 gtk3 sdl2-compat bubblewrap
 sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0 bubblewrap
 ```
 
-Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.7.0) into one folder, then:
+Download the archive and `SHA256SUMS` from [the release](https://github.com/arthur-devv/rift/releases/tag/rift-v0.8.0) into one folder, then:
 
 ```sh
 sha256sum -c --ignore-missing SHA256SUMS
-tar -xzf rift-0.7.0-linux-x86_64.tar.gz
-./rift-0.7.0-linux-x86_64/bin/rift
+tar -xzf rift-0.8.0-linux-x86_64.tar.gz
+./rift-0.8.0-linux-x86_64/bin/rift
 ```
 
-The first time, Rift asks for your games folder and [sets up your library](GUIDE.md#library-setup). If you have used Retro, its library is already there. To find Rift in your application menu, turn on **Settings → General → Show Rift in the application menu**. To look around without games of your own, add `--config rift-0.7.0-linux-x86_64/share/doc/rift/examples/sample/library.json`.
+The first time, Rift asks for your games folder and [sets up your library](GUIDE.md#library-setup). If you have used Retro, its library is already there. To find Rift in your application menu, turn on **Settings → General → Show Rift in the application menu**. To look around without games of your own, add `--config rift-0.8.0-linux-x86_64/share/doc/rift/examples/sample/library.json`.
 
 Discover starts empty. Choose **Refresh catalogue** to look on GitHub. A GitHub account is optional; without one, the search is slow and downloads are counted only for projects you open.
 
