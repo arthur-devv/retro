@@ -1,6 +1,6 @@
 # Release notes
 
-## Rift, unreleased
+## Rift v0.3.0 (public beta)
 
 - **Set up without writing a file.** Choose your games folder and Rift recognises the consoles, adds the games and installs the emulators they need. It finds usual places like `~/ROMs` by itself, and asks about files it cannot tell apart. Later, use **Settings → Game Library → Add games**. [How it works](docs/GUIDE.md#library-setup)
 - **No stray entries for PS3, PS4 and Vita.** Of the `.bin` files in an installed game, only `eboot.bin` is on the shelf.
