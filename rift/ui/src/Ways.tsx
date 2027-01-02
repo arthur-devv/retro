@@ -29,6 +29,11 @@ let kept: Shown | null = null;
 /** From here on all columns fit beside a name, and below it only the most needed ones. */
 const WIDE = 780;
 const NARROW = 480;
+/** Each column is as wide as what is in it, the same in every row. The name takes the rest. */
+const columns = (tab: Tab, room: number) => {
+  const auto = tab === "emulation" ? 3 : room >= WIDE ? 5 : room >= NARROW ? 3 : 2;
+  return `${tab === "native" && room >= WIDE ? "auto auto" : "auto"} minmax(0,1fr) repeat(${auto}, auto)`;
+};
 
 interface Does {
   game: string;
@@ -71,7 +76,7 @@ export function Ways(props: Does & { details: GameDetails; ports: PortView[]; /*
     <NativeRow key={way.key} way={way} rank={rank} known={known} best={!!way.project && way.project === best} preferred={details.preferred} does={props} />
   );
   return (
-    <section aria-label="Ways to play" className="mt-24 rounded-panel border border-stroke-soft bg-surface-soft p-8">
+    <section aria-label="Ways to play" className="rounded-panel border border-stroke-soft bg-surface-soft p-8">
       <div className="flex flex-wrap items-center gap-10">
         <div role="tablist" aria-label="Ways to play" className="flex h-46 shrink-0 gap-4 rounded-button border border-stroke-soft bg-ground-deep p-4">
           {tabs.map(({ key, label, icon, look, count }) => {
@@ -86,7 +91,7 @@ export function Ways(props: Does & { details: GameDetails; ports: PortView[]; /*
                 onClick={() => choose({ tab: key })}
                 className={`flex h-full items-center gap-9 rounded-[calc(var(--spacing)*9)] text-medium font-bold transition-colors ${props.room >= NARROW ? "min-w-170 px-16" : "px-10"} ${on ? `bg-linear-to-r text-white shadow-[0_2px_10px_#0007] ${look}` : "text-mid hover:bg-surface-up hover:text-text"}`}
               >
-                <Icon name={icon} className="size-19" />
+                {props.room >= NARROW && <Icon name={icon} className="size-19" />}
                 {label}
                 {count !== null && <span className={`tabular rounded-full px-8 py-2 text-small leading-tight font-semibold ${on ? "bg-black/25" : "bg-surface-up"}`}>{count.toLocaleString("en-GB")}</span>}
                 {key === usual && <Icon name="check" className={`ml-auto size-16 ${on ? "" : "text-accent"}`} />}
@@ -102,22 +107,22 @@ export function Ways(props: Does & { details: GameDetails; ports: PortView[]; /*
           </>
         )}
       </div>
-      <div role="tabpanel" aria-label={tab === "native" ? "Native" : "Emulation"} className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-2">
+      <div role="tabpanel" aria-label={tab === "native" ? "Native" : "Emulation"} className={`mt-8 grid gap-y-2 ${props.room < NARROW ? "gap-x-10" : "gap-x-16"}`} style={{ gridTemplateColumns: natives.length || tab === "emulation" ? columns(tab, props.room) : "minmax(0,1fr)" }}>
         {tab === "emulation" ? (
           emulation.map((o) => <EmulationRow key={o.key} option={o} details={details} does={props} />)
         ) : natives.length ? (
           <>
             {first.map(row)}
-            {apart.length > 0 && <div className="mt-4 border-t border-stroke-soft pt-8 pb-2 pl-14 text-small text-dim">{apart.some(({ way }) => way.option?.key === details.preferred) ? "Your version" : "Also yours"}</div>}
+            {apart.length > 0 && <div className="col-span-full mt-4 border-t border-stroke-soft pt-8 pb-2 pl-14 text-small text-dim">{apart.some(({ way }) => way.option?.key === details.preferred) ? "Your version" : "Also yours"}</div>}
             {apart.map(row)}
             {total > FEW && (
               <button
                 data-nav
                 onClick={() => props.onAll(order)}
-                className="mt-6 flex h-40 items-center justify-center gap-8 rounded-button border border-stroke bg-surface-up/45 font-semibold text-text transition-colors hover:border-accent hover:bg-surface-up"
+                className="col-span-full mt-6 flex h-44 items-center justify-center gap-10 rounded-button border border-purple/55 bg-linear-to-r from-[#5b4bc0] to-[#8a45b8] text-medium font-bold text-white transition-[filter] hover:brightness-115 focus:border-text"
               >
                 View all {total.toLocaleString("en-GB")} native projects
-                <Icon name="next" className="size-16 text-accent" />
+                <Icon name="next" className="size-18" />
               </button>
             )}
           </>
@@ -139,33 +144,33 @@ function Row(props: { name: string; room: number; selected: boolean; best?: stri
   const text = (
     <>
       {props.lead}
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0">
         <span className="flex items-center gap-10">
           <span className="truncate text-medium leading-tight font-semibold">{props.name}</span>
           {selected && (
             <span className="flex shrink-0 items-center gap-4 text-micro font-semibold text-accent">
               <Icon name="check" className="size-13" />
-              {props.room >= NARROW && "Selected"}
             </span>
           )}
           {props.best && (
             <span title={`Recommended. ${props.best}`} className="flex shrink-0 items-center gap-4 text-micro font-semibold text-purple">
               <Icon name="starred" className="size-12" />
-              {props.room >= WIDE && "Recommended"}
             </span>
           )}
         </span>
         <span title={props.note} className={`mt-2 block truncate text-small ${props.warn ? "text-gold" : "text-dim"}`}>
+          {/* The name has its line to itself. */}
+          {props.room >= WIDE && !props.warn && (selected || props.best) && <span className={`font-semibold ${selected ? "text-accent" : "text-purple"}`}>{selected ? "Selected" : "Recommended"}  ·  </span>}
           {props.note}
         </span>
       </span>
       {props.children}
     </>
   );
-  const look = "flex h-full min-w-0 flex-1 items-center gap-14 rounded-button pl-14 text-left";
+  const look = "col-start-1 -col-end-2 grid h-full grid-cols-subgrid items-center rounded-button pl-14 text-left";
   return (
     <div
-      className={`relative flex h-52 items-center gap-14 rounded-button pr-10 transition-colors ${
+      className={`relative col-span-full grid h-52 grid-cols-subgrid items-center rounded-button pr-10 transition-colors ${
         selected ? "bg-linear-to-r from-accent/22 to-purple/10" : props.best ? "bg-linear-to-r from-purple/12 to-transparent hover:bg-surface-up" : "hover:bg-surface-up"
       }`}
     >
@@ -177,7 +182,7 @@ function Row(props: { name: string; room: number; selected: boolean; best?: stri
       ) : (
         <div className={look}>{text}</div>
       )}
-      <span className="flex min-w-84 shrink-0 justify-end gap-8">{props.action}</span>
+      <span className="grid min-w-76 auto-cols-fr grid-flow-col gap-8">{props.action}</span>
     </div>
   );
 }
@@ -199,7 +204,8 @@ function EmulationRow({ option: o, details, does }: { option: PlayOption; detail
   const rating = runs ? RATINGS[runs.rating] : undefined;
   const lacks = e?.installed ? e.firmware.find((f) => f.required && !f.present) : undefined;
   const problem = o.problem || (lacks ? `Needs ${lacks.name}` : "");
-  const facts = [e?.installedVersion && `Version ${e.installedVersion}`, e?.source, o.playTime > 0 && `${playTime(o.playTime)} played`];
+  const narrow = does.room < NARROW;
+  const facts = [narrow && rating?.label, e?.installedVersion && `Version ${e.installedVersion}`, e?.source, o.playTime > 0 && `${playTime(o.playTime)} played`];
   const action = !e ? null : e.busy ? (
     e.canCancel && <PillButton onClick={() => ipc.cancelEmulator(e.id)}>Cancel</PillButton>
   ) : e.status === "failed" ? (
@@ -221,17 +227,18 @@ function EmulationRow({ option: o, details, does }: { option: PlayOption; detail
         onOpen={e && (() => does.onEmulator(e.id))}
         action={
           <>
-            {e && <PillButton onClick={() => does.onEmulator(e.id)}>Configure</PillButton>}
+            {/* The row itself opens the same page. */}
+            {e && !narrow && <PillButton onClick={() => does.onEmulator(e.id)}>Configure</PillButton>}
             {action ?? (!selected ? <PillButton onClick={() => does.onPrefer(o.key)}>Select</PillButton> : !o.problem && <PlayAction {...does} />)}
           </>
         }
       >
-        <span title={runs?.source} className="w-150 shrink-0 leading-tight">
-          <span className={`block text-body font-bold ${rating?.tint ?? "text-dim"}`}>{rating?.label ?? "Not rated"}</span>
-          {runs && <span className="mt-1 block truncate text-small text-mid">{runs.estimate ? "Estimate for this console" : runs.source}</span>}
+        <span title={runs?.source} className="leading-tight">
+          {!narrow && <span className={`block text-body font-bold ${rating?.tint ?? "text-dim"}`}>{rating?.label ?? "Not rated"}</span>}
+          {runs && does.room >= WIDE && <span className="mt-1 block max-w-150 truncate text-small text-mid">{runs.estimate ? "Estimate for this console" : runs.source}</span>}
         </span>
-        <span className={`w-124 shrink-0 ${does.room < NARROW && !e?.busy ? "hidden" : ""}`}>
-          {e && <EmulatorState emulator={e} />}
+        <span className={"max-w-130"}>
+          {e && (!narrow || e.busy) && <EmulatorState emulator={e} />}
           {e?.busy && <ProgressLine value={e.progress} className="mt-5" />}
         </span>
       </Row>
@@ -284,21 +291,21 @@ function NativeRow({ way, rank, known, best, preferred, does }: { way: NativeWay
       onOpen={open}
       lead={
         <>
-          <span className={`tabular w-34 shrink-0 text-medium font-bold ${rank === 1 ? "text-text" : "text-dim"}`}>{rank ? `#${rank}` : "–"}</span>
+          <span className={`tabular text-medium font-bold ${rank === 1 ? "text-text" : "text-dim"}`}>{rank ? `#${rank}` : "–"}</span>
           {wide && <ProjectMark name={name} />}
         </>
       }
       action={action}
     >
-      {!narrow && <span className={does.room >= 1100 ? "w-140 shrink-0" : "w-112 shrink-0"}>{signals && <CommunityColumn signals={signals} />}</span>}
+      {!narrow && <span>{signals && <CommunityColumn signals={signals} />}</span>}
       {wide && (
         <>
-          <span className="w-72 shrink-0">{downloads && <DownloadCount signals={signals} />}</span>
+          <span>{downloads && <DownloadCount signals={signals} />}</span>
           <SystemColumn project={p} />
         </>
       )}
-      <span className={`w-124 shrink-0 ${narrow && !working && !guide?.busy ? "hidden" : ""}`}>
-        {guide?.busy || !p ? (
+      <span className="max-w-130">
+        {narrow && !working && !guide?.busy ? null : guide?.busy || !p ? (
           guide ? (
             <EmulatorState emulator={guide} />
           ) : (

@@ -125,6 +125,9 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
   }, props.active);
 
   const art = Math.min(Math.round(Math.sqrt((300 * unit) ** 2 * (1.4 / 1.5))), (width - 48 * unit) * 0.34);
+  const room = (width - art) / unit - 80;
+  // With the room for it, the facts go beside the ways to play. Neither grows past what it holds.
+  const beside = room >= 1136 && !game.own;
   return (
     <div
       ref={view}
@@ -141,21 +144,21 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
     >
       {game.cover && (
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[min(62vh,calc(var(--spacing)*620))] animate-fade">
-          <img src={ipc.picture("backdrop", game.id, game.cover)} alt="" className="size-full opacity-62" />
-          {/* Dark only where the text is, and at the foot, where the page goes on. */}
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_62%_85%_at_32%_48%,var(--color-ground-deep),transparent)] opacity-86" />
-          <div className="absolute inset-x-0 top-0 h-84 bg-linear-to-b from-ground-deep/80 to-transparent" />
-          <div className="absolute inset-0 bg-linear-to-b from-transparent via-ground/15 to-ground" />
+          <img src={ipc.picture("backdrop", game.id, game.cover)} alt="" className="size-full opacity-88" />
+          {/* A little shade behind the text and at the top, and at the foot the page goes on. */}
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_48%_72%_at_27%_58%,var(--color-ground-deep)_25%,transparent)] opacity-66" />
+          <div className="absolute inset-x-0 top-0 h-76 bg-linear-to-b from-ground-deep/60 to-transparent" />
+          <div className="absolute inset-0 bg-linear-to-b from-transparent from-55% to-ground" />
         </div>
       )}
-      <header className="relative flex h-64 items-center px-20">
-        <button onClick={onClose} className="flex h-34 items-center gap-8 rounded-button px-8 font-medium text-mid hover:text-text">
+      <header className="relative flex h-64 items-center px-20 [text-shadow:0_1px_6px_#000a]">
+        <button onClick={onClose} className="flex h-34 items-center gap-8 rounded-button px-8 font-medium text-text/85 hover:text-text">
           <Icon name="back" />
           Back
         </button>
         <div className="flex-1" />
         {console && (
-          <div className="flex items-center gap-10 font-medium text-mid">
+          <div className="flex items-center gap-10 font-medium text-text/85">
             {console.name}
             <ConsoleMark console={console} className="size-32" />
           </div>
@@ -262,21 +265,25 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
               <Figures game={game} details={details} />
               <Performance details={details} running={!!running} />
               {details && (
-                <Ways
-                  game={game.id}
-                  details={details}
-                  ports={ports}
-                  projects={found?.items ?? null}
-                  room={(width - art) / unit - 80}
-                  onPlay={play}
-                  onPrefer={prefer}
-                  onEmulator={(emulator) => props.onEmulator(emulator, game.id)}
-                  onPort={(port) => onNative(port, game.id)}
-                  onProject={(project) => props.onProject(project, game.id)}
-                  onAll={(order) => props.onDiscover(game.id, order)}
-                />
+                <div className={`mt-20 flex gap-16 ${beside ? "items-start" : "flex-col"}`}>
+                  <div className={beside ? "max-w-860 min-w-0 flex-[2_1_calc(var(--spacing)*780)]" : "w-full max-w-860"}>
+                    <Ways
+                      game={game.id}
+                      details={details}
+                      ports={ports}
+                      projects={found?.items ?? null}
+                      room={room}
+                      onPlay={play}
+                      onPrefer={prefer}
+                      onEmulator={(emulator) => props.onEmulator(emulator, game.id)}
+                      onPort={(port) => onNative(port, game.id)}
+                      onProject={(project) => props.onProject(project, game.id)}
+                      onAll={(order) => props.onDiscover(game.id, order)}
+                    />
+                  </div>
+                  <About game={game} details={details} console={console?.name ?? ""} className={beside ? "max-w-460 min-w-0 flex-[1_1_calc(var(--spacing)*340)]" : "w-full max-w-860"} />
+                </div>
               )}
-              {details && <About game={game} details={details} console={console?.name ?? ""} wide={width - art > 640 * unit} />}
             </div>
           </div>
 
@@ -473,7 +480,7 @@ function Figures({ game, details }: { game: Game; details: GameDetails | null })
   const runs = details?.compatibility;
   const rating = runs ? RATINGS[runs.rating] : undefined;
   return (
-    <dl className="mt-16 flex min-h-54 flex-wrap gap-x-34 gap-y-14">
+    <dl className="mt-16 flex min-h-54 flex-wrap [text-shadow:0_1px_6px_#000a] gap-x-34 gap-y-14">
       <Fact icon="clock" name="Play time">
         {playTime(game.playTime) || "—"}
       </Fact>
@@ -501,7 +508,7 @@ function Figures({ game, details }: { game: Game; details: GameDetails | null })
               </span>
             )}
           </span>
-          {runs && <span className="block text-micro font-normal text-dim">{runs.estimate ? "Estimate for this console" : runs.source}</span>}
+          {runs && <span className="block text-micro font-normal text-text/75">{runs.estimate ? "Estimate for this console" : runs.source}</span>}
         </Fact>
       )}
     </dl>
@@ -523,7 +530,7 @@ function Performance({ details, running }: { details: GameDetails | null; runnin
 function Fact({ icon, name, children }: { icon: IconName; name: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="flex items-center gap-6 text-small text-dim">
+      <dt className="flex items-center gap-6 text-small text-text/80">
         <Icon name={icon} className="size-14" />
         {name}
       </dt>
@@ -559,7 +566,7 @@ function Duration({ game, onDone }: { game: Game; onDone: () => void }) {
   );
 }
 
-function About({ game, details, console, wide }: { game: Game; details: GameDetails; console: string; wide: boolean }) {
+function About({ game, details, console, className }: { game: Game; details: GameDetails; console: string; className: string }) {
   const facts = [
     ["Released", released(details)],
     ["Console", game.own ? "" : console],
@@ -572,19 +579,19 @@ function About({ game, details, console, wide }: { game: Game; details: GameDeta
   ].filter(([, value]) => value);
   if (!facts.length && !details.description) return null;
   return (
-    <div className="mt-24 rounded-panel border border-stroke-soft bg-surface-soft p-20">
-      {details.description && <p className="mb-16 max-w-640 leading-[1.5] whitespace-pre-line text-mid select-text">{details.description}</p>}
-      <dl className={`grid gap-x-26 ${wide ? "grid-cols-2" : ""}`}>
+    <section aria-label="About this game" className={`rounded-panel border border-stroke-soft bg-surface-soft p-14 ${className}`}>
+      {details.description && <p className="mb-12 max-w-640 leading-[1.5] whitespace-pre-line text-mid select-text">{details.description}</p>}
+      <dl className="grid grid-cols-[repeat(2,fit-content(50%))] gap-x-48 gap-y-10">
         {facts.map(([name, value]) => (
-          <div key={name} className="flex h-32 items-center gap-8 border-t border-stroke-soft">
-            <dt className="w-96 shrink-0 text-micro tracking-[0.07em] text-dim">{name}</dt>
-            <dd className="truncate" title={value}>
+          <div key={name} className="min-w-0 leading-tight">
+            <dt className="text-small text-dim">{name}</dt>
+            <dd className="mt-2 line-clamp-2 font-medium" title={value}>
               {value}
             </dd>
           </div>
         ))}
       </dl>
-    </div>
+    </section>
   );
 }
 
