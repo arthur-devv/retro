@@ -267,7 +267,8 @@ jobs:
     name: Installer and portable ZIP
     needs: windows
     runs-on: windows-2022
-    timeout-minutes: 10
+    # Takes one. A machine that GitHub loses should not hold up a release.
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
         with:
