@@ -29,12 +29,25 @@ def sign(key, version, channel, platform, program):
     return signature + program
 
 
-def package(folder, key):
+def verify(public, version, channel, platform, asset):
+    """Check a finished file the way Rift does before it installs one."""
+    data = asset.read_bytes()
+    digest = hashlib.sha256(data[64:]).hexdigest()
+    with tempfile.TemporaryDirectory() as folder:
+        message, signature, key = (Path(folder) / n for n in ("message", "signature", "key"))
+        message.write_bytes(f"rift-update-v1\n{version}\n{channel}\n{platform}\n{digest}\n".encode())
+        signature.write_bytes(data[:64])
+        key.write_bytes(public)
+        subprocess.run(["openssl", "pkeyutl", "-verify", "-rawin", "-pubin", "-keyform", "DER", "-inkey", key,
+                        "-in", message, "-sigfile", signature], check=True, stdout=subprocess.DEVNULL)
+
+
+def package(folder, key, pinned=None):
     workspace = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]
     version = workspace["package"]["version"]
     channel = workspace["metadata"]["release"]["channel"]
     public = subprocess.check_output(["openssl", "pkey", "-in", key, "-pubout", "-outform", "DER"])
-    if public != bytes.fromhex("302a300506032b6570032100" + PUBLIC_KEY.read_text().strip()):
+    if public != bytes.fromhex("302a300506032b6570032100" + (pinned or PUBLIC_KEY).read_text().strip()):
         raise ValueError("The key does not match Rift's pinned update key")
     stem = f"rift-{version}-linux-x86_64"
     with tarfile.open(folder / f"{stem}.tar.gz", "r:gz") as archive:
@@ -54,6 +67,7 @@ def package(folder, key):
                               ("windows-x86_64", windows)):
         asset = folder / f"rift-{version}-{platform}.update"
         asset.write_bytes(sign(key, version, channel, platform, program))
+        verify(public, version, channel, platform, asset)
         print(asset)
 
 
@@ -61,5 +75,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="directory of verified release files")
     parser.add_argument("--key", type=Path, required=True, help="private Ed25519 PEM file")
+    parser.add_argument("--public-key", type=Path, help="for rehearsals: the key to expect instead of Rift's")
     args = parser.parse_args()
-    package(args.folder, args.key)
+    package(args.folder, args.key, args.public_key)

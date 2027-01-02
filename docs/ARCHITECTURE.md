@@ -219,9 +219,9 @@ In an AppImage, [`appimage.rs`](../rift/crates/core/src/appimage.rs) points GTK 
 
 Both official package scripts enable the `self-update` feature. Leave it off for downstream packages. Keep the private Ed25519 key outside the repository and back it up securely. Only the public key in `rift/crates/core/src/release/public-key.hex` ships with Rift. Losing the private key requires a manual upgrade to trust a new one.
 
-1. Build the Linux archive, the AppImage and the Windows portable ZIP from the same reviewed release commit. Verify their hashes against the trusted build outputs. Put all three in one clean directory. Check the workspace version and channel match the planned tag and GitHub prerelease flag.
-2. From the repository root, use Python 3.11+ and OpenSSL 3 to run `python3 rift/sign_updates.py /path/to/archives --key /secure/path/update.pem`. The tool takes the two executables and the whole AppImage, which has an update of its own. Each update starts with a 64-byte Ed25519 signature over the format, version, channel, platform and SHA-256 of the remaining bytes.
-3. Attach all three generated `.update` files to the **draft** GitHub release alongside the normal downloads. Verify the assets before publishing. For releases that need new supporting files or a runtime migration, omit the affected update asset and give manual installation instructions.
+[The release workflow](RELEASING.md) signs with `rift/sign_updates.py`, which takes the two executables and the whole AppImage, because that has an update of its own. Each `.update` file starts with a 64-byte Ed25519 signature over the format, version, channel, platform and SHA-256 of the remaining bytes. The tool refuses a key that is not Rift's, and checks every file as Rift would before it installs one.
+
+There is no other update metadata. Rift reads the list of releases on GitHub, so an update exists from the moment its release is published, with all files.
 
 The updater takes only the executable, or the AppImage as a whole. It leaves icons, launch arguments, configuration, saves, bundled documents and Windows installer metadata alone. Linux replaces the file atomically. Windows moves the running image to a versioned `.previous` file before placing the replacement and attempts to restore it on failure. After closing Rift you can remove old backups. If interrupted during that move, rename the previous image back to `rift.exe` or reinstall.
 

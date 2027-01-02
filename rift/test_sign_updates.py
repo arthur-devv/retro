@@ -37,8 +37,12 @@ class Signing(unittest.TestCase):
             (folder / "Rift-x86_64.AppImage").write_bytes(image)
             with self.assertRaisesRegex(ValueError, "pinned"):
                 sign_updates.package(folder, key)
-            with patch.object(sign_updates, "ROOT", folder), patch.object(sign_updates, "PUBLIC_KEY", pinned):
-                sign_updates.package(folder, key)
+            with patch.object(sign_updates, "ROOT", folder):
+                sign_updates.package(folder, key, pinned)
+            asset = folder / "damaged"
+            asset.write_bytes((folder / "rift-1.2.3-linux-x86_64.update").read_bytes() + b"!")
+            with self.assertRaises(subprocess.CalledProcessError):
+                sign_updates.verify(der, "1.2.3", "beta", "linux-x86_64", asset)
             for os, expected in (("linux-x86_64", linux), ("linux-x86_64-appimage", image), ("windows-x86_64", windows)):
                 data = (folder / f"rift-1.2.3-{os}.update").read_bytes()
                 self.assertEqual(data[64:], expected)

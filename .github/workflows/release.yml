@@ -1,0 +1,160 @@
+name: Release
+run-name: >-
+  ${{ (github.event_name == 'pull_request' || inputs.rehearse) && 'Rehearsal' || inputs.hotfix && 'Hotfix' || 'Release' }}
+  ${{ inputs.version }}
+
+# Everything from a version number to a release that people get:
+#
+#   gh workflow run release.yml -f version=0.9.1
+#
+# Nobody has to watch it. It publishes at the very end and all at once, and
+# only when every job before it passed. Until then there is at most a draft,
+# which neither Rift nor the website nor anyone outside the project sees.
+# If a job fails for a reason outside Rift: gh run rerun RUN --failed
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, for example 0.9.1
+        required: true
+      hotfix:
+        description: "Urgent: start the packages on one system of each kind only"
+        type: boolean
+        default: false
+      note:
+        description: A change to announce that is not in CHANGELOG.md
+        default: ""
+      rehearse:
+        description: Do everything except publish, with a key made for the occasion
+        type: boolean
+        default: false
+  # A change to this is rehearsed before it is merged.
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - '.github/workflows/packages.yml'
+      - '.github/scripts/release.py'
+      - '.github/scripts/release_notes.py'
+      - '.github/scripts/website_offers.mjs'
+      - 'rift/sign_updates.py'
+
+permissions:
+  contents: read
+
+# One release at a time, and nothing stops one that runs.
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || inputs.rehearse && github.run_id || 'rift' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  REHEARSAL: ${{ (github.event_name == 'pull_request' || inputs.rehearse) && '--rehearsal' || '' }}
+
+jobs:
+  prepare:
+    name: Version and notes
+    # Pull requests from forks cannot make a draft.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: ${{ github.event_name == 'workflow_dispatch' && !inputs.rehearse && 'release' || '' }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check that this may release
+        if: env.REHEARSAL == ''
+        env:
+          HAS_KEY: ${{ secrets.RIFT_UPDATE_KEY != '' }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Releases are made from main"; exit 1; }
+          [ "$HAS_KEY" = true ] || { echo "::error::The environment “release” has no secret RIFT_UPDATE_KEY. See docs/RELEASING.md"; exit 1; }
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - name: Put in the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version || 'next' }}
+          NOTE: ${{ inputs.note }}
+        run: python3 .github/scripts/release.py prepare "$VERSION" --note="$NOTE" $REHEARSAL | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash # Fails when the first of two piped programs does.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-source
+          # The pattern keeps the folders, whatever files there are.
+          path: |
+            CHANGELOG.md
+            rift/Cargo.toml
+            rift/Cargo.lock
+          if-no-files-found: error
+          overwrite: true
+
+  # All of Rift's tests on both systems, while the packages are built.
+  tests:
+    name: Tests
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+    with:
+      scope: release
+
+  packages:
+    name: Packages
+    needs: prepare
+    uses: ./.github/workflows/packages.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      essential: ${{ inputs.hotfix == true }}
+
+  publish:
+    name: Sign and publish
+    needs: [prepare, tests, packages]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Only main may use this environment, which holds the key.
+    environment: ${{ github.event_name == 'workflow_dispatch' && !inputs.rehearse && 'release' || '' }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: release-source
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          pattern: rift-*-x*64
+          merge-multiple: true
+          path: ${{ runner.temp }}/release
+      - name: Put all files in one folder
+        # The Windows ones are in a folder named after the version.
+        run: |
+          cd "$RUNNER_TEMP/release"
+          find . -mindepth 2 -type f -exec mv -n -t . {} +
+          find . -mindepth 1 -type d -empty -delete
+          ls -l
+      - name: Sign the automatic updates
+        env:
+          KEY: ${{ env.REHEARSAL == '' && secrets.RIFT_UPDATE_KEY || '' }}
+        run: |
+          umask 077
+          key="$(mktemp)"
+          trap 'rm -f "$key"' EXIT
+          if [ -n "$REHEARSAL" ]; then
+            openssl genpkey -algorithm Ed25519 -out "$key"
+            openssl pkey -in "$key" -pubout -outform DER | tail -c 32 | od -An -v -tx1 | tr -d ' \n' > "$key.pub"
+            set -- --public-key "$key.pub"
+          else
+            printf '%s\n' "$KEY" > "$key"
+          fi
+          python3 rift/sign_updates.py "$RUNNER_TEMP/release" --key "$key" "$@"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          gh auth setup-git
+          python3 .github/scripts/release.py publish "$VERSION" "$RUNNER_TEMP/release" $REHEARSAL

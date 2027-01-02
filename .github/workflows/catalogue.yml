@@ -52,6 +52,8 @@ jobs:
         with:
           workspaces: rift
           shared-key: catalogue
+          # Pull requests only read, see ci.yml.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-on-failure: true
       # What was found before, so that only what changed is asked for.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
