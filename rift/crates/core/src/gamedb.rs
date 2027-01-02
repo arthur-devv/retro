@@ -145,6 +145,14 @@ pub enum By {
     Content,
 }
 
+#[derive(Clone, Copy, PartialEq)]
+struct Release {
+    country: char,
+    /// Cards and downloads have codes of their own, so one may be two games.
+    download: Option<bool>,
+    at: u32,
+}
+
 #[derive(Default)]
 pub struct Database {
     entries: Vec<Entry>,
@@ -154,7 +162,7 @@ pub struct Database {
     sums: HashMap<u32, u32>,
     sets: HashMap<String, u32>,
     /// Releases by the part of their code that is the same everywhere.
-    codes: HashMap<String, Vec<(char, u32)>>,
+    codes: HashMap<String, Vec<Release>>,
 }
 
 /// Letters and digits of an ID, however it is written.
@@ -194,33 +202,37 @@ impl Database {
 
     /// Give each release of a game the names of the others. Codes were used
     /// again too, so what does not look like one game is left alone.
-    fn join(&mut self, releases: &[(char, u32)]) {
+    fn join(&mut self, releases: &[Release]) {
         let all: Vec<_> = releases
             .iter()
-            .map(|&(country, at)| {
-                let entry = &self.entries[at as usize];
+            .map(|&release| {
+                let entry = &self.entries[release.at as usize];
                 let title = titles::from_file_name(&entry.name).title;
-                (country, at, entry.year, names_of(&entry.name), title)
+                (release, entry.year, names_of(&entry.name), title)
             })
             .collect();
         let same = |a: &[String], b: &[String]| a.iter().any(|n| b.contains(n));
         let reused = all.iter().enumerate().any(|(i, a)| {
             let mut before = all[..i].iter();
-            before.any(|b| a.0 == b.0 && !same(&a.3, &b.3))
+            before.any(|b| {
+                let sold = a.0.download.zip(b.0.download);
+                let apart = sold.is_some_and(|(a, b)| a != b);
+                (a.0.country == b.0.country || apart) && !same(&a.2, &b.2)
+            })
         });
         if reused {
             return;
         }
         for a in &all {
             for b in &all {
-                let years_apart = a.2 > 0 && b.2 > 0 && (a.2 - b.2).abs() > 3;
-                let others = &mut self.entries[a.1 as usize].others;
-                if !same(&a.3, &b.3)
+                let years_apart = a.1 > 0 && b.1 > 0 && (a.1 - b.1).abs() > 3;
+                let others = &mut self.entries[a.0.at as usize].others;
+                if !same(&a.2, &b.2)
                     && !years_apart
-                    && number(&a.3[0]) == number(&b.3[0])
-                    && !others.contains(&b.4)
+                    && number(&a.2[0]) == number(&b.2[0])
+                    && !others.contains(&b.3)
                 {
-                    others.push(b.4.clone());
+                    others.push(b.3.clone());
                 }
             }
         }
@@ -311,7 +323,15 @@ impl Database {
             let codes: Vec<_> = codes.collect();
             for code in &codes {
                 let of_one = self.codes.entry(code[..3].to_owned()).or_default();
-                let release = (code.as_bytes()[3] as char, at);
+                let release = Release {
+                    country: code.as_bytes()[3] as char,
+                    download: match serial.split('-').nth(1) {
+                        Some("N") => Some(true),
+                        Some("P") => Some(false),
+                        _ => None,
+                    },
+                    at,
+                };
                 if !of_one.contains(&release) {
                     of_one.push(release);
                 }
@@ -336,7 +356,8 @@ impl Database {
     pub fn identify(&self, game: &Game) -> Option<(&Entry, By)> {
         let stem = game.file.file_stem().unwrap_or_default().to_string_lossy();
         let at = |i: &u32| &self.entries[*i as usize];
-        if let Some(found) = self.sets.get(&stem.to_lowercase()) {
+        // Sets have small letters: "Meteor" may be the title of another game.
+        if let Some(found) = self.sets.get(&*stem) {
             return Some((at(found), By::Content));
         }
         if let Some(found) = self.names.get(&*stem) {
@@ -347,6 +368,9 @@ impl Database {
             let found: Vec<_> = found.iter().map(at).collect();
             let names: Vec<_> = found.iter().map(|e| e.name.as_str()).collect();
             return nearest(&names, &stem, &game.tags).map(|i| (found[i], By::Name));
+        }
+        if let Some(found) = self.sets.get(&stem.to_lowercase()) {
+            return Some((at(found), By::Content));
         }
         let content = self.by_id(&game.file).or_else(|| self.by_sum(&game.file));
         content.map(|i| (at(&i), By::Content))
@@ -557,6 +581,7 @@ game (
             by_name("/r/mgolf.zip"),
             Some(("Moon Golf (US set 1)".into(), By::Content))
         );
+        assert!(by_name("/r/MGOLF.ZIP").is_some());
         assert_eq!(by_name("/r/Comet.nds"), None);
 
         let dir = tempfile::tempdir().unwrap();
@@ -592,6 +617,11 @@ game (
         let joined = list(&[("Comet 2 (USA)", "ACCE"), ("Suisei 2 (Japan)", "ACCJ")]);
         assert_eq!(joined, [["Suisei 2"], ["Comet 2"]]);
         let none = [Vec::<String>::new(), vec![]];
+        let two = [
+            ("Comet (USA)", "CTR-N-ACCE"),
+            ("Golf (Japan)", "CTR-P-ACCJ"),
+        ];
+        assert_eq!(list(&two), none);
         assert_eq!(
             list(&[("Comet (USA)", "ACCE"), ("Comet 2 (Japan)", "ACCJ")]),
             none
