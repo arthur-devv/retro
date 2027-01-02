@@ -1,6 +1,6 @@
 # Release notes
 
-## Unreleased
+## Rift v0.9.0 (public beta)
 
 - **Home on one page.** Your recent games, what is new, your progress and native games fit the window without scrolling, from small windows to 4K. Recent games show when and how long you played, and **View all** opens the whole shelf.
 - **Native games on Home.** Home suggests ports, recompilations and decompilations that run on your system, also before you add any games. Those recommended for your games come first. [Discover](docs/GUIDE.md#the-catalogue)
