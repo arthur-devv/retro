@@ -124,21 +124,25 @@ const QStringList& imageSuffixes()
 // other formats when a pack carries both.
 using ImageIndex = QHash<QString, QString>;
 
+void indexImage(ImageIndex& index, QHash<QString, int>& ranks, const QFileInfo& info)
+{
+    const int order = imageSuffixes().indexOf(info.suffix().toLower());
+    if (order < 0)
+        return;
+    const QString key = info.completeBaseName().toLower();
+    if (!index.contains(key) || order < ranks.value(key)) {
+        index.insert(key, info.filePath());
+        ranks.insert(key, order);
+    }
+}
+
 void indexImages(const QString& directory, ImageIndex& index)
 {
     QDirIterator iterator(directory, QDir::Files | QDir::NoSymLinks | QDir::Readable);
-    QHash<QString, int> rank;
+    QHash<QString, int> ranks;
     while (iterator.hasNext()) {
         iterator.next();
-        const QFileInfo info = iterator.fileInfo();
-        const int order = imageSuffixes().indexOf(info.suffix().toLower());
-        if (order < 0)
-            continue;
-        const QString key = info.completeBaseName().toLower();
-        if (!index.contains(key) || order < rank.value(key)) {
-            index.insert(key, info.filePath());
-            rank.insert(key, order);
-        }
+        indexImage(index, ranks, iterator.fileInfo());
     }
 }
 
@@ -279,14 +283,17 @@ bool scanLibrary(const QString& configPath, QJsonObject& library, QString& error
                               QDirIterator::Subdirectories);
         QList<QFileInfo> files;
         QHash<QString, ImageIndex> beside;
+        QHash<QString, QHash<QString, int>> besideRanks;
         while (iterator.hasNext()) {
             iterator.next();
             const QFileInfo info = iterator.fileInfo();
             const QString suffix = info.suffix().toLower();
-            if (extensions.contains(suffix) && info.isFile())
+            if (extensions.contains(suffix) && info.isFile()) {
                 files.append(info);
-            else if (imageSuffixes().contains(suffix))
-                beside[info.absolutePath()].insert(info.completeBaseName().toLower(), info.filePath());
+            } else if (imageSuffixes().contains(suffix)) {
+                const QString folder = info.absolutePath();
+                indexImage(beside[folder], besideRanks[folder], info);
+            }
         }
         std::sort(files.begin(), files.end(), [](const QFileInfo& left, const QFileInfo& right) {
             return left.filePath() < right.filePath();

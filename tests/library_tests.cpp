@@ -463,7 +463,9 @@ void LibraryTests::scanFindsArtworkAndVersions()
     for (const char* rom : { "Comet (USA).nes", "Comet (Japan) (Rev 1).nes", "Lantern (Europe).nes",
                              "Kite: Sky (USA).nes", "Plain.nes" })
         QVERIFY(writeFile(root.filePath(QStringLiteral("roms/") + rom), "synthetic"));
-    QVERIFY(image.save(root.filePath("roms/Comet (USA).png")));          // beside the ROM
+    // Beside the ROM, PNG wins over JPEG regardless of directory order.
+    QVERIFY(image.save(root.filePath("roms/Comet (USA).png")));
+    QVERIFY(image.save(root.filePath("roms/Comet (USA).jpg"), "JPEG"));
     QVERIFY(image.save(root.filePath("roms/covers/Lantern.png")));       // by clean title
     QVERIFY(image.save(root.filePath("roms/covers/Kite_ Sky (USA).jpg"))); // libretro name
     QVERIFY(image.save(root.filePath("roms/Named_Snaps/Lantern (Europe).png")));
