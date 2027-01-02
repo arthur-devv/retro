@@ -4,7 +4,7 @@
 //! A file is known by its name first. What its name does not say, the ID on the
 //! disc or card does, or the checksum of the whole.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
@@ -223,17 +223,33 @@ impl Database {
         if reused {
             return;
         }
+        // Neither a word of the title nor of its makers in common.
+        let strangers = |a: &Release, b: &Release| {
+            let [a, b] = [a, b].map(|r| &self.entries[r.at as usize]);
+            let [ours, theirs] = [a, b].map(|e| words(&format!("{} {}", e.developer, e.publisher)));
+            let title = |e: &Entry| words(&titles::from_file_name(&e.name).title);
+            !ours.is_empty()
+                && !theirs.is_empty()
+                && ours.is_disjoint(&theirs)
+                && title(a).is_disjoint(&title(b))
+        };
+        let mut joined = Vec::new();
         for a in &all {
             for b in &all {
                 let years_apart = a.1 > 0 && b.1 > 0 && (a.1 - b.1).abs() > 3;
-                let others = &mut self.entries[a.0.at as usize].others;
                 if !same(&a.2, &b.2)
                     && !years_apart
                     && number(&a.2[0]) == number(&b.2[0])
-                    && !others.contains(&b.3)
+                    && !strangers(&a.0, &b.0)
                 {
-                    others.push(b.3.clone());
+                    joined.push((a.0.at, b.3.clone()));
                 }
+            }
+        }
+        for (at, name) in joined {
+            let others = &mut self.entries[at as usize].others;
+            if !others.contains(&name) {
+                others.push(name);
             }
         }
     }
@@ -396,6 +412,26 @@ impl Database {
         }
         sums(file).iter().find_map(|s| self.sums.get(s).copied())
     }
+}
+
+/// The words that say something, in small letters.
+fn words(text: &str) -> HashSet<String> {
+    const EMPTY: [&str; 9] = [
+        "the",
+        "and",
+        "inc",
+        "ltd",
+        "games",
+        "game",
+        "entertainment",
+        "software",
+        "interactive",
+    ];
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.len() > 2 && !EMPTY.contains(w))
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Which of a series a title says it is.
@@ -622,6 +658,15 @@ game (
             ("Golf (Japan)", "CTR-P-ACCJ"),
         ];
         assert_eq!(list(&two), none);
+
+        let made = |golf: &str| {
+            let list = format!(
+                "\ngame (\n\tname \"Comet (Europe)\"\n\tserial \"ACCP\"\n\tpublisher \"Dusk Games\"\n)\
+                 \ngame (\n\tname \"Suisei (Japan)\"\n\tserial \"ACCJ\"\n\tpublisher \"{golf}\"\n)"
+            );
+            Database::read([&*list], true).entries[0].others.len()
+        };
+        assert_eq!((made("Dusk Japan"), made("Golf Games")), (1, 0));
         assert_eq!(
             list(&[("Comet (USA)", "ACCE"), ("Comet 2 (Japan)", "ACCJ")]),
             none
