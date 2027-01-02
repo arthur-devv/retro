@@ -628,7 +628,9 @@ async fn refresh_tracks_changed_added_and_removed_copies() {
 async fn a_discovered_project_gets_its_cover_in_the_background() {
     let s = setup().await;
     s.discover().await;
-    assert_eq!(s.details().row.art, "", "no key, nothing to ask");
+    assert_eq!(s.details().row.art, "wanted", "asked for once it is seen");
+    s.engine.set_preference("findArtwork", false.into());
+    assert_eq!(s.details().row.art, "", "turned off and no key");
     let covers = &s.network.covers;
     let asked = || covers.load(std::sync::atomic::Ordering::Relaxed);
     assert_eq!(asked(), 0);

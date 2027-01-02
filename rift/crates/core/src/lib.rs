@@ -10,6 +10,7 @@ pub mod covers;
 pub mod emulators;
 pub mod engine;
 pub mod files;
+pub mod gamedb;
 pub mod hardware;
 pub mod identity;
 pub mod iidb;

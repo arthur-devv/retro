@@ -242,24 +242,20 @@ fn clear_png(width: u32, height: u32) -> Vec<u8> {
 /// What the free services say of two games.
 fn free_services(network: &Pages) {
     let entity = "http://www.wikidata.org/entity";
-    let names = format!(
-        "k,g,l\r\n1,{entity}/Q10,Paper Comet: Dusk\r\n0,{entity}/Q11,Moon Golf\r\n\
-         1,{entity}/Q12,Something Else\r\n"
-    );
-    network.put("https://query.wikidata.org/sparql", names);
-    let id = |id: &str| json!([{ "mainsnak": { "datavalue": { "value": { "id": id } } } }]);
-    let date = json!([{ "mainsnak": { "datavalue": { "value":
-        { "time": "+1998-11-21T00:00:00Z", "precision": 11 } } } }]);
-    let steam = json!([{ "mainsnak": { "datavalue": { "value": "77" } } }]);
     // One answer for both questions, as the query is not looked at here.
-    let entities = json!({ "entities": {
-        "Q10": { "claims": { "P577": date, "P178": id("Q20"), "P136": id("Q21"), "P1733": steam },
-                 "sitelinks": { "enwiki": { "title": "Paper Comet" } } },
-        "Q11": { "claims": {}, "sitelinks": {} },
-        "Q20": { "labels": { "en": { "value": "Dusk Works" } } },
-        "Q21": { "labels": { "mul": { "value": "platform game" } } },
-    }});
-    network.put("https://www.wikidata.org/w/api.php", entities.to_string());
+    let rows = [
+        ("1", "Q10", "Paper Comet: Dusk"),
+        ("0", "Q11", "Moon Golf"),
+        ("1", "Q12", "Something Else"),
+        ("P577", "Q10", "1998-11-21T00:00:00Z 11 "),
+        ("P178", "Q10", "Dusk Works"),
+        ("P136", "Q10", "platform game"),
+        ("P1733", "Q10", "77"),
+        ("page", "Q10", "Paper Comet"),
+    ];
+    let rows = rows.map(|(kind, id, value)| format!("{kind},{entity}/{id},{value}\r\n"));
+    let answer = format!("k,g,l\r\n{}", rows.concat());
+    network.put("https://query.wikidata.org/sparql", answer);
     let pages = json!({ "query": { "pages": { "5": { "pageid": 5, "title": "Paper Comet",
         "extract": "Paper Comet is a game.\nMore." } } } });
     network.put("https://en.wikipedia.org/w/api.php", pages.to_string());
@@ -301,7 +297,9 @@ fn n64(extra: serde_json::Value) -> App {
 async fn a_library_is_completed_without_a_key() {
     let app = n64(json!([
         { "id": "mine", "title": "Paper Comet: Dusk", "collection": "n64", "developer": "Me",
-          "summary": "As I say.", "releaseYear": 1990 },
+          "summary": "As I say.", "releaseYear": 1997 },
+        // The same name, but years before: another game.
+        { "id": "older", "title": "Paper Comet: Dusk", "collection": "n64", "releaseYear": 1990 },
     ]));
     free_services(&app.network);
     app.engine.begin();
@@ -325,12 +323,13 @@ async fn a_library_is_completed_without_a_key() {
 
     // What the library says itself is not replaced.
     let mine = app.engine.details("mine").unwrap();
-    assert_eq!((&*mine.developer, mine.release_year), ("Me", 1990));
+    assert_eq!((&*mine.developer, mine.release_year), ("Me", 1997));
     assert_eq!((&*mine.description, mine.page), ("As I say.", 0));
 
     // A box of another shape is better than nothing, and nothing than a guess.
     assert!(!app.cover("golf").is_empty());
     assert!(app.cover("own").is_empty());
+    assert!(app.cover("older").is_empty());
     assert!(app.engine.details("own").unwrap().developer.is_empty());
 
     // No service but the store is sent anything of yours.
@@ -341,7 +340,12 @@ async fn a_library_is_completed_without_a_key() {
             request.url
         );
         assert!(!request.url.as_str().contains("steamgriddb"));
-        assert!(request.headers.iter().all(|(name, _)| *name == "Accept"));
+        assert!(
+            request
+                .headers
+                .iter()
+                .all(|(name, _)| name.starts_with("Accept"))
+        );
     }
 
     // It is all still there the next time, and nobody is asked again.
@@ -351,6 +355,64 @@ async fn a_library_is_completed_without_a_key() {
     again.engine.find_portraits();
     assert_eq!(again.portraits().await, "Your artwork is up to date.");
     assert_eq!(app.network.count(), count);
+}
+
+/// A native version is known by the game it is made from, also without it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_port_has_the_art_of_its_game() {
+    let dir = tempfile::tempdir().unwrap();
+    let network = Arc::new(Pages::default());
+    let list = |system: &str, names: &[&str]| {
+        let links = names.iter().map(|n| format!("<a href=\"{n}.png\">"));
+        let address = format!("https://thumbnails.libretro.com/{system}/Named_Boxarts/");
+        network.put(address, links.collect::<String>());
+    };
+    let n64 = "Nintendo%20-%20Nintendo%2064";
+    list(
+        n64,
+        &[
+            "Moon%20Golf%20(USA)",
+            "Comet%20Quest%20-%20Mask%20of%20Dusk%20(USA)",
+        ],
+    );
+    list("Microsoft%20-%20Xbox", &["Moon%20Golf%20(USA)"]);
+    let boxed = "Comet%20Quest%20-%20Mask%20of%20Dusk%20(USA)";
+    let boxed = format!("https://thumbnails.libretro.com/{n64}/Named_Boxarts/{boxed}.png");
+    network.put(boxed, png(512, 360));
+
+    let lookup = Lookup::new(
+        dir.path().join("d.json"),
+        dir.path().join("n"),
+        network.clone(),
+    );
+    let of = async |title: &str, years| {
+        let name = Name {
+            years,
+            ..name(title)
+        };
+        lookup.original(&[name]).await.unwrap()
+    };
+    let game = |console: &str, title: &str| Some((console.to_owned(), title.to_owned()));
+    let mask = game("n64", "Comet Quest - Mask of Dusk");
+    assert_eq!(of("Mask of Dusk", None).await, mask);
+    assert_eq!(
+        of("Comet Quest: Mask of Dusk", Some((1996, 2002))).await,
+        mask
+    );
+    // Two games of one name, until the console is known.
+    assert_eq!(of("Moon Golf", None).await, None);
+    assert_eq!(
+        of("Moon Golf", Some((2001, 2008))).await,
+        game("xbox", "Moon Golf")
+    );
+    // A part of the name is not enough.
+    assert_eq!(of("Dusk", None).await, None);
+    assert_eq!(of("Comet Quest", None).await, None);
+
+    let art = art_in(dir.path(), &network);
+    let names = [name("Mask of Dusk")];
+    assert!(art.find(&names).await.is_some(), "no match at SteamGridDB");
+    assert!(art.version(&names).starts_with("g-"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -591,9 +653,14 @@ async fn projects_of_one_game_share_its_cover() {
     assert!(a.is_some() && a == b && c);
     assert_eq!(art.version(&names), "g6");
     // Two searches, the list of covers and the cover.
-    assert_eq!(network.count(), 4);
+    let to_steamgriddb = || {
+        let asked = network.asked.lock().unwrap();
+        let to = |r: &&Request| r.url.as_str().contains("steamgriddb");
+        asked.iter().filter(to).count()
+    };
+    assert_eq!(to_steamgriddb(), 4);
     assert_eq!(art.find(&names[1..]).await, a, "another name for it");
-    assert_eq!(network.count(), 4);
+    assert_eq!(to_steamgriddb(), 4);
 
     // Without a match there is no cover, least of all one of another game.
     assert_eq!(art.find(&names[..1]).await, None);
@@ -604,7 +671,7 @@ async fn projects_of_one_game_share_its_cover() {
     assert_eq!(art.version(&names), "g6");
     assert_eq!(art.find(&names).await, a);
     assert_eq!(art.find(&names[..1]).await, None);
-    assert_eq!(network.count(), 4);
+    assert_eq!(to_steamgriddb(), 4);
 }
 
 #[tokio::test(flavor = "multi_thread")]

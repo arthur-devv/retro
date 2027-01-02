@@ -4,7 +4,7 @@
 //! beside your own covers, and what was not is left alone for a while.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -12,6 +12,7 @@ use chrono::{DateTime, Datelike, Utc};
 use regex::Regex;
 use serde::Serialize;
 use serde_json::Value;
+use tokio::sync::mpsc;
 use tokio::task::{AbortHandle, JoinSet, spawn_blocking};
 use tokio::time::sleep;
 use ts_rs::TS;
@@ -22,7 +23,7 @@ use crate::covers::{Covers, is_takedown};
 use crate::library::Game;
 use crate::lookup::{Lookup, NoAnswer, RETRY_AFTER, Thumbnail};
 use crate::network::{Network, ask};
-use crate::projects::naming::{Years, alike};
+use crate::projects::naming::{Name, Years, alike};
 use crate::state_file;
 use crate::titles::folded;
 
@@ -33,8 +34,6 @@ const PATIENCE: Duration = Duration::from_secs(20);
 const PAUSE: Duration = Duration::from_millis(150);
 /// Games whose art is fetched at the same time.
 const AT_ONCE: usize = 4;
-/// Of the whole search, to recognise the games.
-const RECOGNISING: f64 = 0.2;
 
 /// How the search is going.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
@@ -59,6 +58,8 @@ struct State {
 pub struct Finder {
     key_path: PathBuf,
     misses_path: PathBuf,
+    /// Whether you let it ask the services that need no key.
+    free: AtomicBool,
     covers: Arc<Covers>,
     lookup: Arc<Lookup>,
     network: Arc<dyn Network>,
@@ -124,6 +125,8 @@ impl Tally {
 struct Wanted {
     cover: bool,
     hero: bool,
+    /// Only for a game without a background.
+    scene: bool,
     logo: bool,
 }
 
@@ -366,6 +369,7 @@ impl Finder {
             }),
             key_path,
             misses_path: config.join("portraits.json"),
+            free: AtomicBool::new(true),
             covers,
             lookup,
             network,
@@ -464,59 +468,87 @@ impl Finder {
 
     /// Go through them all. Returns what to say at the end.
     async fn search(self: &Arc<Self>, run: u64, key: String, mut games: Vec<Game>) -> String {
-        let all_known = self
-            .lookup
-            .recognise(&games, |progress, news| {
-                self.change(run, |shown| {
-                    shown.progress = progress * RECOGNISING;
-                    shown.status = "Recognising your games…".into();
-                });
-                if news {
-                    (self.described)();
+        let count = games.len().max(1);
+        let shelves = Lookup::shelves(std::mem::take(&mut games));
+        // One console ahead, so that a slow service holds up no art.
+        let (sender, mut ready) = mpsc::channel::<Vec<Game>>(2);
+        let finder = self.clone();
+        let mut reading = JoinSet::new();
+        reading.spawn(async move {
+            let mut failures = 0;
+            let mut complete = true;
+            for mut shelf in shelves {
+                // Offline, or asked too often: what is known has to do.
+                if failures < 3 {
+                    match finder.lookup.recognise(&shelf).await {
+                        Ok(news) => {
+                            failures = 0;
+                            if news {
+                                finder.save().await;
+                                (finder.described)();
+                            }
+                        }
+                        Err(NoAnswer) => {
+                            failures += 1;
+                            complete = false;
+                            log::warn!("not all is known of {}", shelf[0].console);
+                        }
+                    }
+                } else {
+                    complete = false;
                 }
-            })
-            .await;
-        // The year decides between games of one name.
-        self.lookup.describe(&mut games);
+                // The year decides between games of one name.
+                finder.lookup.describe(&mut shelf);
+                if sender.send(shelf).await.is_err() {
+                    break;
+                }
+            }
+            complete
+        });
 
         let tally = Arc::new(Tally::default());
-        let count = games.len().max(1);
         let mut failures = 0;
+        let mut done = 0;
         let mut running = JoinSet::new();
-        let mut games = games.into_iter().enumerate();
-        loop {
-            while running.len() < AT_ONCE
-                && let Some((at, game)) = games.next()
-            {
-                let (finder, tally, key) = (self.clone(), tally.clone(), key.clone());
-                running.spawn(async move {
-                    let (wanted, game) = finder.wanted(game, !key.is_empty()).await?;
-                    finder.change(run, |shown| {
-                        let part = at as f64 / count as f64;
-                        shown.progress =
-                            shown.progress.max(RECOGNISING + part * (1.0 - RECOGNISING));
-                        shown.status = format!("Looking for {}", game.title);
+        while let Some(shelf) = ready.recv().await {
+            let mut games = shelf.into_iter();
+            loop {
+                while running.len() < AT_ONCE
+                    && let Some(game) = games.next()
+                {
+                    let (finder, tally, key) = (self.clone(), tally.clone(), key.clone());
+                    done += 1;
+                    let progress = f64::from(done) / count as f64;
+                    running.spawn(async move {
+                        let (wanted, game) = finder.wanted(game, !key.is_empty()).await?;
+                        finder.change(run, |shown| {
+                            shown.progress = shown.progress.max(progress);
+                            shown.status = format!("Looking for {}", game.title);
+                        });
+                        let done = finder.complete(&game, wanted, &key, &tally).await;
+                        sleep(PAUSE).await;
+                        Some(done)
                     });
-                    let done = finder.complete(&game, wanted, &key, &tally).await;
-                    sleep(PAUSE).await;
-                    Some(done)
-                });
+                }
+                let Some(done) = running.join_next().await else {
+                    break;
+                };
+                match done {
+                    Ok(Some(true)) => failures = 0,
+                    // This game is tried again next time.
+                    Ok(Some(false)) => failures += 1,
+                    _ => {}
+                }
+                if failures >= 2 * AT_ONCE {
+                    running.shutdown().await;
+                    reading.shutdown().await;
+                    self.finish().await;
+                    return "The artwork services could not be reached. Try again later.".into();
+                }
             }
-            let Some(done) = running.join_next().await else {
-                break;
-            };
-            match done {
-                Ok(Some(true)) => failures = 0,
-                // This game is tried again next time.
-                Ok(Some(false)) => failures += 1,
-                _ => {}
-            }
-            if failures >= 2 * AT_ONCE {
-                running.shutdown().await;
-                self.finish().await;
-                return "The artwork services could not be reached. Try again later.".into();
-            }
+            self.save().await;
         }
+        let all_known = matches!(reading.join_next().await, Some(Ok(true)));
         self.finish().await;
         let says = tally.says();
         match tally.refused() {
@@ -528,6 +560,10 @@ impl Finder {
 
     async fn finish(&self) {
         self.lookup.forget_lists().await;
+        self.save().await;
+    }
+
+    async fn save(&self) {
         let lookup = self.lookup.clone();
         let _ = spawn_blocking(move || lookup.save()).await;
     }
@@ -546,6 +582,8 @@ impl Finder {
             let wanted = Wanted {
                 cover: finder.covers.needs_portrait(&game),
                 hero: finder.covers.hero(&game.id).is_none(),
+                scene: finder.covers.hero(&game.id).is_none()
+                    && finder.covers.scene(&game.id).is_none(),
                 logo: finder.covers.logo(&game).is_none(),
             };
             wanted.any().then_some((wanted, game))
@@ -573,6 +611,13 @@ impl Finder {
                 Err(Problem::Unreachable) => answered = false,
             }
         }
+        if left.hero && left.scene {
+            match self.lookup.thumbnail(game, Thumbnail::Scene).await {
+                Ok(Some(bytes)) => left.scene = !self.keep(game, bytes, Covers::write_scene).await,
+                Ok(None) => {}
+                Err(NoAnswer) => answered = false,
+            }
+        }
         // A cover of any shape is better than none.
         if left.cover && self.covers.poster_file(game).is_none() {
             match self.any_cover(game).await {
@@ -582,7 +627,11 @@ impl Finder {
         }
         for (count, before, after) in [
             (&tally.covers, wanted.cover, left.cover),
-            (&tally.heroes, wanted.hero, left.hero),
+            (
+                &tally.heroes,
+                wanted.hero && wanted.scene,
+                left.hero && left.scene,
+            ),
             (&tally.logos, wanted.logo, left.logo),
         ] {
             count.fetch_add(u32::from(before && !after), Relaxed);
@@ -616,7 +665,7 @@ impl Finder {
             }
         }
         let facts = self.lookup.facts(game).unwrap_or_default();
-        // The first is the one that was sold first.
+        // The one that was sold first comes first.
         for app in facts.steam.into_iter().take(2) {
             if !left.any() {
                 break;
@@ -662,11 +711,12 @@ impl Finder {
         game: &Game,
         left: &mut Wanted,
     ) -> Result<(), Problem> {
-        let wanted = comparable(&game.title);
+        let title = crate::lookup::title(game);
+        let wanted = comparable(title);
         if wanted.is_empty() {
             return Ok(());
         }
-        let json = self.named(key, &game.title).await?;
+        let json = self.named(key, title).await?;
         let id = best_match(&json, &wanted, game.release_year);
         if let Some(id) = id {
             for (kind, wanted, write) in [
@@ -723,6 +773,23 @@ impl Finder {
     /// The cover of a game by its number.
     pub async fn cover_of(&self, game: i64) -> Result<Option<Vec<u8>>, ()> {
         self.art(&self.key()?, game, &COVERS).await.map_err(drop)
+    }
+
+    pub fn is_free(&self) -> bool {
+        self.free.load(Relaxed)
+    }
+
+    pub fn set_free(&self, free: bool) {
+        self.free.store(free, Relaxed);
+    }
+
+    /// The same without a key: a game is known by its console and title.
+    pub async fn original(&self, names: &[Name]) -> Result<Option<(String, String)>, ()> {
+        self.lookup.original(names).await.map_err(drop)
+    }
+
+    pub async fn box_of(&self, original: &(String, String)) -> Result<Option<Vec<u8>>, ()> {
+        self.lookup.cover_of(original).await.map_err(drop)
     }
 
     fn key(&self) -> Result<String, ()> {

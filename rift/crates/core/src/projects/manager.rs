@@ -1608,6 +1608,12 @@ impl Manager {
         }
     }
 
+    /// The game a project is of, for when nothing of it is in the library.
+    pub async fn original(&self, id: &str) -> Option<(String, String)> {
+        let names = self.state().project(number(id))?.cover_names.clone();
+        self.art.original(&names).await
+    }
+
     /// The cover of the game a project is of, looked for if need be.
     pub async fn picture(&self, id: &str) -> Option<PathBuf> {
         let names = self.state().project(number(id))?.cover_names.clone();

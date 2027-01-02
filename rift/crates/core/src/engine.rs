@@ -492,6 +492,7 @@ impl Engine {
         });
         engine.state().show_own();
         engine.describe();
+        engine.portraits.set_free(engine.finds_art());
         engine.covers.trim(COVER_CACHE);
         engine.tell_required();
         engine.tell_ports();
@@ -765,6 +766,12 @@ impl Engine {
             drop(state);
             return covers::original(&hero);
         }
+        if name == "backdrop"
+            && let Some(scene) = self.covers.scene(id)
+        {
+            drop(state);
+            return self.covers.draw(&scene, Kind::Scene);
+        }
         let file = match name {
             "poster" | "backdrop" => self.covers.poster_file(game)?,
             "logo" => self.covers.logo(game)?,
@@ -813,7 +820,50 @@ impl Engine {
 
     /// Add what was found about the games to the library.
     fn describe(&self) {
-        self.lookup.describe(&mut self.state().library.games);
+        let originals = state_file::read(&self.originals_path()).unwrap_or_default();
+        let mut state = self.state();
+        for game in &mut state.library.games {
+            let original: Option<[String; 2]> = originals
+                .get(&game.id)
+                .and_then(|o| serde_json::from_value(o.clone()).ok());
+            if let Some([console, title]) = original {
+                game.original = Some((console, title));
+            }
+        }
+        self.lookup.describe(&mut state.library.games);
+    }
+
+    /// Of which games the native versions are that you put on the shelf.
+    fn originals_path(&self) -> PathBuf {
+        self.host.data_home.join("rift/originals.json")
+    }
+
+    /// Projects on the shelf without their game get the art of that game.
+    async fn find_originals(&self) {
+        let open: Vec<_> = {
+            let state = self.state();
+            let own = state.library.games.iter();
+            let own = own.filter(|g| own::is_own(&g.id) && g.original.is_none());
+            let of = |game: &library::Game| {
+                let versions = state.store.native_versions(&game.id).ok()?;
+                let project = versions.iter().find_map(|v| projects::number(&v.port))?;
+                Some((game.id.clone(), project.to_owned()))
+            };
+            own.filter_map(of).collect()
+        };
+        let mut found = Map::new();
+        for (game, project) in open {
+            if let Some((console, title)) = self.projects.original(&project).await {
+                found.insert(game, serde_json::json!([console, title]));
+            }
+        }
+        if !found.is_empty() {
+            let saved = state_file::update(&self.originals_path(), |all| all.extend(found));
+            if let Err(e) = saved {
+                log::warn!("originals.json: {e}");
+            }
+            self.describe();
+        }
     }
 
     /// Whether to look for art and details without being asked.
@@ -823,9 +873,25 @@ impl Engine {
 
     /// The same as [`Self::find_portraits`], unless you turned that off.
     fn complete_library(&self) {
-        if self.finds_art() {
-            self.find_portraits();
+        if !self.finds_art() {
+            return;
         }
+        let Some(engine) = self.this.upgrade() else {
+            return;
+        };
+        let shelf = self
+            .state()
+            .library
+            .games
+            .iter()
+            .any(|g| own::is_own(&g.id));
+        if !shelf {
+            return self.find_portraits();
+        }
+        tokio::spawn(async move {
+            engine.find_originals().await;
+            engine.find_portraits();
+        });
     }
 
     /// Look for the art and the details this library lacks.
@@ -905,6 +971,9 @@ impl Engine {
     }
 
     pub fn set_preference(&self, key: &str, value: Value) {
+        if key == "findArtwork" {
+            self.portraits.set_free(value != Value::Bool(false));
+        }
         let saved = state_file::update(&self.config.join("memory.json"), |values| {
             values.insert(key.into(), value);
         });
@@ -1351,7 +1420,6 @@ impl Engine {
         let text = match loaded {
             Ok(mut library) => {
                 library.set_own(state.store.own_games().unwrap_or_default());
-                self.lookup.describe(&mut library.games);
                 // Games of a drive that came back are not new.
                 let away: HashSet<_> = library
                     .consoles
@@ -1400,6 +1468,7 @@ impl Engine {
         self.tell_required();
         self.tell_ports();
         self.projects.set_games(self.owned_games());
+        self.describe();
         self.emit(Event::RefreshingChanged { refreshing: false });
         self.emit(Event::LibraryChanged);
         self.notice(text);

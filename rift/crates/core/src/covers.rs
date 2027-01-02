@@ -37,6 +37,8 @@ pub enum Kind {
     },
     /// The cover's own colours, for behind a game page.
     Backdrop,
+    /// A small picture of the game, for the same place.
+    Scene,
 }
 
 pub struct Covers {
@@ -76,6 +78,9 @@ impl Covers {
     fn hero_path(&self, id: &str) -> PathBuf {
         self.fetched("heroes", id, "jpg")
     }
+    fn scene_path(&self, id: &str) -> PathBuf {
+        self.fetched("scenes", id, "png")
+    }
     fn logo_path(&self, id: &str) -> PathBuf {
         self.fetched("logos", id, "png")
     }
@@ -98,6 +103,11 @@ impl Covers {
     /// The wide picture that was fetched for behind its page.
     pub fn hero(&self, id: &str) -> Option<PathBuf> {
         Some(self.hero_path(id)).filter(|p| is_ours(p))
+    }
+
+    /// A picture of the game being played, for when there is no such picture.
+    pub fn scene(&self, id: &str) -> Option<PathBuf> {
+        Some(self.scene_path(id)).filter(|p| is_ours(p))
     }
 
     /// The library's logo, or the one that was fetched.
@@ -169,6 +179,7 @@ impl Covers {
             Self::portrait_path,
             Self::box_path,
             Self::hero_path,
+            Self::scene_path,
             Self::logo_path,
         ] {
             let (from, to) = (path(self, from), path(self, to));
@@ -228,6 +239,11 @@ impl Covers {
         self.write_fetched(self.hero_path(id), bytes, wide, (1920, 1240), false)
     }
 
+    pub fn write_scene(&self, id: &str, bytes: &[u8]) -> bool {
+        let any = |w: f64, h: f64| w >= 128.0 && h >= 96.0;
+        self.write_fetched(self.scene_path(id), bytes, any, (1280, 960), true)
+    }
+
     /// Keep a fetched logo, with what is transparent in it.
     pub fn write_logo(&self, id: &str, bytes: &[u8]) -> bool {
         let any = |w: f64, h: f64| w >= 40.0 && h >= 16.0;
@@ -240,8 +256,9 @@ impl Covers {
         bytes: &[u8],
         fits: impl Fn(f64, f64) -> bool,
         (width, height): (u32, u32),
-        clear: bool,
+        lossless: bool,
     ) -> bool {
+        let clear = file.parent().is_some_and(|p| p.ends_with("logos"));
         let Some(file) = self.place(file) else {
             return false;
         };
@@ -254,7 +271,7 @@ impl Covers {
         if art.width() > width || art.height() > height {
             art = art.resize(width, height, FilterType::CatmullRom);
         }
-        let drawn = if clear {
+        let drawn = if lossless {
             let mut png = Cursor::new(Vec::new());
             let drawn = DynamicImage::from(art.into_rgba8()).write_to(&mut png, ImageFormat::Png);
             drawn.ok().map(|()| png.into_inner())
@@ -268,9 +285,10 @@ impl Covers {
             .is_ok()
     }
 
-    /// The portrait that was fetched for this, if one was.
+    /// The cover that was fetched for this, if one was.
     pub fn portrait(&self, id: &str) -> Option<PathBuf> {
-        Some(self.portrait_path(id)).filter(|p| is_ours(p))
+        let all = [self.portrait_path(id), self.box_path(id)];
+        all.into_iter().find(|p| is_ours(p))
     }
 
     /// Changes whenever its art does; empty when it has no cover.
@@ -278,7 +296,8 @@ impl Covers {
         let Some(file) = self.poster_file(game) else {
             return String::new();
         };
-        let more = [self.hero_path(&game.id), self.logo_path(&game.id)];
+        let more = [Self::hero_path, Self::scene_path, Self::logo_path];
+        let more = more.map(|path| path(self, &game.id));
         let more = more.iter().filter(|p| p.exists()).map(|p| version(p));
         std::iter::once(version(&file)).chain(more).collect()
     }
@@ -318,6 +337,8 @@ impl Covers {
         let art = decode(file)?;
         let drawn = match kind {
             Kind::Poster { width } => poster(&art, width),
+            // It was made for a small screen, so large it is a little soft.
+            Kind::Scene => imageops::fast_blur(&fill(&flatten(&art), 1280, 480), 2.5),
             Kind::Backdrop => imageops::fast_blur(&fill(&flatten(&art), 192, 80), 12.0),
         };
         let bytes = jpeg(&drawn, 90)?;

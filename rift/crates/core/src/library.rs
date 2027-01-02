@@ -89,6 +89,13 @@ pub struct Assets {
 pub struct Game {
     pub id: String,
     pub title: String,
+    /// What its file calls it, when Rift knows a better name.
+    pub listed: String,
+    /// The console and the title of the game a native version is of, for one
+    /// that has no original in the library.
+    pub original: Option<(String, String)>,
+    /// The title is made of the name of the file.
+    pub from_file: bool,
     pub sort_by: String,
     pub franchise: String,
     pub summary: String,
@@ -908,6 +915,7 @@ fn scan(path: &Path, previous: &HashMap<String, Arc<titles::Clean>>) -> Result<L
                 id: game_id(&id, file.strip_prefix(&root).unwrap_or(file)),
                 title: base.clone(),
                 sort_by: base.clone(),
+                from_file: clean,
                 players: 1,
                 console: id.clone(),
                 file: file.into(),
