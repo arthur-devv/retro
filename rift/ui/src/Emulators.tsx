@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { EmulatorView, Plan, Source, Wish } from "./bindings";
 import { PillButton, Sheet } from "./controls";
 import { plural } from "./format";
@@ -10,22 +10,50 @@ import { toast, useRift } from "./store";
 
 const complain = (why: unknown) => toast(String(why));
 
+/** Changes emulators. Where a plan has to be agreed to, the sheet asks first. */
+export function useChange(): [act: (wish: Wish, of?: string, source?: Source | null) => Promise<void>, question: ReactNode] {
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const act = async (wish: Wish, of = "", source: Source | null = null) => {
+    const plan = await ipc.planEmulators(wish, of, source);
+    if (plan.confirm) setPlan(plan);
+    else ipc.changeEmulators(plan);
+  };
+  const question = plan && (
+    <Sheet
+      title={plan.title}
+      onClose={() => setPlan(null)}
+      actions={
+        <>
+          {plan.button && (
+            <PillButton
+              primary
+              onClick={() => {
+                setPlan(null);
+                ipc.changeEmulators(plan);
+              }}
+            >
+              {plan.button}
+            </PillButton>
+          )}
+          <PillButton onClick={() => setPlan(null)}>{plan.button ? "Cancel" : "Close"}</PillButton>
+        </>
+      }
+    >
+      <p className="whitespace-pre-line">{plan.body}</p>
+    </Sheet>
+  );
+  return [act, question];
+}
+
 /** Every emulator Rift knows, and all about the selected one. */
 export function EmulatorsPage({ startAt, onClose }: { startAt: string; onClose: () => void }) {
   const all = useRift((s) => s.emulators);
   const { items } = all;
   const [id, setId] = useState(startAt || items[0]?.id);
   const current = items.find((e) => e.id === id) ?? items[0];
-  const [plan, setPlan] = useState<Plan | null>(null);
+  const [act, question] = useChange();
 
   useEffect(() => void ipc.refreshEmulators(), []);
-
-  /** Ask first where the plan says so, else do it. */
-  const act = async (wish: Wish, of = "", source: Source | null = null) => {
-    const plan = await ipc.planEmulators(wish, of, source);
-    if (plan.confirm) setPlan(plan);
-    else ipc.changeEmulators(plan);
-  };
 
   const facts = [
     `${all.installed} of ${items.length} installed`,
@@ -61,31 +89,7 @@ export function EmulatorsPage({ startAt, onClose }: { startAt: string; onClose: 
       >
         {current && <Details key={current.id} emulator={current} act={act} />}
       </SplitPage>
-
-      {plan && (
-        <Sheet
-          title={plan.title}
-          onClose={() => setPlan(null)}
-          actions={
-            <>
-              {plan.button && (
-                <PillButton
-                  primary
-                  onClick={() => {
-                    setPlan(null);
-                    ipc.changeEmulators(plan);
-                  }}
-                >
-                  {plan.button}
-                </PillButton>
-              )}
-              <PillButton onClick={() => setPlan(null)}>{plan.button ? "Cancel" : "Close"}</PillButton>
-            </>
-          }
-        >
-          <p className="whitespace-pre-line">{plan.body}</p>
-        </Sheet>
-      )}
+      {question}
     </>
   );
 }

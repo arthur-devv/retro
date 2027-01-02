@@ -100,7 +100,12 @@ To use folders elsewhere, set `"covers"` or `"screenshots"` on the console to a 
 
 ## Ways to play
 
-Open a game and choose **Play with** to select your emulator, link a program you installed yourself or find native versions. **Ways to play** compares the options under the same game. Choose a linked option to make it your default. Saves can differ between versions.
+Open a game and choose **Play with** to select your emulator, link a program you installed yourself or find native versions. Saves can differ between versions.
+
+Below the game's figures, **Emulation** and **Native** show one list at a time. The tab with a tick has what **Play** starts.
+
+- **Emulation** shows the emulator Rift uses for the console, whether it is installed and how well it runs the game. **Configure** opens its page.
+- **Native** ranks the projects that play this game. Sort them by recommendation, rating, downloads or last release. A project without reviews or a download count gets no rank for that. The rating is what people who use Rift say, never how popular a project is. Choose a row to read more, or **Select** to make an installed one your default.
 
 A recompilation translates the original game code for a PC. A decompilation reconstructs source code that developers can build for a PC. A port adapts the game or its engine. Bring your own game files. Rift checks the selected copy against the project's setup file when available. A **Likely match** is based on a title. An **Incompatible copy** may need a different region or revision. Check the listed requirements before downloading.
 

@@ -119,7 +119,7 @@ export function ordered(items: ProjectRow[], order: Order, known: Known, game = 
     .map(([, p]) => p);
 }
 
-const count = (s: Signals) => (s.downloads === null ? "–" : `${short(s.downloads)}${s.more ? "+" : ""}`);
+export const countText = (s: Signals) => (s.downloads === null ? "–" : `${short(s.downloads)}${s.more ? "+" : ""}`);
 const starsNote = (s: Signals) => `${plural(s.stars, "person", "people")} starred it on GitHub. That is how popular it is, not how well it runs.`;
 const by = (r: CommunityRating) => `${short(countOf(r))} ${countOf(r) === 1 ? "review" : "reviews"}`;
 const communityNote = (r: CommunityRating) => `What most say, of ${plural(countOf(r), "review", "reviews")} by people who use Rift`;
@@ -145,7 +145,7 @@ export function DownloadCount({ signals: s }: { signals: Signals }) {
   return (
     <span title={downloadsNote(s)} className="tabular flex shrink-0 items-center gap-3 text-small font-semibold">
       <Icon name="download" className="size-13" />
-      {count(s)}
+      {countText(s)}
     </span>
   );
 }
@@ -194,9 +194,30 @@ export function SignalColumns({ signals: s }: { signals: Signals }) {
         </span>
       )}
       <span title={downloadsNote(s)} className={`w-72 ${s.downloads === null ? "invisible" : ""}`}>
-        <span className="block text-large leading-tight font-bold">{count(s)}</span>
+        <span className="block text-large leading-tight font-bold">{countText(s)}</span>
         <span className="block text-micro text-dim">downloads</span>
       </span>
+    </span>
+  );
+}
+
+/** What the community says, or you when nobody else did. Stars never stand in for it. */
+export function communityView(s: Signals): { verdict: Outcome; worth: number; reviews: number } | null {
+  if (s.community) return { verdict: mostSay(s.community), worth: worthOf(s.community), reviews: countOf(s.community) };
+  return s.verdict && { verdict: s.verdict, worth: s.worth ?? 0, reviews: 0 };
+}
+
+export function CommunityColumn({ signals: s }: { signals: Signals }) {
+  const said = communityView(s);
+  if (!said) return <span className="text-small text-dim">No reviews yet</span>;
+  const look = LOOKS[said.verdict];
+  return (
+    <span title={s.community ? communityNote(s.community) : verdictNote(s)} className="tabular block leading-tight">
+      <span className={`flex items-center gap-5 text-small font-semibold whitespace-nowrap ${look.text}`}>
+        <Icon name={look.icon} className="size-14" />
+        {look.short}
+      </span>
+      <span className="mt-2 block text-micro whitespace-nowrap text-dim">{s.community ? by(s.community) : s.yours ? "you said" : "sample"}</span>
     </span>
   );
 }
@@ -238,7 +259,7 @@ export function SignalPanel({ signals: s }: { signals: Signals }) {
         <div title={downloadsNote(s)} className={next}>
           <div className="tabular flex items-center gap-7 text-title leading-tight font-bold">
             <Icon name="download" className="size-20 text-accent" />
-            {count(s)}
+            {countText(s)}
           </div>
           <Caption sample={s.sample.downloads}>GitHub downloads</Caption>
         </div>

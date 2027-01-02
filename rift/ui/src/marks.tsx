@@ -57,8 +57,17 @@ export function ConsoleMark({ console, className = "size-22" }: { console: Conso
   );
 }
 
+/** How well an emulator plays a game. */
+export const RATINGS: Record<string, { label: string; level: number; tint: string }> = {
+  perfect: { label: "Perfect", level: 5, tint: "text-good" },
+  great: { label: "Great", level: 4, tint: "text-good" },
+  playable: { label: "Playable", level: 3, tint: "text-accent" },
+  issues: { label: "Has problems", level: 2, tint: "text-gold" },
+  broken: { label: "Does not run", level: 1, tint: "text-bad" },
+};
+
 /** An emulator's own icon. They ship with Rift, so one that is not installed looks the same. */
-export function EmulatorIcon({ emulator, className = "" }: { emulator: EmulatorView; className?: string }) {
+export function EmulatorIcon({ emulator, className = "" }: { emulator: Pick<EmulatorView, "id" | "name">; className?: string }) {
   const [missing, setMissing] = useState(false);
   if (missing) {
     return (

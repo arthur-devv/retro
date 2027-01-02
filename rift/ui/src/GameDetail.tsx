@@ -1,4 +1,3 @@
-import { bestNative } from "./choices";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Game, GameDetails, PlayOption, PortView, ProjectRow } from "./bindings";
 import { Menu } from "./controls";
@@ -12,7 +11,7 @@ import { byKeys, byPad } from "./hands";
 import { useHints } from "./Hints";
 import { isAccept, isCancel, useKeys } from "./keys";
 import { Lightbox } from "./Lightbox";
-import { ConsoleMark, statusTint, StatusMark } from "./marks";
+import { ConsoleMark, RATINGS, statusTint, StatusMark } from "./marks";
 import { AddNative } from "./AddNative";
 import { CoverPicker } from "./CoverPicker";
 import { Poster } from "./Poster";
@@ -20,17 +19,9 @@ import { OwnSheet } from "./Own";
 import { SavesSheet } from "./Saves";
 import { useGlide } from "./scroll";
 import { useDownloads } from "./Discover";
-import { BestNative, Ways } from "./Ways";
+import { Ways } from "./Ways";
 import { openField } from "./typing";
 import { ALL_PROJECTS, toast, useProjects, useRift } from "./store";
-
-const RATINGS: Record<string, { label: string; level: number; tint: string }> = {
-  perfect: { label: "Perfect", level: 5, tint: "text-good" },
-  great: { label: "Great", level: 4, tint: "text-good" },
-  playable: { label: "Playable", level: 3, tint: "text-accent" },
-  issues: { label: "Has problems", level: 2, tint: "text-gold" },
-  broken: { label: "Does not run", level: 1, tint: "text-bad" },
-};
 
 /** Ask again whenever the game changes: Rust decides what can be played. */
 function useDetails(id: string): [GameDetails | null, () => void] {
@@ -49,7 +40,7 @@ function useDetails(id: string): [GameDetails | null, () => void] {
   return [details?.id === id ? details : null, useCallback(() => setAsked((n) => n + 1), [])];
 }
 
-export function GameDetail(props: { game: Game; active: boolean; onNative: (port: string, game: string) => void; onProject: (project: ProjectRow, game: string) => void; onDiscover: (game: string) => void; onClose: () => void; onStop: () => void }) {
+export function GameDetail(props: { game: Game; active: boolean; onNative: (port: string, game: string) => void; onProject: (project: ProjectRow, game: string) => void; onDiscover: (game: string) => void; onEmulator: (emulator: string, game: string) => void; onClose: () => void; onStop: () => void }) {
   const { game, onNative, onClose, onStop } = props;
   const view = useRef<HTMLDivElement>(null);
   const { width, unit } = useSize(view);
@@ -60,7 +51,6 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
   const ports = useRift((s) => s.ports.items).filter((p) => p.games.includes(game.id));
   const found = useProjects(useMemo(() => ({ ...ALL_PROJECTS, game: game.id }), [game.id]));
   useDownloads((found?.items ?? []).slice(0, 10).map((p) => p.id));
-  const best = details && found && bestNative(game.id, found.items, details.options);
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState(false);
   const [covering, setCovering] = useState(false);
@@ -262,8 +252,6 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
                 </div>
               )}
 
-              {best && <BestNative game={game.id} project={best} onOpen={() => props.onProject(best, game.id)} />}
-
               <div className="mt-14 flex flex-wrap gap-6" role="radiogroup" aria-label="Status">
                 {STATUSES.map((status) => {
                   const on = game.status === status;
@@ -291,8 +279,11 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
                   game={game.id}
                   details={details}
                   ports={ports}
-                  projects={found?.items ?? []}
+                  projects={found?.items ?? null}
+                  room={(width - art) / unit - 80}
+                  onPlay={play}
                   onPrefer={prefer}
+                  onEmulator={(emulator) => props.onEmulator(emulator, game.id)}
                   onPort={(port) => onNative(port, game.id)}
                   onProject={(project) => props.onProject(project, game.id)}
                   onAll={() => props.onDiscover(game.id)}

@@ -294,7 +294,7 @@ function Row({ project: p, game, current, onSelect }: { project: ProjectRow; gam
   );
 }
 
-function State({ project: p, job }: { project: ProjectRow; job?: ProjectJob }) {
+export function State({ project: p, job }: { project: ProjectRow; job?: ProjectJob }) {
   const busy = job && job.stage !== "idle";
   const [text, tint, filled] = busy
     ? [job.text, "text-accent", true]
