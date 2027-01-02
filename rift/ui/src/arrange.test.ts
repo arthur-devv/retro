@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { ProjectRow } from "./bindings";
-import { arrange, CAPTION, HEAD, picks, STACKED } from "./home";
+import { arrange, CAPTION, HEAD, picks, STACKED } from "./arrange";
 
 const project = (id: string, more: Partial<ProjectRow> = {}) =>
   ({ id, repository: id, plays: id, games: [], standing: "discovered", refusal: "", installed: false, review: null, stars: 0, downloads: null, ...more }) as ProjectRow;

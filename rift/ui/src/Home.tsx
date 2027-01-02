@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import type { Game, ProjectRow } from "./bindings";
 import { MAKINGS, ProjectCover, Systems, useJob } from "./Discover";
 import { hueOf, lastPlayed, playTime, plural } from "./format";
-import { arrange, picks, STACKED } from "./home";
+import { arrange, picks, STACKED } from "./arrange";
 import { Icon, type IconName } from "./icons";
 import * as ipc from "./ipc";
 import { isAccept, useKeys } from "./keys";
