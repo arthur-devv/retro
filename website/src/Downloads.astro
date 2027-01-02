@@ -55,6 +55,7 @@ import { systems } from './releases';
 <script>
   import { riftReleases } from './links';
   import {
+    beta,
     latest,
     detect,
     published,
@@ -117,7 +118,7 @@ import { systems } from './releases';
     }
 
     const [best, ...rest] = installers(release, system);
-    const name = release.tag_name.replace(/^rift-/i, '') + (release.prerelease ? ' beta' : '');
+    const name = release.tag_name.replace(/^rift-/i, '') + (beta(release) ? ' beta' : '');
     offer('Download for ' + system, best.browser_download_url);
     version.textContent = name + ' · ' + method(best.name).name;
     hint.textContent = method(best.name).hint;

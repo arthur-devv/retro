@@ -225,7 +225,7 @@ In an AppImage, [`appimage.rs`](../rift/crates/core/src/appimage.rs) points GTK 
 
 Both official package scripts enable the `self-update` feature. Leave it off for downstream packages. Keep the private Ed25519 key outside the repository and back it up securely. Only the public key in `rift/crates/core/src/release/public-key.hex` ships with Rift. Losing the private key requires a manual upgrade to trust a new one.
 
-[The release workflow](RELEASING.md) signs with `rift/sign_updates.py`, which takes the two executables and the whole AppImage, because that has an update of its own. Each `.update` file starts with a 64-byte Ed25519 signature over the format, version, channel, platform and SHA-256 of the remaining bytes. The tool refuses a key that is not Rift's, and checks every file as Rift would before it installs one.
+[The release workflow](RELEASING.md) signs with `rift/sign_updates.py`, which takes the two executables and the whole AppImage, because that has an update of its own. Each `.update` file starts with a 64-byte Ed25519 signature over the format, version, channel, platform and SHA-256 of the remaining bytes. This channel must match GitHub's pre-release flag, so it is `stable` for every release after 0.9.0, betas included. The tool refuses a key that is not Rift's, and checks every file as Rift would before it installs one.
 
 There is no other update metadata. Rift reads the list of releases on GitHub, so an update exists from the moment its release is published, with all files.
 

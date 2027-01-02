@@ -45,7 +45,9 @@ def verify(public, version, channel, platform, asset):
 def package(folder, key, pinned=None):
     workspace = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]
     version = workspace["package"]["version"]
-    channel = workspace["metadata"]["release"]["channel"]
+    # Rift expects "beta" here for what GitHub calls a pre-release and "stable"
+    # for the rest. release.py publishes no pre-releases, betas included.
+    channel = "stable"
     public = subprocess.check_output(["openssl", "pkey", "-in", key, "-pubout", "-outform", "DER"])
     if public != bytes.fromhex("302a300506032b6570032100" + (pinned or PUBLIC_KEY).read_text().strip()):
         raise ValueError("The key does not match Rift's pinned update key")

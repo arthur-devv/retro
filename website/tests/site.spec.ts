@@ -117,7 +117,7 @@ test('rate limit keeps a link to releases', async ({ page }) => {
   await expect(page.locator('#version')).toContainText('Couldn’t');
   await expect(page.locator('#primary')).toHaveAttribute(
     'href',
-    'https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true',
+    'https://github.com/arthur-devv/rift/releases',
   );
   await page.locator('.platforms').getByText('macOS').click();
   await expect(page.locator('#primary')).toHaveText('Coming soon');

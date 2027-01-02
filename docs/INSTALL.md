@@ -29,7 +29,7 @@ sudo pacman -S --needed webkit2gtk-4.1 gtk3 sdl2-compat bubblewrap
 sudo apt install libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0 bubblewrap
 ```
 
-Download the archive and `SHA256SUMS` from [the newest release](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true) into one folder, then:
+Download the archive and `SHA256SUMS` from [the newest release](https://github.com/arthur-devv/rift/releases) into one folder, then:
 
 ```sh
 sha256sum -c --ignore-missing SHA256SUMS
@@ -49,7 +49,7 @@ To remove Rift, turn off its entry in the application menu and delete the AppIma
 
 ## Windows
 
-The Windows version is experimental and testing on real PCs is limited. You need 64-bit Windows 10 or 11 on an x86-64 PC. Download one of these from [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true), with `SHA256SUMS-windows` from the same release:
+The Windows version is experimental and testing on real PCs is limited. You need 64-bit Windows 10 or 11 on an x86-64 PC. Download one of these from [the newest release](https://github.com/arthur-devv/rift/releases), with `SHA256SUMS-windows` from the same release:
 
 | File | Use it to |
 | --- | --- |
@@ -96,7 +96,7 @@ The archive is written to `rift/target/package`. On Debian 12, `rift/appimage.sh
 
 ## Retro, the earlier version
 
-Retro v1.0.0 is the Qt app that Rift replaces. It is still available, can be installed beside Rift and shares its library, progress and covers. [Download](https://github.com/arthur-devv/rift/releases/tag/v1.0.0) · [Its installation guide](https://github.com/arthur-devv/rift/blob/v1.0.0/docs/INSTALL.md)
+Retro v1.0.0 is the Qt app that Rift replaces. It is no longer offered as a download, but you can build it from source. It can be installed beside Rift and shares its library, progress and covers. [Source code of v1.0.0](https://github.com/arthur-devv/rift/tree/v1.0.0) · [Its installation guide](https://github.com/arthur-devv/rift/blob/v1.0.0/docs/INSTALL.md)
 
 ### Build it from source
 
