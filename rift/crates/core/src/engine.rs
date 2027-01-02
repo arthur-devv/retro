@@ -32,6 +32,7 @@ use crate::hardware::{self, Hardware};
 use crate::iidb::{Iidb, Search};
 use crate::launch::{self, Command, Options, Problem, ProblemKind};
 use crate::library::{self, Compatibility, Console, Library, Source};
+use crate::lookup::Lookup;
 use crate::native::{self, NativeVersion, Runner, WindowsRunner};
 use crate::network::{Https, Network};
 use crate::performance::{self, Performance, Summary};
@@ -102,6 +103,9 @@ pub struct PlayOption {
 pub struct GameDetails {
     pub id: String,
     pub description: String,
+    /// The page on Wikipedia that is from, or 0.
+    #[ts(type = "number")]
+    pub page: u64,
     pub developer: String,
     pub publisher: String,
     pub genre: String,
@@ -301,6 +305,7 @@ pub struct Engine {
     config: PathBuf,
     covers: Arc<Covers>,
     portraits: Arc<Finder>,
+    lookup: Arc<Lookup>,
     iidb: Arc<Search>,
     pictures: Pictures,
     files: Files,
@@ -365,12 +370,19 @@ impl Engine {
             config.join("covers"),
             host.cache_home.join("rift/covers"),
         ));
+        let lookup = Lookup::new(
+            host.data_home.join("rift/details.json"),
+            host.cache_home.join("rift/names"),
+            network.clone(),
+        );
         let engine = Arc::new_cyclic(|this: &Weak<Self>| {
             let portraits = {
                 let (sink, this) = (sink.clone(), this.clone());
+                let known = this.clone();
                 Finder::new(
                     &config,
                     covers.clone(),
+                    lookup.clone(),
                     network.clone(),
                     Box::new(move |portraits| sink(Event::PortraitsChanged { portraits })),
                     Box::new(move |game| {
@@ -378,11 +390,18 @@ impl Engine {
                             engine.cover_changed(game);
                         }
                     }),
+                    Box::new(move || {
+                        if let Some(engine) = known.upgrade() {
+                            engine.describe();
+                            engine.emit(Event::LibraryChanged);
+                        }
+                    }),
                 )
             };
             Self {
                 this: this.clone(),
                 portraits: portraits.clone(),
+                lookup,
                 iidb: {
                     let (sink, this) = (sink.clone(), this.clone());
                     Search::new(
@@ -472,6 +491,8 @@ impl Engine {
             }
         });
         engine.state().show_own();
+        engine.describe();
+        engine.portraits.set_free(engine.finds_art());
         engine.covers.trim(COVER_CACHE);
         engine.tell_required();
         engine.tell_ports();
@@ -685,7 +706,8 @@ impl Engine {
             release_year: game.release_year,
             emulator: emulator.map(|e| e.name.clone()).unwrap_or_default(),
             compatibility: game.compatibility.clone(),
-            has_logo: game.assets.logo.is_some(),
+            page: game.page,
+            has_logo: self.covers.logo(game).is_some(),
             has_box: self.covers.box_file(game).is_some(),
             own_cover: self.covers.has_own(id),
             screenshots: game.assets.screenshots.len() as u32,
@@ -738,9 +760,21 @@ impl Engine {
             return covers::original(&icon);
         }
         let game = state.library.game(id)?;
+        if name == "backdrop"
+            && let Some(hero) = self.covers.hero(id)
+        {
+            drop(state);
+            return covers::original(&hero);
+        }
+        if name == "backdrop"
+            && let Some(scene) = self.covers.scene(id)
+        {
+            drop(state);
+            return self.covers.draw(&scene, Kind::Scene);
+        }
         let file = match name {
             "poster" | "backdrop" => self.covers.poster_file(game)?,
-            "logo" => game.assets.logo.clone()?,
+            "logo" => self.covers.logo(game)?,
             "box" => self.covers.box_file(game)?,
             _ => game
                 .assets
@@ -784,7 +818,83 @@ impl Engine {
         &self.pictures
     }
 
-    /// Look for the portraits this library lacks.
+    /// Add what was found about the games to the library.
+    fn describe(&self) {
+        let originals = state_file::read(&self.originals_path()).unwrap_or_default();
+        let mut state = self.state();
+        for game in &mut state.library.games {
+            let original: Option<[String; 2]> = originals
+                .get(&game.id)
+                .and_then(|o| serde_json::from_value(o.clone()).ok());
+            if let Some([console, title]) = original {
+                game.original = Some((console, title));
+            }
+        }
+        self.lookup.describe(&mut state.library.games);
+    }
+
+    /// Of which games the native versions are that you put on the shelf.
+    fn originals_path(&self) -> PathBuf {
+        self.host.data_home.join("rift/originals.json")
+    }
+
+    /// Projects on the shelf without their game get the art of that game.
+    async fn find_originals(&self) {
+        let open: Vec<_> = {
+            let state = self.state();
+            let own = state.library.games.iter();
+            let own = own.filter(|g| own::is_own(&g.id) && g.original.is_none());
+            let of = |game: &library::Game| {
+                let versions = state.store.native_versions(&game.id).ok()?;
+                let project = versions.iter().find_map(|v| projects::number(&v.port))?;
+                Some((game.id.clone(), project.to_owned()))
+            };
+            own.filter_map(of).collect()
+        };
+        let mut found = Map::new();
+        for (game, project) in open {
+            if let Some((console, title)) = self.projects.original(&project).await {
+                found.insert(game, serde_json::json!([console, title]));
+            }
+        }
+        if !found.is_empty() {
+            let saved = state_file::update(&self.originals_path(), |all| all.extend(found));
+            if let Err(e) = saved {
+                log::warn!("originals.json: {e}");
+            }
+            self.describe();
+        }
+    }
+
+    /// Whether to look for art and details without being asked.
+    fn finds_art(&self) -> bool {
+        self.preferences().get("findArtwork") != Some(&false.into())
+    }
+
+    /// The same as [`Self::find_portraits`], unless you turned that off.
+    fn complete_library(&self) {
+        if !self.finds_art() {
+            return;
+        }
+        let Some(engine) = self.this.upgrade() else {
+            return;
+        };
+        let shelf = self
+            .state()
+            .library
+            .games
+            .iter()
+            .any(|g| own::is_own(&g.id));
+        if !shelf {
+            return self.find_portraits();
+        }
+        tokio::spawn(async move {
+            engine.find_originals().await;
+            engine.find_portraits();
+        });
+    }
+
+    /// Look for the art and the details this library lacks.
     pub fn find_portraits(&self) {
         let games = self.state().library.games.clone();
         self.portraits.start(games);
@@ -843,7 +953,7 @@ impl Engine {
         self.accounts.begin();
         self.begun.store(true, Relaxed);
         self.remember_all();
-        self.find_portraits();
+        self.complete_library();
     }
 
     /// Rift is quitting. Blocks until nothing is left half done.
@@ -861,6 +971,9 @@ impl Engine {
     }
 
     pub fn set_preference(&self, key: &str, value: Value) {
+        if key == "findArtwork" {
+            self.portraits.set_free(value != Value::Bool(false));
+        }
         let saved = state_file::update(&self.config.join("memory.json"), |values| {
             values.insert(key.into(), value);
         });
@@ -1355,12 +1468,13 @@ impl Engine {
         self.tell_required();
         self.tell_ports();
         self.projects.set_games(self.owned_games());
+        self.describe();
         self.emit(Event::RefreshingChanged { refreshing: false });
         self.emit(Event::LibraryChanged);
         self.notice(text);
         if self.begun.load(Relaxed) {
             self.remember_all();
-            self.find_portraits();
+            self.complete_library();
         }
     }
 

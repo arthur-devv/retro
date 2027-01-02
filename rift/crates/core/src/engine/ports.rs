@@ -272,6 +272,7 @@ impl Engine {
         drop(state);
         self.emit(Event::GamesChanged { games });
         if own {
+            self.describe();
             self.emit(Event::LibraryChanged);
         }
         Ok(())

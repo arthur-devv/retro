@@ -37,6 +37,8 @@ pub enum Kind {
     },
     /// The cover's own colours, for behind a game page.
     Backdrop,
+    /// A small picture of the game, for the same place.
+    Scene,
 }
 
 pub struct Covers {
@@ -65,7 +67,26 @@ impl Covers {
         self.chosen.join(format!("portraits/{name}.jpg"))
     }
 
-    /// Yours, then a fetched portrait, then what the library found.
+    fn fetched(&self, folder: &str, id: &str, kind: &str) -> PathBuf {
+        let name = hex(&Sha256::digest(id));
+        self.chosen.join(format!("{folder}/{name}.{kind}"))
+    }
+    /// A cover of another shape, for a game that had none at all.
+    fn box_path(&self, id: &str) -> PathBuf {
+        self.fetched("boxes", id, "jpg")
+    }
+    fn hero_path(&self, id: &str) -> PathBuf {
+        self.fetched("heroes", id, "jpg")
+    }
+    fn scene_path(&self, id: &str) -> PathBuf {
+        self.fetched("scenes", id, "png")
+    }
+    fn logo_path(&self, id: &str) -> PathBuf {
+        self.fetched("logos", id, "png")
+    }
+
+    /// Yours, then a fetched portrait, then what the library found, then
+    /// whatever else was fetched.
     pub fn poster_file(&self, game: &Game) -> Option<PathBuf> {
         let a = &game.assets;
         [self.own_path(&game.id), self.portrait_path(&game.id)]
@@ -76,6 +97,23 @@ impl Covers {
                     .into_iter()
                     .find_map(Clone::clone)
             })
+            .or_else(|| Some(self.box_path(&game.id)).filter(|p| is_ours(p)))
+    }
+
+    /// The wide picture that was fetched for behind its page.
+    pub fn hero(&self, id: &str) -> Option<PathBuf> {
+        Some(self.hero_path(id)).filter(|p| is_ours(p))
+    }
+
+    /// A picture of the game being played, for when there is no such picture.
+    pub fn scene(&self, id: &str) -> Option<PathBuf> {
+        Some(self.scene_path(id)).filter(|p| is_ours(p))
+    }
+
+    /// The library's logo, or the one that was fetched.
+    pub fn logo(&self, game: &Game) -> Option<PathBuf> {
+        let own = game.assets.logo.clone();
+        own.or_else(|| Some(self.logo_path(&game.id)).filter(|p| is_ours(p)))
     }
 
     /// Is there a cover you chose yourself?
@@ -136,7 +174,14 @@ impl Covers {
     /// Give the cover you chose, and the portrait that was found, to another
     /// game. One that has its own keeps it.
     pub fn hand_over(&self, from: &str, to: &str) -> std::io::Result<()> {
-        for path in [Self::own_path, Self::portrait_path] {
+        for path in [
+            Self::own_path,
+            Self::portrait_path,
+            Self::box_path,
+            Self::hero_path,
+            Self::scene_path,
+            Self::logo_path,
+        ] {
             let (from, to) = (path(self, from), path(self, to));
             if from.exists() && !to.exists() {
                 fs::rename(from, to)?;
@@ -182,17 +227,79 @@ impl Covers {
             .is_ok()
     }
 
-    /// The portrait that was fetched for this, if one was.
-    pub fn portrait(&self, id: &str) -> Option<PathBuf> {
-        Some(self.portrait_path(id)).filter(|p| is_ours(p))
+    /// Keep a fetched cover that is not 2:3, for a game without any.
+    pub fn write_box(&self, id: &str, bytes: &[u8]) -> bool {
+        let like_a_box = |w: f64, h: f64| (0.45..=2.0).contains(&(w / h)) && w.min(h) >= 120.0;
+        self.write_fetched(self.box_path(id), bytes, like_a_box, (1200, 1200), false)
     }
 
-    /// Changes whenever the cover does; empty when there is none.
+    /// Keep a fetched picture for behind the page of a game.
+    pub fn write_hero(&self, id: &str, bytes: &[u8]) -> bool {
+        let wide = |w: f64, h: f64| w >= h * 1.7 && w >= 900.0;
+        self.write_fetched(self.hero_path(id), bytes, wide, (1920, 1240), false)
+    }
+
+    pub fn write_scene(&self, id: &str, bytes: &[u8]) -> bool {
+        let any = |w: f64, h: f64| w >= 128.0 && h >= 96.0;
+        self.write_fetched(self.scene_path(id), bytes, any, (1280, 960), true)
+    }
+
+    /// Keep a fetched logo, with what is transparent in it.
+    pub fn write_logo(&self, id: &str, bytes: &[u8]) -> bool {
+        let any = |w: f64, h: f64| w >= 40.0 && h >= 16.0;
+        self.write_fetched(self.logo_path(id), bytes, any, (900, 420), true)
+    }
+
+    fn write_fetched(
+        &self,
+        file: PathBuf,
+        bytes: &[u8],
+        fits: impl Fn(f64, f64) -> bool,
+        (width, height): (u32, u32),
+        lossless: bool,
+    ) -> bool {
+        let clear = file.parent().is_some_and(|p| p.ends_with("logos"));
+        let Some(file) = self.place(file) else {
+            return false;
+        };
+        let Some(mut art) = decode_outside(bytes) else {
+            return false;
+        };
+        if !fits(art.width().into(), art.height().into()) || (clear && !art.color().has_alpha()) {
+            return false;
+        }
+        if art.width() > width || art.height() > height {
+            art = art.resize(width, height, FilterType::CatmullRom);
+        }
+        let drawn = if lossless {
+            let mut png = Cursor::new(Vec::new());
+            let drawn = DynamicImage::from(art.into_rgba8()).write_to(&mut png, ImageFormat::Png);
+            drawn.ok().map(|()| png.into_inner())
+        } else {
+            jpeg(&flatten(&art), 90)
+        };
+        let Some(drawn) = drawn else { return false };
+        fs::create_dir_all(file.parent().expect("inside the covers"))
+            .and_then(|()| write_atomic(&file, &drawn, 0o644))
+            .inspect_err(|e| log::error!("{}: {e}", file.display()))
+            .is_ok()
+    }
+
+    /// The cover that was fetched for this, if one was.
+    pub fn portrait(&self, id: &str) -> Option<PathBuf> {
+        let all = [self.portrait_path(id), self.box_path(id)];
+        all.into_iter().find(|p| is_ours(p))
+    }
+
+    /// Changes whenever its art does; empty when it has no cover.
     pub fn version(&self, game: &Game) -> String {
         let Some(file) = self.poster_file(game) else {
             return String::new();
         };
-        version(&file)
+        let more = [Self::hero_path, Self::scene_path, Self::logo_path];
+        let more = more.map(|path| path(self, &game.id));
+        let more = more.iter().filter(|p| p.exists()).map(|p| version(p));
+        std::iter::once(version(&file)).chain(more).collect()
     }
 
     /// The scan of the box, when that is not already the cover.
@@ -230,6 +337,8 @@ impl Covers {
         let art = decode(file)?;
         let drawn = match kind {
             Kind::Poster { width } => poster(&art, width),
+            // It was made for a small screen, so large it is a little soft.
+            Kind::Scene => imageops::fast_blur(&fill(&flatten(&art), 1280, 480), 2.5),
             Kind::Backdrop => imageops::fast_blur(&fill(&flatten(&art), 192, 80), 12.0),
         };
         let bytes = jpeg(&drawn, 90)?;

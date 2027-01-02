@@ -30,7 +30,7 @@ for file in $files; do
     crates/core/src/emulators/*) groups="$groups emulators" ;;
     crates/core/src/ports/*|crates/core/src/native.rs|crates/core/src/saves.rs) groups="$groups ports" ;;
     crates/core/src/projects/*) groups="$groups projects" ;;
-    crates/core/src/covers.rs|crates/core/src/portraits.rs|crates/core/src/pictures.rs|crates/core/src/iidb.rs|crates/core/src/catalogue.rs|crates/core/src/artwork.rs)
+    crates/core/src/covers.rs|crates/core/src/portraits.rs|crates/core/src/lookup.rs|crates/core/src/gamedb.rs|crates/core/src/pictures.rs|crates/core/src/iidb.rs|crates/core/src/catalogue.rs|crates/core/src/artwork.rs)
       groups="$groups artwork" ;;
     crates/core/src/engine/ports.rs) groups="$groups ports engine" ;;
     crates/core/src/engine/projects.rs) groups="$groups projects engine" ;;

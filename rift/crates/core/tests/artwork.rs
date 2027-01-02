@@ -15,6 +15,7 @@ use rift_core::covers::Covers;
 use rift_core::engine::{Engine, Event};
 use rift_core::iidb::ArtKind;
 use rift_core::library::Source;
+use rift_core::lookup::Lookup;
 use rift_core::network::{Answer, Network, Reply, Request};
 use rift_core::pictures::Place;
 use rift_core::portraits::Finder;
@@ -209,9 +210,10 @@ async fn portraits_are_fetched_once_and_only_where_needed() {
     let before = app.cover("square");
     app.engine.find_portraits();
     let status = app.portraits().await;
-    assert_eq!(status, "1 new portrait cover, 1 not found.");
-    // Three for the one that was found, one for the one that was not.
-    assert_eq!(ours(), 4);
+    assert_eq!(status, "Found 1 cover.");
+    // For the one that was found its name, background, logo, and the cover in
+    // two steps, and for the other its name.
+    assert_eq!(ours(), 6);
     app.network
         .check("Authorization", &format!("Bearer {KEY}"), GRID);
     assert_ne!(app.cover("square"), before);
@@ -224,9 +226,251 @@ async fn portraits_are_fetched_once_and_only_where_needed() {
     // Neither is asked for again, in this run or the next.
     let again = App::open(app.root.clone(), app.network.clone(), None);
     again.engine.begin();
-    assert_eq!(again.portraits().await, "Your covers are up to date.");
-    assert_eq!(ours(), 4);
+    assert_eq!(again.portraits().await, "Your artwork is up to date.");
+    assert_eq!(ours(), 6);
     assert!(!format!("{:?}", again.engine.snapshot()).contains(KEY));
+}
+
+fn clear_png(width: u32, height: u32) -> Vec<u8> {
+    let mut out = Cursor::new(Vec::new());
+    image::RgbaImage::from_pixel(width, height, image::Rgba([200, 30, 30, 90]))
+        .write_to(&mut out, image::ImageFormat::Png)
+        .unwrap();
+    out.into_inner()
+}
+
+/// What the free services say of two games.
+fn free_services(network: &Pages) {
+    let entity = "http://www.wikidata.org/entity";
+    // One answer for both questions, as the query is not looked at here.
+    let rows = [
+        ("1", "Q10", "Paper Comet: Dusk"),
+        ("0", "Q11", "Moon Golf"),
+        ("1", "Q12", "Something Else"),
+        ("P577", "Q10", "1998-11-21T00:00:00Z 11 "),
+        ("P178", "Q10", "Dusk Works"),
+        ("P136", "Q10", "platform game"),
+        ("P1733", "Q10", "77"),
+        ("page", "Q10", "Paper Comet"),
+    ];
+    let rows = rows.map(|(kind, id, value)| format!("{kind},{entity}/{id},{value}\r\n"));
+    let answer = format!("k,g,l\r\n{}", rows.concat());
+    network.put("https://query.wikidata.org/sparql", answer);
+    let pages = json!({ "query": { "pages": { "5": { "pageid": 5, "title": "Paper Comet",
+        "extract": "Paper Comet is a game.\nMore." } } } });
+    network.put("https://en.wikipedia.org/w/api.php", pages.to_string());
+
+    let thumbnails = "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%2064";
+    network.put(
+        format!("{thumbnails}/Named_Boxarts/"),
+        "<a href=\"Moon%20Golf%20(USA).png\">",
+    );
+    let golf = format!("{thumbnails}/Named_Boxarts/Moon%20Golf%20(USA).png");
+    network.put(golf, png(512, 360));
+    let items = json!({ "response": { "store_items": [{ "assets": {
+        "asset_url_format": "steam/apps/77/${FILENAME}?t=1",
+        "library_capsule_2x": "x/cover.jpg", "library_hero": "y/hero.jpg" } }] } });
+    let steam = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/";
+    network.put(steam, items.to_string());
+    let art = "https://shared.steamstatic.com/store_item_assets/steam/apps/77";
+    network.put(format!("{art}/x/cover.jpg"), png(600, 900));
+    network.put(format!("{art}/y/hero.jpg"), png(1920, 620));
+    network.put(format!("{art}/logo.png"), clear_png(1200, 400));
+}
+
+fn n64(extra: serde_json::Value) -> App {
+    let mut games = vec![
+        json!({ "id": "comet", "title": "Paper Comet - Dusk", "collection": "n64" }),
+        json!({ "id": "golf", "title": "Moon Golf", "collection": "n64" }),
+        json!({ "id": "own", "title": "My Own Game", "collection": "n64" }),
+    ];
+    games.extend(extra.as_array().unwrap().iter().cloned());
+    let app = App::new(json!([]));
+    let library = json!({ "games": games,
+        "collections": [{ "shortname": "n64", "name": "Nintendo 64" }] });
+    fs::write(app.root.join("library.json"), library.to_string()).unwrap();
+    let App { root, _dir, .. } = app;
+    App::open(root, Arc::default(), _dir)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_library_is_completed_without_a_key() {
+    let app = n64(json!([
+        { "id": "mine", "title": "Paper Comet: Dusk", "collection": "n64", "developer": "Me",
+          "summary": "As I say.", "releaseYear": 1997 },
+        // The same name, but years before: another game.
+        { "id": "older", "title": "Paper Comet: Dusk", "collection": "n64", "releaseYear": 1990 },
+    ]));
+    free_services(&app.network);
+    app.engine.begin();
+    let status = app.portraits().await;
+    assert_eq!(status, "Found 3 covers, 2 backgrounds and 2 logos.");
+
+    let comet = app.engine.details("comet").unwrap();
+    assert_eq!(comet.developer, "Dusk Works");
+    assert_eq!(comet.genre, "Platform");
+    assert_eq!(comet.release, "1998-11-21");
+    assert_eq!(comet.description, "Paper Comet is a game.");
+    assert_eq!(comet.page, 5);
+    assert!(comet.has_logo);
+    let genres = app.engine.snapshot().facets.genres;
+    assert!(genres.iter().any(|g| g.name == "Platform"));
+    let hero = app.engine.picture("backdrop", "comet", 0).unwrap();
+    assert_eq!(image::load_from_memory(&hero.bytes).unwrap().width(), 1920);
+    let logo = app.engine.picture("logo", "comet", 0).unwrap();
+    let logo = image::load_from_memory(&logo.bytes).unwrap();
+    assert!(logo.width() == 900 && logo.color().has_alpha());
+
+    // What the library says itself is not replaced.
+    let mine = app.engine.details("mine").unwrap();
+    assert_eq!((&*mine.developer, mine.release_year), ("Me", 1997));
+    assert_eq!((&*mine.description, mine.page), ("As I say.", 0));
+
+    // A box of another shape is better than nothing, and nothing than a guess.
+    assert!(!app.cover("golf").is_empty());
+    assert!(app.cover("own").is_empty());
+    assert!(app.cover("older").is_empty());
+    assert!(app.engine.details("own").unwrap().developer.is_empty());
+
+    // No service but the store is sent anything of yours.
+    for request in &*app.network.asked.lock().unwrap() {
+        assert!(
+            !request.url.as_str().contains("My%20Own"),
+            "{}",
+            request.url
+        );
+        assert!(!request.url.as_str().contains("steamgriddb"));
+        assert!(
+            request
+                .headers
+                .iter()
+                .all(|(name, _)| name.starts_with("Accept"))
+        );
+    }
+
+    // It is all still there the next time, and nobody is asked again.
+    let count = app.network.count();
+    let again = App::open(app.root.clone(), app.network.clone(), None);
+    assert_eq!(again.engine.details("comet").unwrap().genre, "Platform");
+    again.engine.find_portraits();
+    assert_eq!(again.portraits().await, "Your artwork is up to date.");
+    assert_eq!(app.network.count(), count);
+}
+
+/// Releases with one product code are one game, unless they are known as two.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_game_has_the_art_of_its_other_countries() {
+    let app = n64(json!([
+        { "id": "suisei", "title": "Kami no Suisei", "collection": "n64" },
+        { "id": "tsuki", "title": "Tsuki", "collection": "n64" },
+    ]));
+    free_services(&app.network);
+    let entity = "http://www.wikidata.org/entity";
+    let rows = format!(
+        "k,g,l\r\n1,{entity}/Q10,Paper Comet: Dusk\r\n1,{entity}/Q11,Moon Golf\r\n\
+         1,{entity}/Q12,Tsuki\r\nP178,{entity}/Q10,Dusk Works\r\n"
+    );
+    app.network.put("https://query.wikidata.org/sparql", rows);
+    let list = [
+        ("Paper Comet - Dusk (USA)", "NUS-NPCE-USA"),
+        ("Kami no Suisei (Japan)", "NUS-NPCJ-JPN"),
+        ("Moon Golf (USA)", "NUS-NMGE-USA"),
+        ("Tsuki (Japan)", "NUS-NMGJ-JPN"),
+    ]
+    .map(|(name, code)| format!("\ngame (\n\tname \"{name}\"\n\tserial \"{code}\"\n)"));
+    app.network.put(
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/\
+         no-intro/Nintendo%20-%20Nintendo%2064.dat",
+        list.concat(),
+    );
+    app.engine.begin();
+    app.portraits().await;
+    let developer = |id: &str| app.engine.details(id).unwrap().developer;
+    assert_eq!(developer("suisei"), "Dusk Works");
+    assert!(!app.cover("golf").is_empty());
+    assert!(app.cover("tsuki").is_empty());
+}
+
+/// A native version is known by the game it is made from, also without it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_port_has_the_art_of_its_game() {
+    let dir = tempfile::tempdir().unwrap();
+    let network = Arc::new(Pages::default());
+    let list = |system: &str, names: &[&str]| {
+        let links = names.iter().map(|n| format!("<a href=\"{n}.png\">"));
+        let address = format!("https://thumbnails.libretro.com/{system}/Named_Boxarts/");
+        network.put(address, links.collect::<String>());
+    };
+    let n64 = "Nintendo%20-%20Nintendo%2064";
+    list(
+        n64,
+        &[
+            "Moon%20Golf%20(USA)",
+            "Comet%20Quest%20-%20Mask%20of%20Dusk%20(USA)",
+        ],
+    );
+    list("Microsoft%20-%20Xbox", &["Moon%20Golf%20(USA)"]);
+    let boxed = "Comet%20Quest%20-%20Mask%20of%20Dusk%20(USA)";
+    let boxed = format!("https://thumbnails.libretro.com/{n64}/Named_Boxarts/{boxed}.png");
+    network.put(boxed, png(512, 360));
+
+    let lookup = Lookup::new(
+        dir.path().join("d.json"),
+        dir.path().join("n"),
+        network.clone(),
+    );
+    let of = async |title: &str, years| {
+        let name = Name {
+            years,
+            ..name(title)
+        };
+        lookup.original(&[name]).await.unwrap()
+    };
+    let game = |console: &str, title: &str| Some((console.to_owned(), title.to_owned()));
+    let mask = game("n64", "Comet Quest - Mask of Dusk");
+    assert_eq!(of("Mask of Dusk", None).await, mask);
+    assert_eq!(
+        of("Comet Quest: Mask of Dusk", Some((1996, 2002))).await,
+        mask
+    );
+    // Two games of one name, until the console is known.
+    assert_eq!(of("Moon Golf", None).await, None);
+    assert_eq!(
+        of("Moon Golf", Some((2001, 2008))).await,
+        game("xbox", "Moon Golf")
+    );
+    // A part of the name is not enough.
+    assert_eq!(of("Dusk", None).await, None);
+    assert_eq!(of("Comet Quest", None).await, None);
+
+    let art = art_in(dir.path(), &network);
+    let names = [name("Mask of Dusk")];
+    assert!(art.find(&names).await.is_some(), "no match at SteamGridDB");
+    assert!(art.version(&names).starts_with("g-"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_asked_when_it_is_turned_off() {
+    let app = n64(json!([]));
+    app.engine.set_preference("findArtwork", false.into());
+    app.engine.begin();
+    assert!(!app.engine.portraits().view().busy);
+    // By hand it still can be.
+    free_services(&app.network);
+    app.engine.find_portraits();
+    assert!(app.portraits().await.starts_with("Found"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_answer_is_not_a_miss() {
+    let app = n64(json!([]));
+    app.network.say(Some(500));
+    app.engine.find_portraits();
+    assert!(app.portraits().await.contains("could not be"));
+    app.network.say(None);
+    free_services(&app.network);
+    app.engine.find_portraits();
+    assert!(app.portraits().await.starts_with("Found 2 covers"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -236,12 +480,13 @@ async fn a_refusal_ends_the_search_and_blames_no_game() {
         { "id": "two", "title": "Two", "collection": "a" },
     ]));
     app.engine.portraits().set_key(KEY).unwrap();
-    for (n, status, says) in [(1, 401, "rejected"), (2, 429, "slow down")] {
+    for (status, says) in [(401, "rejected"), (429, "slow down")] {
         app.network.say(Some(status));
         app.engine.find_portraits();
         assert!(app.portraits().await.contains(says));
-        assert_eq!(app.network.count(), n);
     }
+    // They may have gone at the same time, but each only once.
+    assert!((2..=4).contains(&app.network.count()));
     assert!(!app.root.join("config/portraits.json").exists());
 
     app.network.silent.store(true, Relaxed);
@@ -250,7 +495,8 @@ async fn a_refusal_ends_the_search_and_blames_no_game() {
     assert_eq!(app.engine.portraits().view().status, "Stopped.");
     app.engine.portraits().set_key("").unwrap();
     app.engine.find_portraits();
-    assert!(!app.engine.portraits().view().busy);
+    // Nobody else knows this console, so without a key nobody is asked.
+    assert_eq!(app.portraits().await, "Your artwork is up to date.");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -398,7 +644,19 @@ fn name(title: &str) -> Name {
 fn art_in(root: &std::path::Path, network: &Arc<Pages>) -> Art {
     let covers = Arc::new(Covers::new(root.join("own"), root.join("drawn")));
     let silent = || Box::new(|_| ());
-    let finder = Finder::new(root, covers, network.clone(), silent(), Box::new(|_| ()));
+    let finder = Finder::new(
+        root,
+        covers,
+        Lookup::new(
+            root.join("details.json"),
+            root.join("names"),
+            network.clone(),
+        ),
+        network.clone(),
+        silent(),
+        Box::new(|_| ()),
+        Box::new(|| ()),
+    );
     finder.set_key(KEY).unwrap();
     Art::new(&root.join("cache"), finder)
 }
@@ -429,9 +687,14 @@ async fn projects_of_one_game_share_its_cover() {
     assert!(a.is_some() && a == b && c);
     assert_eq!(art.version(&names), "g6");
     // Two searches, the list of covers and the cover.
-    assert_eq!(network.count(), 4);
+    let to_steamgriddb = || {
+        let asked = network.asked.lock().unwrap();
+        let to = |r: &&Request| r.url.as_str().contains("steamgriddb");
+        asked.iter().filter(to).count()
+    };
+    assert_eq!(to_steamgriddb(), 4);
     assert_eq!(art.find(&names[1..]).await, a, "another name for it");
-    assert_eq!(network.count(), 4);
+    assert_eq!(to_steamgriddb(), 4);
 
     // Without a match there is no cover, least of all one of another game.
     assert_eq!(art.find(&names[..1]).await, None);
@@ -442,7 +705,7 @@ async fn projects_of_one_game_share_its_cover() {
     assert_eq!(art.version(&names), "g6");
     assert_eq!(art.find(&names).await, a);
     assert_eq!(art.find(&names[..1]).await, None);
-    assert_eq!(network.count(), 4);
+    assert_eq!(to_steamgriddb(), 4);
 }
 
 #[tokio::test(flavor = "multi_thread")]

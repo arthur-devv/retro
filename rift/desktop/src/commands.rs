@@ -321,7 +321,10 @@ pub fn copy_text(text: String) -> Result<(), String> {
 #[tauri::command(async)]
 pub fn open_website(url: String) -> Result<(), String> {
     let known = ports::ports().iter().any(|p| p.website == url);
-    if !known && !PAGES.contains(&url.as_str()) {
+    // The page a description is from, by its number.
+    let page = url.strip_prefix("https://en.wikipedia.org/?curid=");
+    let page = page.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+    if !known && !page && !PAGES.contains(&url.as_str()) {
         return Err("This is not a page Rift knows.".into());
     }
     open_with_desktop(&url)

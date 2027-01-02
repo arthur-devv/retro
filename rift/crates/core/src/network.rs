@@ -182,6 +182,18 @@ pub async fn ask(
     limit: usize,
     patience: Duration,
 ) -> Result<(u16, Vec<u8>), Failure> {
+    let answer = ask_politely(network, url, headers, limit, patience).await;
+    answer.map(|(status, _, body)| (status, body))
+}
+
+/// The same, with the seconds the service wants to be left alone.
+pub async fn ask_politely(
+    network: &dyn Network,
+    url: Url,
+    headers: Vec<(&'static str, String)>,
+    limit: usize,
+    patience: Duration,
+) -> Result<(u16, Option<u64>, Vec<u8>), Failure> {
     let request = Request {
         url,
         headers,
@@ -199,7 +211,7 @@ pub async fn ask(
                 }
             }
         }
-        Ok((reply.status, bytes))
+        Ok((reply.status, reply.wait, bytes))
     };
     timeout(patience, whole)
         .await

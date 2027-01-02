@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rift_core::covers::Covers;
+use rift_core::lookup::Lookup;
 use rift_core::network::Https;
 use rift_core::portraits::Finder;
 use rift_core::projects::art::Art;
@@ -32,9 +33,15 @@ async fn main() {
     let finder = Finder::new(
         Path::new(config),
         covers,
+        Lookup::new(
+            Path::new(cache).join("details.json"),
+            Path::new(cache).join("names"),
+            Arc::new(Https::default()),
+        ),
         Arc::new(Https::default()),
         Box::new(|_| ()),
         Box::new(|_| ()),
+        Box::new(|| ()),
     );
     let art = Art::new(Path::new(cache), finder);
     all.sort_by_key(|p| std::cmp::Reverse(p.repository.stars));

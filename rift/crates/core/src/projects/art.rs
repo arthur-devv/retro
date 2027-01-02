@@ -1,5 +1,5 @@
 //! Covers for projects whose game is not in the library, from SteamGridDB
-//! with your own key. The names a project may mean are tried in turn, and one
+//! with your own key, or libretro's scan of the box. The names a project may mean are tried in turn, and one
 //! counts only when a game of that name exists there. Answers are kept, found
 //! or not, and one picture serves every project of the same game.
 
@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use rusqlite::{Connection, params};
+use sha2::{Digest, Sha256};
 use tokio::sync::Semaphore;
 
 use super::naming::Name;
@@ -84,6 +85,9 @@ fn open(folder: &Path) -> rusqlite::Result<(Connection, HashMap<String, Answer>)
 }
 
 fn file_of(game: i64) -> String {
+    if game < 0 {
+        return format!("libretro:{}", -game);
+    }
     format!("steamgriddb:{game}")
 }
 
@@ -148,9 +152,16 @@ impl Art {
     pub fn version(&self, names: &[Name]) -> String {
         match self.found(names) {
             Some(game) => format!("g{game}"),
-            None if self.has_key() && self.open(names) => "wanted".into(),
+            None if (self.has_key() || self.finder.is_free()) && self.open(names) => {
+                "wanted".into()
+            }
             None => String::new(),
         }
+    }
+
+    /// The console and title of the game these names mean.
+    pub async fn original(&self, names: &[Name]) -> Option<(String, String)> {
+        self.finder.original(names).await.ok().flatten()
     }
 
     /// Still leaving SteamGridDB alone?
@@ -162,7 +173,14 @@ impl Art {
 
     /// With another key it may answer at once.
     pub fn wake(&self) {
-        self.state().resting = None;
+        let mut state = self.state();
+        state.resting = None;
+        state.answers.retain(|_, answer| answer.cover);
+        if let Some(store) = &state.store
+            && let Err(e) = store.execute("DELETE FROM answers WHERE cover = 0", [])
+        {
+            log::warn!("answers.db: {e}");
+        }
     }
 
     /// Someone is looking at a cover that is not there yet.
@@ -238,19 +256,50 @@ impl Art {
     }
 
     async fn ask(&self, name: &Name, known: Option<Answer>) -> Result<bool, ()> {
+        if !self.has_key() || known.is_some_and(|a| a.game < 0) {
+            return self.ask_freely(name).await;
+        }
         let game = match known {
             Some(answer) => Some(answer.game),
             None => self.finder.game_of(&name.title, name.years).await?,
         };
         let Some(game) = game else {
-            self.answer(name, 0, false);
-            return Ok(false);
+            return self.ask_freely(name).await;
         };
         let place = file_of(game);
         let mut cover = self.kept.portrait(&place).is_some();
         if !cover && let Some(bytes) = self.finder.cover_of(game).await? {
             let kept = self.kept.clone();
             let write = move || kept.write_portrait_at(&place, &bytes, QUALITY);
+            cover = tokio::task::spawn_blocking(write).await.unwrap_or(false);
+        }
+        if !cover {
+            return self.ask_freely(name).await;
+        }
+        self.answer(name, game, cover);
+        Ok(cover)
+    }
+
+    /// Without a key. The box is of another shape for some consoles.
+    async fn ask_freely(&self, name: &Name) -> Result<bool, ()> {
+        if !self.finder.is_free() {
+            self.answer(name, 0, false);
+            return Ok(false);
+        }
+        let Some(original) = self.finder.original(std::slice::from_ref(name)).await? else {
+            self.answer(name, 0, false);
+            return Ok(false);
+        };
+        let hash = Sha256::digest(format!("{}\0{}", original.0, original.1));
+        let number = i64::from_le_bytes(hash[..8].try_into().expect("eight bytes"));
+        let game = -(number & i64::MAX).max(1);
+        let place = file_of(game);
+        let mut cover = self.kept.portrait(&place).is_some();
+        if !cover && let Some(bytes) = self.finder.box_of(&original).await? {
+            let kept = self.kept.clone();
+            let write = move || {
+                kept.write_portrait_at(&place, &bytes, QUALITY) || kept.write_box(&place, &bytes)
+            };
             cover = tokio::task::spawn_blocking(write).await.unwrap_or(false);
         }
         self.answer(name, game, cover);
