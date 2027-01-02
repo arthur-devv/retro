@@ -47,6 +47,8 @@ jobs:
         with:
           workspaces: rift
           shared-key: catalogue-service-${{ matrix.arch }}
+          # Pull requests only read, see ci.yml.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build
         working-directory: rift
         run: cargo build --locked --release -p rift-catalogue
