@@ -139,7 +139,7 @@ Maintainers set the labels, so you don't need to. Open your pull request as a dr
   - `changes requested`: only after you submit a GitHub review with **Request changes**.
   - `approved`: only after you submit a GitHub review with **Approve** and every check has passed.
   - `on hold`: you have paused it deliberately and left a comment saying why and what would resume it.
-- Approve and request changes with GitHub's review feature, never with a label alone. Merging depends on an approving review and passing checks, not on the label.
+- Approve and request changes with GitHub's review feature, never with a label alone. GitHub accepts changes to `main` only through a pull request on which **All checks passed** is green. The label does not decide it.
 - If new commits arrive or a check fails after approval, move the pull request back to `under review` until it is reviewed again and the checks pass.
 - When taking a pull request off hold, replace `on hold` with the label that matches its GitHub review state.
 - Checks for a first-time contributor's pull request wait for a maintainer to approve the workflow run. Approve the run after reading the changes, and don't treat checks that haven't run as passing.
