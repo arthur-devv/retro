@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Game, GameDetails, PlayOption, PortView, ProjectRow } from "./bindings";
+import type { Game, GameDetails, PlayOption, ProjectRow } from "./bindings";
 import { Menu } from "./controls";
 import { lastPlayed, measured, parseDuration, playTime, plural, released, STATUS_LABELS, STATUSES } from "./format";
 import { useSize } from "./Tiles";
@@ -49,6 +49,15 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
   const chooseDisc = (disc: number) => void ipc.setDisc(game.id, disc).then(reload, (why) => toast(String(why)));
   const prefer = (option: string) =>
     ipc.setPreferred(game.id, option).then(reload, (why) => toast(String(why)));
+
+  const unlink = (version: number, name: string) =>
+    void ipc.removeNative(version).then(
+      () => {
+        reload();
+        toast(`Unlinked ${name}. Its files and saves are untouched.`);
+      },
+      (why) => toast(String(why)),
+    );
 
   /** What the arrow keys are on. Without it, Accept plays. */
   const [on, setOn] = useState<"" | "play" | "other">("");
@@ -102,7 +111,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
     ["Enter", on === "other" ? "Select" : running ? "Close game" : "Play"],
     ["Escape", "Back"],
     ["f", "Favourite"],
-    ["t", "Play with"],
+    ["t", game.own ? "Play with" : "Ways to play"],
     ["s", "Status"],
     [["PageUp", "PageDown"], "Scroll"],
   ]);
@@ -118,7 +127,14 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
     }
     else if (key === "s") ipc.setStatus(game.id, STATUSES[(STATUSES.indexOf(game.status) + 1) % STATUSES.length]!);
     else if (key === "f") ipc.setFavorite(game.id, !game.favorite);
-    else if (key === "t") setMenu(true);
+    else if (key === "t") {
+      if (game.own) setMenu(true);
+      else {
+        const tab = view.current?.querySelector<HTMLElement>("[role=tab][aria-selected=true]");
+        tab?.focus({ preventScroll: true });
+        tab && glide.to(glide.target() + Math.max(0, tab.getBoundingClientRect().bottom + 320 * unit - view.current!.clientHeight));
+      }
+    }
     else if (key === "c") setCovering(true);
     // Nothing behind this page hears a key.
     return true;
@@ -191,8 +207,8 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
 
               <div className="relative mt-22 flex items-center gap-10">
                 <PlayButton running={!!running} stopping={running?.stopping ?? false} onClick={play} />
-                {details && (
-                  <Method details={details} open={menu} onOpen={setMenu} onPick={prefer} onAdd={() => setAdding(true)} onRemoved={reload} ports={ports} onPort={(port) => onNative(port, game.id)} found={found?.total ?? 0} onDiscover={() => props.onDiscover(game.id)} onSaves={() => setSaving(true)} own={game.own} onEdit={() => setEditing(true)} onDisc={chooseDisc} />
+                {details && game.own && (
+                  <Method details={details} open={menu} onOpen={setMenu} onPick={prefer} onAdd={() => setAdding(true)} onUnlink={unlink} />
                 )}
                 <button
                   data-nav
@@ -275,6 +291,8 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
                       room={room}
                       onPlay={play}
                       onPrefer={prefer}
+                      onAdd={() => setAdding(true)}
+                      onUnlink={unlink}
                       onEmulator={(emulator) => props.onEmulator(emulator, game.id)}
                       onPort={(port) => onNative(port, game.id)}
                       onProject={(project) => props.onProject(project, game.id)}
@@ -372,29 +390,11 @@ function PlayButton(props: { running: boolean; stopping: boolean; onClick: () =>
 
 const kind = (option: PlayOption) => (option.version ? "Native" : "Emulation");
 
-/** Which way the game starts, and the other ways it can. */
-function Method(props: {
-  details: GameDetails;
-  open: boolean;
-  onOpen: (open: boolean) => void;
-  onPick: (option: string) => void;
-  onAdd: () => void;
-  onRemoved: () => void;
-  ports: PortView[];
-  onPort: (port: string) => void;
-  /** How many projects on GitHub play it. */
-  found: number;
-  onDiscover: () => void;
-  onSaves: () => void;
-  /** You added it: there is no game to find other versions of. */
-  own: boolean;
-  onEdit: () => void;
-  onDisc: (disc: number) => void;
-}) {
-  const { details, open, onOpen, onPick, onAdd, onRemoved } = props;
+/** What starts a game you added yourself. The others have their ways to play below. */
+function Method(props: { details: GameDetails; open: boolean; onOpen: (open: boolean) => void; onPick: (option: string) => void; onAdd: () => void; onUnlink: (version: number, name: string) => void }) {
+  const { details, open, onOpen, onPick, onAdd, onUnlink } = props;
   const chosen = details.options.find((o) => o.key === details.preferred) ?? details.options[0]!;
   const version = chosen.version;
-  const linked = details.options.map((o) => o.version?.port);
   return (
     <div className="relative">
       <button
@@ -423,47 +423,14 @@ function Method(props: {
               detail: o.problem || o.detail,
               note: kind(o),
             })),
-            ...(details.discs.length > 1
-              ? details.discs.flatMap((label, disc) =>
-                  disc === details.disc ? [] : [{ key: `disc:${disc}`, label: `Change to ${label}`, mark: <Icon name="next" className="size-15 text-mid" /> }],
-                )
-              : []),
-            ...(props.own ? [{ key: "edit", label: "Rename or remove…", mark: <Icon name="settings" className="size-15 text-mid" /> }] : []),
-            ...props.ports
-              .filter((p) => p.guided)
-              .map((p) => ({
-                key: `port:${p.id}`,
-                label: linked.includes(p.id) ? `Manage ${p.name}…` : `Set up ${p.name}…`,
-                detail: p.busy ? p.statusText : undefined,
-                mark: <Icon name={linked.includes(p.id) ? "settings" : "add"} className="size-15 text-mid" />,
-              })),
-            ...(props.own ? [] : [{
-              key: "discover",
-              label: "Find native versions…",
-              detail: props.found ? `${plural(props.found, "project", "projects")} on GitHub` : undefined,
-              mark: <Icon name="search" className="size-15 text-mid" />,
-            }]),
-            { key: "add", label: props.own ? "Link another version…" : "Link one you installed…", mark: <Icon name="add" className="size-15 text-mid" /> },
-            ...(details.emulator ? [{ key: "saves", label: "Saves and backups…", detail: `Of ${details.emulator}`, mark: <Icon name="download" className="size-15 text-mid" /> }] : []),
-            ...(version && !version.port && !(props.own && details.options.length < 2) ? [{ key: "remove", label: `Unlink ${version.name}`, mark: <Icon name="close" className="size-15 text-mid" /> }] : []),
+            { key: "add", label: "Link another version…", mark: <Icon name="add" className="size-15 text-mid" /> },
+            ...(version && !version.port && details.options.length > 1 ? [{ key: "remove", label: `Unlink ${version.name}`, mark: <Icon name="close" className="size-15 text-mid" /> }] : []),
           ]}
           onPick={(key) => {
             onOpen(false);
-            if (key.startsWith("port:")) props.onPort(key.slice(5));
-            else if (key === "discover") props.onDiscover();
-            else if (key === "saves") props.onSaves();
-            else if (key === "edit") props.onEdit();
-            else if (key.startsWith("disc:")) props.onDisc(Number(key.slice(5)));
-            else if (key === "add") onAdd();
-            else if (key === "remove") {
-              ipc.removeNative(version!.id).then(
-                () => {
-                  onRemoved();
-                  toast(`Unlinked ${version!.name}. Its files and saves are untouched.`);
-                },
-                (why) => toast(String(why)),
-              );
-            } else if (key !== chosen.key) onPick(key);
+            if (key === "add") onAdd();
+            else if (key === "remove") onUnlink(version!.id, version!.name);
+            else if (key !== chosen.key) onPick(key);
           }}
         />
       )}

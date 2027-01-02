@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { GameDetails, PlayOption, PortView, ProjectRow } from "./bindings";
 import { bestNative, nativeWays, ranked, status, type NativeWay } from "./choices";
-import { Dropdown, PillButton } from "./controls";
+import { Dropdown, Menu, PillButton } from "./controls";
 import { State, SystemColumn, systems, useJob } from "./Discover";
 import { useChange } from "./Emulators";
 import { playTime, plural } from "./format";
@@ -44,6 +44,9 @@ interface Does {
   onEmulator: (emulator: string) => void;
   onPort: (port: string) => void;
   onProject: (project: ProjectRow) => void;
+  /** To link a version you installed yourself, and to undo that. */
+  onAdd: () => void;
+  onUnlink: (version: number, name: string) => void;
 }
 
 /** Emulation or a native version: what starts the game, and what else could. */
@@ -100,10 +103,11 @@ export function Ways(props: Does & { details: GameDetails; ports: PortView[]; /*
           })}
         </div>
         <span className="flex-1" />
-        {tab === "native" && natives.length > 0 && (
+        {tab === "native" && (
           <>
-            <PreviewTag />
+            {natives.length > 0 && <PreviewTag />}
             {natives.length > 1 && <Dropdown name="Sort by" choices={SORTS} value={order} onPick={(order) => choose({ order })} />}
+            <More options={details.options} onFind={() => props.onAll("")} onAdd={props.onAdd} onUnlink={props.onUnlink} />
           </>
         )}
       </div>
@@ -138,6 +142,56 @@ export function Ways(props: Does & { details: GameDetails; ports: PortView[]; /*
     </section>
   );
 }
+
+/** What is needed now and then for native versions. */
+function More(props: { options: PlayOption[]; onFind: () => void; onAdd: () => void; onUnlink: (version: number, name: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  // What Rift installed is removed on its own page.
+  const own = props.options.flatMap(({ version }) => (version && !version.port ? [version] : []));
+  const close = () => {
+    setOpen(false);
+    button.current?.focus({ preventScroll: true });
+  };
+  return (
+    <div className="relative">
+      <button
+        ref={button}
+        data-nav
+        aria-label="More for native versions"
+        title="Find or link a native version"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={`grid size-32 place-items-center rounded-button border text-mid transition-colors hover:bg-surface-up hover:text-text focus:border-accent ${open ? "border-accent" : "border-stroke"}`}
+      >
+        <Icon name="add" className="size-16" />
+      </button>
+      {open && (
+        <Menu
+          title="Native versions"
+          className="right-0 w-280"
+          value=""
+          onClose={close}
+          choices={[
+            { key: "add", label: "Link one you installed…", mark: <Icon name="add" className="size-15 text-mid" /> },
+            { key: "find", label: "Find native versions…", mark: <Icon name="search" className="size-15 text-mid" /> },
+            ...own.map(({ id, name }) => ({ key: `unlink:${id}`, label: `Unlink ${name}`, mark: <Icon name="close" className="size-15 text-mid" /> })),
+          ]}
+          onPick={(key) => {
+            close();
+            if (key === "add") props.onAdd();
+            else if (key === "find") props.onFind();
+            else {
+              const version = own.find((v) => key === `unlink:${v.id}`);
+              if (version) props.onUnlink(version.id, version.name);
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
 /** One line of either list. All of it opens more about it, apart from the button. */
 function Row(props: { name: string; room: number; selected: boolean; best?: string; note: string; warn?: boolean; lead: ReactNode; onOpen?: () => void; children: ReactNode; action: ReactNode }) {
   const { selected } = props;

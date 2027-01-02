@@ -36,7 +36,7 @@ Rift measures how long the program you chose runs. A program that only hands ove
 
 ### Games on several discs
 
-Files that differ only in the number of the disc, such as `Saga (USA) (Disc 1).chd` and `Saga (USA) (Disc 2).chd`, are one game. Choose the disc on its page, or with **Play with** on a controller. Rift remembers it. Regions, revisions and file types are never mixed. If the emulator accepts `.m3u` playlists and you have one, the playlist is the game and its discs are not listed.
+Files that differ only in the number of the disc, such as `Saga (USA) (Disc 1).chd` and `Saga (USA) (Disc 2).chd`, are one game. Choose the disc on its page. Rift remembers it. Regions, revisions and file types are never mixed. If the emulator accepts `.m3u` playlists and you have one, the playlist is the game and its discs are not listed.
 
 The game has the progress of its first disc. What the other discs had is kept but not shown. To list every disc by itself again, add `"discs": "separate"` to the console in `library.json`.
 
@@ -100,7 +100,7 @@ To use folders elsewhere, set `"covers"` or `"screenshots"` on the console to a 
 
 ## Ways to play
 
-Open a game and choose **Play with** to select your emulator, link a program you installed yourself or find native versions. Saves can differ between versions.
+Open a game and choose the **Emulation** or **Native** tab to select what starts it. The **+** on the Native tab links a program you installed yourself, unlinks it again, or finds more native versions. A game you added yourself has **Play with** beside Play instead. Saves can differ between versions.
 
 Below the game's figures, **Emulation** and **Native** show one list at a time. The tab with a tick has what **Play** starts.
 
