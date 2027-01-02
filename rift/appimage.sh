@@ -1,7 +1,7 @@
 #!/bin/sh
 # Make the AppImage from what package.sh built. Run it on Debian 12, which is
 # old enough for its libraries to work on every supported distribution.
-# Needs curl, file, squashfs-tools and the packages in ci.yml.
+# Needs curl, file, squashfs-tools and the packages in packages.yml.
 set -eu
 cd "$(dirname "$0")"
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)

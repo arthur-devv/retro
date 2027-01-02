@@ -15,6 +15,8 @@ Push-Location $PSScriptRoot
 $previousSamples = $env:VITE_SAMPLES
 try {
     $env:VITE_SAMPLES = $null
+    # A cache may bring back those of an earlier version.
+    if (Test-Path target\windows-assets) { Remove-Item target\windows-assets -Recurse -Force }
     Invoke-Checked npm.cmd @('--prefix','ui','ci')
     Invoke-Checked npm.cmd @('--prefix','ui','run','build')
     if ($Test) {

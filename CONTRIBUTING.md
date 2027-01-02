@@ -12,7 +12,7 @@ Comment on the issue before you start so others know it is taken. Ask questions 
 
 ## Build and test
 
-For Windows builds, follow the [Windows test guide](docs/WINDOWS.md). Before publishing the next Rift release, [check the Windows release requirements](docs/WINDOWS.md#release-assets) for the installer and portable ZIP.
+For Windows builds, follow the [Windows test guide](docs/WINDOWS.md).
 
 Fork the repository, clone your fork and create a topic branch. New work belongs in [`rift/`](rift). Install [its build tools](docs/INSTALL.md#build-from-source), then run these commands from the checkout.
 
@@ -41,19 +41,24 @@ If you run Cargo yourself, use `--workspace --test NAME` and not `-p rift-core`,
 | Change | Checks |
 | --- | --- |
 | Documentation | Links, headings and installed files |
-| Interface, core or window of Rift | The tests of those parts |
-| Dependencies or packaging | Those, plus packages that are started on clean systems: the archive on Debian 13 and Arch Linux, the AppImage also on Ubuntu and Fedora |
+| Interface, core or window of Rift | The tests of those parts, on Linux and Windows |
+| Dependencies or packaging | Those, plus packages that are started on clean systems: the archive on Debian 13 and Arch Linux, the AppImage also on Ubuntu and Fedora, the installer and the portable ZIP on Windows |
 | The Qt app | Its tests on both systems |
-| Anything merged to `main` | Every app that changed is also packaged and started on both systems |
+| The website | It has [its own workflow](.github/workflows/website.yml) |
+| Every change | That no two file names are the same on Windows, which ignores case |
+| Anything merged to `main` | Every app that changed is also packaged and started on all its systems |
 
 [`changes.py`](.github/scripts/changes.py) holds these rules. A file it does not know runs everything. A failing test is a bug in the test or in Rift: fix it, do not rerun it until it passes. Let a test wait for what should happen, not for a guessed amount of time.
 
 ### Releasing Rift
 
-1. Raise the version in `rift/Cargo.toml` and set `channel` there to `beta` or `stable`, update `CHANGELOG.md` and merge.
-2. Wait for **All checks passed** on that commit on `main`.
-3. Publish the archive, AppImage and `SHA256SUMS` that run built and tested, not local builds: `gh run download RUN -n rift-linux-x86_64`. Tag the same commit `rift-vVERSION`.
-4. Attach the [Windows files](docs/WINDOWS.md#release-assets) to the draft before you publish it. GitHub then puts a **Download Rift** section with links to the files at the top of the notes, so don't write one yourself. It fails if a file is missing. Attach the file, then run **Release notes** again with the tag.
+Maintainers run one command. It tests, packages, signs and publishes by itself. [Releasing Rift](docs/RELEASING.md)
+
+```sh
+gh workflow run release.yml -f version=0.9.1
+```
+
+In a pull request, don't change the version. Describe what users will notice under `## Unreleased` at the top of `CHANGELOG.md`, and add that heading if it is not there.
 
 ## Where to work
 

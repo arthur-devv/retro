@@ -1,0 +1,292 @@
+name: Packages
+
+# Builds Rift for Linux and Windows at the same time and starts the results on
+# clean systems. CI and releases both call this, so that what a release does
+# was tried on main before.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The version of a release. Without one, these are packages to test
+        type: string
+        default: ""
+      essential:
+        description: Start the packages on one system of each kind only
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    # Older than every supported system, so that the program and the libraries
+    # in the AppImage also run on newer ones.
+    container:
+      image: debian:bookworm-slim
+      options: --init
+    timeout-minutes: 30
+    env:
+      RUST: 1.100.1
+      LANG: C.UTF-8
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      # A release that is started again on the same commit, for example after
+      # a rehearsal, takes what was built then. Only runs on main can write
+      # what main reads here.
+      - name: Look for a finished build of this commit and version
+        id: built
+        if: inputs.version != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            rift/target/package/rift-*.tar.gz
+            rift/target/package/Rift-x86_64.AppImage
+            rift/target/package/SHA256SUMS
+          key: release-linux-${{ github.sha }}-${{ inputs.version }}
+      - name: Install build dependencies
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          # Nothing here has to survive a power cut.
+          echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/ci
+          apt-get update
+          apt-get install --no-install-recommends -y ca-certificates curl git python3 \
+            build-essential perl pkg-config libwebkit2gtk-4.1-dev libsdl2-dev desktop-file-utils openssl \
+            file squashfs-tools xz-utils dconf-gsettings-backend gsettings-desktop-schemas librsvg2-common
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: rift/ui/package-lock.json
+      - name: Install Rust
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
+            sh -s -- -y --profile minimal --default-toolchain "$RUST"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          workspaces: rift
+          shared-key: package-bookworm
+          # See ci.yml.
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Put in the version
+        if: inputs.version != '' && steps.built.outputs.cache-hit != 'true'
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: release-source
+      - name: Package
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          python3 rift/test_sign_updates.py
+          desktop-file-validate rift/desktop/rift.desktop
+          npm --prefix rift/ui ci --prefer-offline --no-audit --no-fund
+          rift/package.sh
+          rift/appimage.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: rift-linux-x86_64
+          path: |
+            rift/target/package/rift-*.tar.gz
+            rift/target/package/Rift-x86_64.AppImage
+            rift/target/package/SHA256SUMS
+          if-no-files-found: error
+          overwrite: true
+          # Already compressed.
+          compression-level: 0
+
+  windows:
+    name: Windows
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+    steps:
+      - name: Look for a finished build of this commit and version
+        id: built
+        if: inputs.version != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: rift/target/windows-assets
+          key: release-windows-${{ github.sha }}-${{ inputs.version }}
+      - name: Preserve LF endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: rift/ui/package-lock.json
+      - name: Install Rust
+        if: steps.built.outputs.cache-hit != 'true'
+        # Not for the whole job, because it would be part of the cache's key.
+        env:
+          RUST: 1.100.1
+        run: |
+          rustup toolchain install $env:RUST --profile minimal --no-self-update
+          rustup default $env:RUST
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          workspaces: rift
+          shared-key: package
+          # See ci.yml.
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Put in the version
+        if: inputs.version != '' && steps.built.outputs.cache-hit != 'true'
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: release-source
+      # The tests run at the same time, in ci.yml.
+      - name: Package
+        if: steps.built.outputs.cache-hit != 'true'
+        run: rift\package-windows.ps1
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: rift-windows-x64
+          path: rift/target/windows-assets/*/*
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+
+  archive:
+    name: Archive · ${{ matrix.distro }}
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: ${{ fromJSON(inputs.essential && '["debian13"]' || '["debian13", "arch-linux"]') }}
+    container:
+      image: ${{ matrix.distro == 'debian13' && 'debian:trixie-slim' || 'archlinux:base' }}
+      # Closed programs stay as zombies without an init to reap them.
+      options: --init
+    steps:
+      - name: Install Arch runtime
+        if: matrix.distro == 'arch-linux'
+        run: |
+          pacman -Syu --noconfirm --needed webkit2gtk-4.1 gtk3 sdl2-compat ttf-dejavu \
+            xorg-server-xvfb xorg-xauth dbus
+      - name: Install Debian runtime
+        if: matrix.distro == 'debian13'
+        run: |
+          echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/ci
+          apt-get update
+          apt-get install --no-install-recommends -y ca-certificates fonts-dejavu-core \
+            libwebkit2gtk-4.1-0 libgtk-3-0t64 libsdl2-2.0-0 xvfb xauth dbus
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: rift-linux-x86_64
+      - name: Verify the archive and open it from an empty profile
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+          WEBKIT_DISABLE_DMABUF_RENDERER: 1
+          VERSION: ${{ inputs.version }}
+        run: |
+          sha256sum -c SHA256SUMS
+          tar -xzf rift-*.tar.gz
+          cd rift-*/bin
+          export HOME="$(mktemp -d)"
+          ./rift --version | tee version
+          [ -z "$VERSION" ] || grep -qwF "$VERSION" version
+          ./rift --config ../share/doc/rift/examples/sample/library.json --check
+          timeout 120 xvfb-run -a dbus-run-session -- ./rift \
+            --config ../share/doc/rift/examples/sample/library.json --shot "$HOME/sample.png"
+          test -s "$HOME/sample.png"
+
+  appimage:
+    name: AppImage · ${{ matrix.distro }}
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: ${{ fromJSON(inputs.essential && '["ubuntu24"]' || '["ubuntu24", "debian13", "fedora", "arch-linux"]') }}
+    container:
+      image: >-
+        ${{ matrix.distro == 'ubuntu24' && 'ubuntu:24.04'
+        || matrix.distro == 'debian13' && 'debian:trixie-slim'
+        || matrix.distro == 'fedora' && 'fedora:latest'
+        || 'archlinux:base' }}
+      options: --init
+    steps:
+      # What every desktop has. GTK, WebKit and SDL must come from the AppImage.
+      - name: Install a bare desktop
+        run: |
+          if command -v apt-get; then
+            echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/ci
+            apt-get update
+            apt-get install --no-install-recommends -y ca-certificates fonts-dejavu-core xvfb xauth dbus \
+              libgl1 libegl1 libgbm1 libfontconfig1 libfreetype6 libharfbuzz0b libfribidi0 libasound2t64 \
+              libx11-xcb1 libwayland-client0 libwayland-server0 libwayland-egl1 libgpg-error0 libcom-err2
+          elif command -v dnf; then
+            dnf install -y --setopt=install_weak_deps=False dejavu-sans-fonts xorg-x11-server-Xvfb xorg-x11-xauth \
+              dbus-daemon libglvnd-glx libglvnd-egl mesa-libgbm mesa-dri-drivers mesa-libEGL mesa-libGL fontconfig \
+              freetype harfbuzz fribidi alsa-lib libX11-xcb libwayland-client libwayland-server libwayland-egl
+          else
+            pacman -Syu --noconfirm --needed ttf-dejavu xorg-server-xvfb xorg-xauth dbus mesa libglvnd \
+              fontconfig harfbuzz fribidi alsa-lib libx11 wayland
+          fi
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: rift-linux-x86_64
+      - name: Open the AppImage from an empty profile
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+          WEBKIT_DISABLE_DMABUF_RENDERER: 1
+          # Containers have no FUSE.
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          sha256sum -c SHA256SUMS
+          chmod +x Rift-x86_64.AppImage
+          tar -xzf rift-*.tar.gz --strip-components=5 --wildcards '*/examples/sample'
+          export HOME="$(mktemp -d)"
+          ./Rift-x86_64.AppImage --version
+          ./Rift-x86_64.AppImage --config sample/library.json --check
+          timeout 180 xvfb-run -a dbus-run-session -- ./Rift-x86_64.AppImage \
+            --config sample/library.json --shot "$HOME/sample.png"
+          test -s "$HOME/sample.png"
+
+  windows-start:
+    name: Installer and portable ZIP
+    needs: windows
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: rift-windows-x64
+          path: candidates
+      - name: Ensure WebView2 is available for portable startup
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Microsoft\EdgeWebView\Application\*\msedgewebview2.exe")) {
+            Invoke-WebRequest "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile "WebView2Setup.exe"
+            $setup = Start-Process .\WebView2Setup.exe -ArgumentList "/silent", "/install" -PassThru -Wait
+            if ($setup.ExitCode -ne 0) { throw "WebView2 setup failed: $($setup.ExitCode)" }
+          }
+      - name: Check both packages on a fresh runner
+        env:
+          RIFT_RUNNER: ${{ runner.environment }}
+        run: python -X utf8 rift/windows_smoke.py candidates

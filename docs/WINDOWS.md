@@ -117,26 +117,10 @@ native installation, WebView2 rendering, hardware input or real game compatibili
 
 ## Release assets
 
-Run **Experimental Windows x64 packages** manually on the release commit
-on `main`. The workflow runs tests on a Windows runner and stages the
-`rift-windows-x64` artifact. It has no release write permissions.
+[A release](RELEASING.md) builds the installer and the portable ZIP, starts
+both on a fresh GitHub Windows machine and publishes the same files. To get
+them for a branch, run `gh workflow run ci.yml --ref BRANCH` and download the
+`rift-windows-x64` artifact of that run.
 
-1. Confirm the Windows run and the Linux release run both passed on the
-   exact commit tagged `rift-vVERSION`. Download the Windows artifact from
-   that run into a fresh folder. Locate `SHA256SUMS-windows` and verify both
-   files alongside it with `sha256sum -c SHA256SUMS-windows`.
-2. Record any [testing on a real PC](#testing-on-a-real-pc) of those exact
-   files. Without it, say in the release notes that the Windows version is
-   experimental, unsigned and untested on real PCs.
-3. Attach **all three files** to the same draft release as
-   the Linux archive and its separate `SHA256SUMS`. From the Windows artifact
-   folder, replace `VERSION` with the release version and run the following
-   before publishing.
-
-   ```sh
-   gh release upload rift-vVERSION Rift_VERSION_x64-setup.exe Rift_VERSION_x64-portable.zip SHA256SUMS-windows --repo arthur-devv/rift
-   ```
-
-4. [Sign and attach the automatic updates](ARCHITECTURE.md#signing-automatic-updates) before publishing.
-5. Check both Windows downloads against the recorded hashes, then update
-   the README and the release notes with any remaining limitations. Keep the tested binaries unchanged.
+If a release was [tested on a real PC](#testing-on-a-real-pc), say so in its
+notes. They otherwise call Windows experimental, unsigned and untested there.
