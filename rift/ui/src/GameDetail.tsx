@@ -1,6 +1,5 @@
-import { bestNative } from "./choices";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Game, GameDetails, PlayOption, PortView, ProjectRow } from "./bindings";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Game, GameDetails, PlayOption, ProjectRow } from "./bindings";
 import { Menu } from "./controls";
 import { lastPlayed, measured, parseDuration, playTime, plural, released, STATUS_LABELS, STATUSES } from "./format";
 import { useSize } from "./Tiles";
@@ -12,7 +11,7 @@ import { byKeys, byPad } from "./hands";
 import { useHints } from "./Hints";
 import { isAccept, isCancel, useKeys } from "./keys";
 import { Lightbox } from "./Lightbox";
-import { ConsoleMark, statusTint, StatusMark } from "./marks";
+import { ConsoleMark, RATINGS, statusTint, StatusMark } from "./marks";
 import { AddNative } from "./AddNative";
 import { CoverPicker } from "./CoverPicker";
 import { Poster } from "./Poster";
@@ -20,36 +19,12 @@ import { OwnSheet } from "./Own";
 import { SavesSheet } from "./Saves";
 import { useGlide } from "./scroll";
 import { useDownloads } from "./Discover";
-import { BestNative, Ways } from "./Ways";
+import { Ways } from "./Ways";
+import type { Order } from "./Signals";
 import { openField } from "./typing";
-import { ALL_PROJECTS, toast, useProjects, useRift } from "./store";
+import { ALL_PROJECTS, toast, useDetails, useProjects, useRift } from "./store";
 
-const RATINGS: Record<string, { label: string; level: number; tint: string }> = {
-  perfect: { label: "Perfect", level: 5, tint: "text-good" },
-  great: { label: "Great", level: 4, tint: "text-good" },
-  playable: { label: "Playable", level: 3, tint: "text-accent" },
-  issues: { label: "Has problems", level: 2, tint: "text-gold" },
-  broken: { label: "Does not run", level: 1, tint: "text-bad" },
-};
-
-/** Ask again whenever the game changes: Rust decides what can be played. */
-function useDetails(id: string): [GameDetails | null, () => void] {
-  const revision = useRift((s) => s.revision);
-  const [details, setDetails] = useState<GameDetails | null>(null);
-  const [asked, setAsked] = useState(0);
-  const projects = useRift((s) => s.projects.revision);
-  const emulators = useRift((s) => s.emulators.items.filter((e) => e.installed).map((e) => e.id).join());
-  useEffect(() => {
-    let current = true;
-    ipc.details(id).then((next) => current && setDetails(next));
-    return () => {
-      current = false;
-    };
-  }, [id, revision, asked, emulators, projects]);
-  return [details?.id === id ? details : null, useCallback(() => setAsked((n) => n + 1), [])];
-}
-
-export function GameDetail(props: { game: Game; active: boolean; onNative: (port: string, game: string) => void; onProject: (project: ProjectRow, game: string) => void; onDiscover: (game: string) => void; onClose: () => void; onStop: () => void }) {
+export function GameDetail(props: { game: Game; active: boolean; onNative: (port: string, game: string) => void; onProject: (project: ProjectRow, game: string) => void; onDiscover: (game: string, order?: Order) => void; onEmulator: (emulator: string, game: string) => void; onClose: () => void; onStop: () => void }) {
   const { game, onNative, onClose, onStop } = props;
   const view = useRef<HTMLDivElement>(null);
   const { width, unit } = useSize(view);
@@ -60,7 +35,6 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
   const ports = useRift((s) => s.ports.items).filter((p) => p.games.includes(game.id));
   const found = useProjects(useMemo(() => ({ ...ALL_PROJECTS, game: game.id }), [game.id]));
   useDownloads((found?.items ?? []).slice(0, 10).map((p) => p.id));
-  const best = details && found && bestNative(game.id, found.items, details.options);
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState(false);
   const [covering, setCovering] = useState(false);
@@ -75,6 +49,15 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
   const chooseDisc = (disc: number) => void ipc.setDisc(game.id, disc).then(reload, (why) => toast(String(why)));
   const prefer = (option: string) =>
     ipc.setPreferred(game.id, option).then(reload, (why) => toast(String(why)));
+
+  const unlink = (version: number, name: string) =>
+    void ipc.removeNative(version).then(
+      () => {
+        reload();
+        toast(`Unlinked ${name}. Its files and saves are untouched.`);
+      },
+      (why) => toast(String(why)),
+    );
 
   /** What the arrow keys are on. Without it, Accept plays. */
   const [on, setOn] = useState<"" | "play" | "other">("");
@@ -128,7 +111,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
     ["Enter", on === "other" ? "Select" : running ? "Close game" : "Play"],
     ["Escape", "Back"],
     ["f", "Favourite"],
-    ["t", "Play with"],
+    ["t", game.own ? "Play with" : "Ways to play"],
     ["s", "Status"],
     [["PageUp", "PageDown"], "Scroll"],
   ]);
@@ -144,13 +127,23 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
     }
     else if (key === "s") ipc.setStatus(game.id, STATUSES[(STATUSES.indexOf(game.status) + 1) % STATUSES.length]!);
     else if (key === "f") ipc.setFavorite(game.id, !game.favorite);
-    else if (key === "t") setMenu(true);
+    else if (key === "t") {
+      if (game.own) setMenu(true);
+      else {
+        const tab = view.current?.querySelector<HTMLElement>("[role=tab][aria-selected=true]");
+        tab?.focus({ preventScroll: true });
+        tab && glide.to(glide.target() + Math.max(0, tab.getBoundingClientRect().bottom + 320 * unit - view.current!.clientHeight));
+      }
+    }
     else if (key === "c") setCovering(true);
     // Nothing behind this page hears a key.
     return true;
   }, props.active);
 
   const art = Math.min(Math.round(Math.sqrt((300 * unit) ** 2 * (1.4 / 1.5))), (width - 48 * unit) * 0.34);
+  const room = (width - art) / unit - 80;
+  // With the room for it, the facts go beside the ways to play. Neither grows past what it holds.
+  const beside = room >= 1136 && !game.own;
   return (
     <div
       ref={view}
@@ -167,18 +160,21 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
     >
       {game.cover && (
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[min(62vh,calc(var(--spacing)*620))] animate-fade">
-          <img src={ipc.picture("backdrop", game.id, game.cover)} alt="" className="size-full opacity-42" />
-          <div className="absolute inset-0 bg-linear-to-b from-ground/0 via-ground/45 to-ground" />
+          <img src={ipc.picture("backdrop", game.id, game.cover)} alt="" className="size-full opacity-88" />
+          {/* A little shade behind the text and at the top, and at the foot the page goes on. */}
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_48%_72%_at_27%_58%,var(--color-ground-deep)_25%,transparent)] opacity-66" />
+          <div className="absolute inset-x-0 top-0 h-76 bg-linear-to-b from-ground-deep/60 to-transparent" />
+          <div className="absolute inset-0 bg-linear-to-b from-transparent from-55% to-ground" />
         </div>
       )}
-      <header className="relative flex h-64 items-center px-20">
-        <button onClick={onClose} className="flex h-34 items-center gap-8 rounded-button px-8 font-medium text-mid hover:text-text">
+      <header className="relative flex h-64 items-center px-20 [text-shadow:0_1px_6px_#000a]">
+        <button onClick={onClose} className="flex h-34 items-center gap-8 rounded-button px-8 font-medium text-text/85 hover:text-text">
           <Icon name="back" />
           Back
         </button>
         <div className="flex-1" />
         {console && (
-          <div className="flex items-center gap-10 font-medium text-mid">
+          <div className="flex items-center gap-10 font-medium text-text/85">
             {console.name}
             <ConsoleMark console={console} className="size-32" />
           </div>
@@ -211,8 +207,8 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
 
               <div className="relative mt-22 flex items-center gap-10">
                 <PlayButton running={!!running} stopping={running?.stopping ?? false} onClick={play} />
-                {details && (
-                  <Method details={details} open={menu} onOpen={setMenu} onPick={prefer} onAdd={() => setAdding(true)} onRemoved={reload} ports={ports} onPort={(port) => onNative(port, game.id)} found={found?.total ?? 0} onDiscover={() => props.onDiscover(game.id)} onSaves={() => setSaving(true)} own={game.own} onEdit={() => setEditing(true)} onDisc={chooseDisc} />
+                {details && game.own && (
+                  <Method details={details} open={menu} onOpen={setMenu} onPick={prefer} onAdd={() => setAdding(true)} onUnlink={unlink} />
                 )}
                 <button
                   data-nav
@@ -262,8 +258,6 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
                 </div>
               )}
 
-              {best && <BestNative game={game.id} project={best} onOpen={() => props.onProject(best, game.id)} />}
-
               <div className="mt-14 flex flex-wrap gap-6" role="radiogroup" aria-label="Status">
                 {STATUSES.map((status) => {
                   const on = game.status === status;
@@ -287,18 +281,27 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
               <Figures game={game} details={details} />
               <Performance details={details} running={!!running} />
               {details && (
-                <Ways
-                  game={game.id}
-                  details={details}
-                  ports={ports}
-                  projects={found?.items ?? []}
-                  onPrefer={prefer}
-                  onPort={(port) => onNative(port, game.id)}
-                  onProject={(project) => props.onProject(project, game.id)}
-                  onAll={() => props.onDiscover(game.id)}
-                />
+                <div className={`mt-20 flex gap-16 ${beside ? "items-start" : "flex-col"}`}>
+                  <div className={beside ? "max-w-860 min-w-0 flex-[2_1_calc(var(--spacing)*780)]" : "w-full max-w-860"}>
+                    <Ways
+                      game={game.id}
+                      details={details}
+                      ports={ports}
+                      projects={found?.items ?? null}
+                      room={room}
+                      onPlay={play}
+                      onPrefer={prefer}
+                      onAdd={() => setAdding(true)}
+                      onUnlink={unlink}
+                      onEmulator={(emulator) => props.onEmulator(emulator, game.id)}
+                      onPort={(port) => onNative(port, game.id)}
+                      onProject={(project) => props.onProject(project, game.id)}
+                      onAll={(order) => props.onDiscover(game.id, order)}
+                    />
+                  </div>
+                  <About game={game} details={details} console={console?.name ?? ""} className={beside ? "max-w-460 min-w-0 flex-[1_1_calc(var(--spacing)*340)]" : "w-full max-w-860"} />
+                </div>
               )}
-              {details && <About game={game} details={details} console={console?.name ?? ""} wide={width - art > 640 * unit} />}
             </div>
           </div>
 
@@ -350,10 +353,12 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
   );
 }
 
+const TITLE = "line-clamp-2 pb-2 font-display font-extrabold tracking-[-0.022em] text-white [text-shadow:0_2px_14px_#0009]";
+
 function Title({ game, logo }: { game: Game; logo: boolean }) {
   const [failed, setFailed] = useState(false);
   if (!logo || failed)
-    return <h1 className="font-sans text-display leading-[1.08] font-bold tracking-[-0.022em]">{game.title}</h1>;
+    return <h1 className={`text-[calc(var(--spacing)*54)] leading-[1.06] ${TITLE}`}>{game.title}</h1>;
   return (
     <>
       <img
@@ -362,7 +367,7 @@ function Title({ game, logo }: { game: Game; logo: boolean }) {
         onError={() => setFailed(true)}
         className="h-138 max-w-full object-contain object-left"
       />
-      <h1 className="mt-6 truncate text-large font-semibold text-mid">{game.title}</h1>
+      <h1 className={`mt-10 text-[calc(var(--spacing)*36)] leading-[1.12] ${TITLE}`}>{game.title}</h1>
     </>
   );
 }
@@ -385,29 +390,11 @@ function PlayButton(props: { running: boolean; stopping: boolean; onClick: () =>
 
 const kind = (option: PlayOption) => (option.version ? "Native" : "Emulation");
 
-/** Which way the game starts, and the other ways it can. */
-function Method(props: {
-  details: GameDetails;
-  open: boolean;
-  onOpen: (open: boolean) => void;
-  onPick: (option: string) => void;
-  onAdd: () => void;
-  onRemoved: () => void;
-  ports: PortView[];
-  onPort: (port: string) => void;
-  /** How many projects on GitHub play it. */
-  found: number;
-  onDiscover: () => void;
-  onSaves: () => void;
-  /** You added it: there is no game to find other versions of. */
-  own: boolean;
-  onEdit: () => void;
-  onDisc: (disc: number) => void;
-}) {
-  const { details, open, onOpen, onPick, onAdd, onRemoved } = props;
+/** What starts a game you added yourself. The others have their ways to play below. */
+function Method(props: { details: GameDetails; open: boolean; onOpen: (open: boolean) => void; onPick: (option: string) => void; onAdd: () => void; onUnlink: (version: number, name: string) => void }) {
+  const { details, open, onOpen, onPick, onAdd, onUnlink } = props;
   const chosen = details.options.find((o) => o.key === details.preferred) ?? details.options[0]!;
   const version = chosen.version;
-  const linked = details.options.map((o) => o.version?.port);
   return (
     <div className="relative">
       <button
@@ -436,47 +423,14 @@ function Method(props: {
               detail: o.problem || o.detail,
               note: kind(o),
             })),
-            ...(details.discs.length > 1
-              ? details.discs.flatMap((label, disc) =>
-                  disc === details.disc ? [] : [{ key: `disc:${disc}`, label: `Change to ${label}`, mark: <Icon name="next" className="size-15 text-mid" /> }],
-                )
-              : []),
-            ...(props.own ? [{ key: "edit", label: "Rename or remove…", mark: <Icon name="settings" className="size-15 text-mid" /> }] : []),
-            ...props.ports
-              .filter((p) => p.guided)
-              .map((p) => ({
-                key: `port:${p.id}`,
-                label: linked.includes(p.id) ? `Manage ${p.name}…` : `Set up ${p.name}…`,
-                detail: p.busy ? p.statusText : undefined,
-                mark: <Icon name={linked.includes(p.id) ? "settings" : "add"} className="size-15 text-mid" />,
-              })),
-            ...(props.own ? [] : [{
-              key: "discover",
-              label: "Find native versions…",
-              detail: props.found ? `${plural(props.found, "project", "projects")} on GitHub` : undefined,
-              mark: <Icon name="search" className="size-15 text-mid" />,
-            }]),
-            { key: "add", label: props.own ? "Link another version…" : "Link one you installed…", mark: <Icon name="add" className="size-15 text-mid" /> },
-            ...(details.emulator ? [{ key: "saves", label: "Saves and backups…", detail: `Of ${details.emulator}`, mark: <Icon name="download" className="size-15 text-mid" /> }] : []),
-            ...(version && !version.port && !(props.own && details.options.length < 2) ? [{ key: "remove", label: `Unlink ${version.name}`, mark: <Icon name="close" className="size-15 text-mid" /> }] : []),
+            { key: "add", label: "Link another version…", mark: <Icon name="add" className="size-15 text-mid" /> },
+            ...(version && !version.port && details.options.length > 1 ? [{ key: "remove", label: `Unlink ${version.name}`, mark: <Icon name="close" className="size-15 text-mid" /> }] : []),
           ]}
           onPick={(key) => {
             onOpen(false);
-            if (key.startsWith("port:")) props.onPort(key.slice(5));
-            else if (key === "discover") props.onDiscover();
-            else if (key === "saves") props.onSaves();
-            else if (key === "edit") props.onEdit();
-            else if (key.startsWith("disc:")) props.onDisc(Number(key.slice(5)));
-            else if (key === "add") onAdd();
-            else if (key === "remove") {
-              ipc.removeNative(version!.id).then(
-                () => {
-                  onRemoved();
-                  toast(`Unlinked ${version!.name}. Its files and saves are untouched.`);
-                },
-                (why) => toast(String(why)),
-              );
-            } else if (key !== chosen.key) onPick(key);
+            if (key === "add") onAdd();
+            else if (key === "remove") onUnlink(version!.id, version!.name);
+            else if (key !== chosen.key) onPick(key);
           }}
         />
       )}
@@ -493,7 +447,7 @@ function Figures({ game, details }: { game: Game; details: GameDetails | null })
   const runs = details?.compatibility;
   const rating = runs ? RATINGS[runs.rating] : undefined;
   return (
-    <dl className="mt-16 flex min-h-54 flex-wrap gap-x-34 gap-y-14">
+    <dl className="mt-16 flex min-h-54 flex-wrap [text-shadow:0_1px_6px_#000a] gap-x-34 gap-y-14">
       <Fact icon="clock" name="Play time">
         {playTime(game.playTime) || "—"}
       </Fact>
@@ -521,7 +475,7 @@ function Figures({ game, details }: { game: Game; details: GameDetails | null })
               </span>
             )}
           </span>
-          {runs && <span className="block text-micro font-normal text-dim">{runs.estimate ? "Estimate for this console" : runs.source}</span>}
+          {runs && <span className="block text-micro font-normal text-text/75">{runs.estimate ? "Estimate for this console" : runs.source}</span>}
         </Fact>
       )}
     </dl>
@@ -543,7 +497,7 @@ function Performance({ details, running }: { details: GameDetails | null; runnin
 function Fact({ icon, name, children }: { icon: IconName; name: string; children: ReactNode }) {
   return (
     <div>
-      <dt className="flex items-center gap-6 text-small text-dim">
+      <dt className="flex items-center gap-6 text-small text-text/80">
         <Icon name={icon} className="size-14" />
         {name}
       </dt>
@@ -579,7 +533,7 @@ function Duration({ game, onDone }: { game: Game; onDone: () => void }) {
   );
 }
 
-function About({ game, details, console, wide }: { game: Game; details: GameDetails; console: string; wide: boolean }) {
+function About({ game, details, console, className }: { game: Game; details: GameDetails; console: string; className: string }) {
   const facts = [
     ["Released", released(details)],
     ["Console", game.own ? "" : console],
@@ -592,19 +546,19 @@ function About({ game, details, console, wide }: { game: Game; details: GameDeta
   ].filter(([, value]) => value);
   if (!facts.length && !details.description) return null;
   return (
-    <div className="mt-24 rounded-panel border border-stroke-soft bg-surface-soft p-20">
-      {details.description && <p className="mb-16 max-w-640 leading-[1.5] whitespace-pre-line text-mid select-text">{details.description}</p>}
-      <dl className={`grid gap-x-26 ${wide ? "grid-cols-2" : ""}`}>
+    <section aria-label="About this game" className={`rounded-panel border border-stroke-soft bg-surface-soft p-14 ${className}`}>
+      {details.description && <p className="mb-12 max-w-640 leading-[1.5] whitespace-pre-line text-mid select-text">{details.description}</p>}
+      <dl className="grid grid-cols-[repeat(2,fit-content(50%))] gap-x-48 gap-y-10">
         {facts.map(([name, value]) => (
-          <div key={name} className="flex h-32 items-center gap-8 border-t border-stroke-soft">
-            <dt className="w-96 shrink-0 text-micro tracking-[0.07em] text-dim">{name}</dt>
-            <dd className="truncate" title={value}>
+          <div key={name} className="min-w-0 leading-tight">
+            <dt className="text-small text-dim">{name}</dt>
+            <dd className="mt-2 line-clamp-2 font-medium" title={value}>
               {value}
             </dd>
           </div>
         ))}
       </dl>
-    </div>
+    </section>
   );
 }
 

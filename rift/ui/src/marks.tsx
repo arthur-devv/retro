@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Console, EmulatorStatus, EmulatorView, Status } from "./bindings";
+import { hueOf } from "./format";
 import { Icon } from "./icons";
 import { picture } from "./ipc";
 
@@ -57,8 +58,17 @@ export function ConsoleMark({ console, className = "size-22" }: { console: Conso
   );
 }
 
+/** How well an emulator plays a game. */
+export const RATINGS: Record<string, { label: string; level: number; tint: string }> = {
+  perfect: { label: "Perfect", level: 5, tint: "text-good" },
+  great: { label: "Great", level: 4, tint: "text-good" },
+  playable: { label: "Playable", level: 3, tint: "text-accent" },
+  issues: { label: "Has problems", level: 2, tint: "text-gold" },
+  broken: { label: "Does not run", level: 1, tint: "text-bad" },
+};
+
 /** An emulator's own icon. They ship with Rift, so one that is not installed looks the same. */
-export function EmulatorIcon({ emulator, className = "" }: { emulator: EmulatorView; className?: string }) {
+export function EmulatorIcon({ emulator, className = "" }: { emulator: Pick<EmulatorView, "id" | "name">; className?: string }) {
   const [missing, setMissing] = useState(false);
   if (missing) {
     return (
@@ -107,6 +117,21 @@ export function ProgressLine({ value, className = "" }: { value: number | null; 
       ) : (
         <span className="block h-full rounded-full bg-accent transition-[width] duration-250" style={{ width: `${100 * value}%` }} />
       )}
+    </span>
+  );
+}
+
+/** Tells projects of one game apart, which all have the same cover. */
+export function ProjectMark({ name }: { name: string }) {
+  const letters = (name.match(/\p{Lu}|(?<=^|\s)\p{L}/gu) ?? [...name]).slice(0, 2).join("").toUpperCase();
+  const hue = hueOf(name);
+  return (
+    <span
+      aria-hidden
+      style={{ background: `linear-gradient(135deg, oklch(0.55 0.11 ${hue}), oklch(0.38 0.09 ${hue + 25}))` }}
+      className="grid size-34 shrink-0 place-items-center rounded-[26%] font-display text-body font-bold text-white"
+    >
+      {letters}
     </span>
   );
 }

@@ -1,5 +1,5 @@
 // What Rust last said about the library, for every component to read.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type {
   Collections,
   CommunityRating,
@@ -8,6 +8,7 @@ import type {
   Event,
   Facets,
   Game,
+  GameDetails,
   GameQuery,
   Iidb,
   LibraryKind,
@@ -325,4 +326,21 @@ export function useProjects(query: ProjectQuery): ProjectList | null {
     };
   }, [key, revision]);
   return found;
+}
+
+/** Ask again whenever the game changes: Rust decides what can be played. */
+export function useDetails(id: string): [GameDetails | null, () => void] {
+  const revision = useRift((s) => s.revision);
+  const [details, setDetails] = useState<GameDetails | null>(null);
+  const [asked, setAsked] = useState(0);
+  const projects = useRift((s) => s.projects.revision);
+  const emulators = useRift((s) => s.emulators.items.filter((e) => e.installed).map((e) => e.id).join());
+  useEffect(() => {
+    let current = true;
+    ipc.details(id).then((next) => current && setDetails(next));
+    return () => {
+      current = false;
+    };
+  }, [id, revision, asked, emulators, projects]);
+  return [details?.id === id ? details : null, useCallback(() => setAsked((n) => n + 1), [])];
 }

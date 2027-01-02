@@ -188,7 +188,7 @@ function Details({ port: p, startAt, ask }: { port: PortView; startAt: string; a
         )}
       </div>
 
-      {!p.guided && <p className="text-mid">Rift cannot install this one. Install it yourself, then link it on the game’s page under “Play with”.</p>}
+      {!p.guided && <p className="text-mid">Rift cannot install this one. Install it yourself, then link it on the game’s page with the + on the Native tab.</p>}
 
       <Facts
         facts={[

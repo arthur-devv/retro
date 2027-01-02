@@ -4,7 +4,7 @@ import type { FoundGames, GameQuery, ProjectRow } from "./bindings";
 import { type Browse, Catalogue, CATALOGUE, CATALOGUE_MENUS, PROJECT_SORTS } from "./Catalogue";
 import type { Hint } from "./buttons";
 import { PillButton } from "./controls";
-import { GameProjectsPage, ProjectPage } from "./Discover";
+import { ProjectPage } from "./Discover";
 import { SignInSheet } from "./Account";
 import { AddNative } from "./AddNative";
 import { ConsolesPage } from "./Consoles";
@@ -12,6 +12,7 @@ import { EmulatorsPage } from "./Emulators";
 import { COVER_ROWS, longDate, plural, SORTS } from "./format";
 import { FilterPanel } from "./Filters";
 import { GameDetail } from "./GameDetail";
+import { GameProjectsPage } from "./GameProjects";
 import { Grid } from "./Grid";
 import { FileChooser } from "./Files";
 import { HintBar, useHints } from "./Hints";
@@ -24,6 +25,7 @@ import { ConsoleMark } from "./marks";
 import { NativePage } from "./Native";
 import { PortraitChip, PortraitPrompt } from "./Portraits";
 import { LostPage } from "./Lost";
+import type { Order } from "./Signals";
 import { LaunchProblem, StopPrompt, Toast } from "./prompts";
 import { type Category, SettingsPage } from "./Settings";
 import { SetupPage, Welcome } from "./Setup";
@@ -39,10 +41,10 @@ type Page =
   | { name: "setup"; found: FoundGames | null; under: Page | null }
   | { name: "collections" | "missing" | "lost" | "consoles"; under: Page | null }
   | { name: "series"; series: string; under: Page | null }
-  | { name: "emulators"; id: string; under: Page | null }
-  /** From a game's page, it leads back to it and to what was below. */
+  /** From a game's page, this and the next three lead back to it and to what was below. */
+  | { name: "emulators"; id: string; game: string; under: Page | null }
   | { name: "native"; port: string; game: string; under: Page | null }
-  | { name: "projects"; game: string; under: Page | null }
+  | { name: "projects"; game: string; order: Order; under: Page | null }
   | { name: "project"; project: ProjectRow; game: string; under: Page | null };
 
 /** All of a shelf of Home, in the library. It leaves the order you chose alone. */
@@ -124,10 +126,10 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
     setSelected(id);
     setOpen(id);
   }, [setSelected]);
-  const openEmulators = useCallback((id = "") => {
+  const openEmulators = useCallback((id = "", game = "") => {
     setMenu("");
     setOpen(null);
-    setPage((page) => ({ name: "emulators", id, under: page?.name === "consoles" ? page : settingsOf(page) }));
+    setPage((page) => ({ name: "emulators", id, game, under: game || page?.name === "consoles" ? page : settingsOf(page) }));
   }, []);
   const openSettings = useCallback((category: Category = "general") => {
     setMenu("");
@@ -139,9 +141,9 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
     setOpen(null);
     setPage((under) => ({ name: "native", port, game, under }));
   }, []);
-  const openProjects = useCallback((game: string) => {
+  const openProjects = useCallback((game: string, order: Order = "") => {
     setOpen(null);
-    setPage((under) => ({ name: "projects", game, under }));
+    setPage((under) => ({ name: "projects", game, order, under }));
   }, []);
   /** From the catalogue, or for a game from its own page. */
   const openProject = useCallback((project: ProjectRow, game = "") => {
@@ -309,7 +311,15 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
       {page?.name === "missing" && <MissingPage active={!game} rows={COVER_ROWS[view.coverSize]!} onOpen={openOwned} onClose={closePage} />}
       {page?.name === "lost" && <LostPage onClose={closePage} />}
       {page?.name === "consoles" && <ConsolesPage onAdd={() => openSetup()} onEmulators={() => openEmulators()} onClose={closePage} />}
-      {page?.name === "emulators" && <EmulatorsPage startAt={page.id} onClose={closePage} />}
+      {page?.name === "emulators" && (
+        <EmulatorsPage
+          startAt={page.id}
+          onClose={() => {
+            setPage(page.under);
+            setOpen(page.game || null);
+          }}
+        />
+      )}
       {page?.name === "native" && (
         <NativePage
           port={page.port}
@@ -337,6 +347,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
       {page?.name === "projects" && (
         <GameProjectsPage
           game={page.game}
+          order={page.order}
           onPort={openNative}
           onClose={() => {
             setPage(page.under);
@@ -345,7 +356,7 @@ function Shell({ view, onView: change }: { view: View; onView: (change: Partial<
           onStop={() => setStopping(true)}
         />
       )}
-      {game && <GameDetail game={game} active onNative={openNative} onProject={openProject} onDiscover={openProjects} onClose={() => setOpen(null)} onStop={() => setStopping(true)} />}
+      {game && <GameDetail game={game} active onNative={openNative} onProject={openProject} onDiscover={openProjects} onEmulator={openEmulators} onClose={() => setOpen(null)} onStop={() => setStopping(true)} />}
       {!covered && <PortraitChip onOpen={() => setPortraits(true)} />}
       {adding && (
         <AddNative

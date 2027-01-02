@@ -36,7 +36,7 @@ Rift measures how long the program you chose runs. A program that only hands ove
 
 ### Games on several discs
 
-Files that differ only in the number of the disc, such as `Saga (USA) (Disc 1).chd` and `Saga (USA) (Disc 2).chd`, are one game. Choose the disc on its page, or with **Play with** on a controller. Rift remembers it. Regions, revisions and file types are never mixed. If the emulator accepts `.m3u` playlists and you have one, the playlist is the game and its discs are not listed.
+Files that differ only in the number of the disc, such as `Saga (USA) (Disc 1).chd` and `Saga (USA) (Disc 2).chd`, are one game. Choose the disc on its page. Rift remembers it. Regions, revisions and file types are never mixed. If the emulator accepts `.m3u` playlists and you have one, the playlist is the game and its discs are not listed.
 
 The game has the progress of its first disc. What the other discs had is kept but not shown. To list every disc by itself again, add `"discs": "separate"` to the console in `library.json`.
 
@@ -100,7 +100,14 @@ To use folders elsewhere, set `"covers"` or `"screenshots"` on the console to a 
 
 ## Ways to play
 
-Open a game and choose **Play with** to select your emulator, link a program you installed yourself or find native versions. **Ways to play** compares the options under the same game. Choose a linked option to make it your default. Saves can differ between versions.
+Open a game and choose the **Emulation** or **Native** tab to select what starts it. The **+** on the Native tab links a program you installed yourself, unlinks it again, or finds more native versions. A game you added yourself has **Play with** beside Play instead. Saves can differ between versions.
+
+Below the game's figures, **Emulation** and **Native** show one list at a time. The tab with a tick has what **Play** starts.
+
+- **Emulation** shows the emulator Rift uses for the console, whether it is installed and how well it runs the game. **Configure** opens its page.
+- **Native** shows the first three projects that play this game. Your own version is listed below them when it is not one of these. Sort by recommendation, rating, downloads or last release. A project without reviews or a download count gets no rank for that. The rating is what people who use Rift say, never how popular a project is. Choose a row to read more, or **Select** to make an installed one your default.
+
+**View all native projects** opens a page with every project for that game. Search it by name or author (**/**), and narrow it down by system, kind, status or rating. Everything about the selected project, and its installation, is beside the list. Choose **Add to comparison** on two or three projects to see them side by side.
 
 A recompilation translates the original game code for a PC. A decompilation reconstructs source code that developers can build for a PC. A port adapts the game or its engine. Bring your own game files. Rift checks the selected copy against the project's setup file when available. A **Likely match** is based on a title. An **Incompatible copy** may need a different region or revision. Check the listed requirements before downloading.
 
