@@ -103,7 +103,7 @@ jobs:
     uses: ./.github/workflows/packages.yml
     with:
       version: ${{ needs.prepare.outputs.version }}
-      essential: true
+      essential: ${{ inputs.hotfix == true }}
 
   publish:
     name: Sign and publish

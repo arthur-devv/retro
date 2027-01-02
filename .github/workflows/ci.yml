@@ -191,7 +191,7 @@ jobs:
           cache-on-failure: true
           # Pull requests only read, or theirs push out the ones of main:
           # GitHub keeps 10 GB for all of them.
-          save-if: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Test
         working-directory: rift
         run: cargo test --locked -p rift-core -p rift --lib --bins --test windows
