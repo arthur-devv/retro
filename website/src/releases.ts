@@ -3,12 +3,16 @@ export type System = (typeof systems)[number];
 type Asset = { state?: string; name: string; browser_download_url: string };
 export type Release = {
   tag_name: string;
+  name?: string | null;
   draft: boolean;
   prerelease: boolean;
   published_at: string;
   assets: Asset[];
   body: string | null;
 };
+/** Newer betas are not pre-releases on GitHub, but their title says what they are. */
+export const beta = (release: Release) =>
+  release.prerelease || /\bbeta\b/i.test(release.name ?? '');
 export function detect(ua: string): System | undefined {
   if (/android|iphone|ipad|ipod|cros/i.test(ua)) return;
   if (/windows|win32/i.test(ua)) return 'Windows';

@@ -42,13 +42,13 @@ class Signing(unittest.TestCase):
             asset = folder / "damaged"
             asset.write_bytes((folder / "rift-1.2.3-linux-x86_64.update").read_bytes() + b"!")
             with self.assertRaises(subprocess.CalledProcessError):
-                sign_updates.verify(der, "1.2.3", "beta", "linux-x86_64", asset)
+                sign_updates.verify(der, "1.2.3", "stable", "linux-x86_64", asset)
             for os, expected in (("linux-x86_64", linux), ("linux-x86_64-appimage", image), ("windows-x86_64", windows)):
                 data = (folder / f"rift-1.2.3-{os}.update").read_bytes()
                 self.assertEqual(data[64:], expected)
                 (folder / "sig").write_bytes(data[:64])
                 digest = hashlib.sha256(expected).hexdigest()
-                (folder / "msg").write_bytes(f"rift-update-v1\n1.2.3\nbeta\n{os}\n{digest}\n".encode())
+                (folder / "msg").write_bytes(f"rift-update-v1\n1.2.3\nstable\n{os}\n{digest}\n".encode())
                 subprocess.run(["openssl", "pkeyutl", "-verify", "-rawin", "-pubin", "-inkey", public,
                                 "-in", folder / "msg", "-sigfile", folder / "sig"], check=True)
 

@@ -146,7 +146,7 @@ Back up your configuration directory, then extract the new archive to a separate
 
 - Fixed the favourite shortcut changing a hidden game on Home. Removing the last favourite now returns input to Home, and refreshing the library preserves the Favourites view.
 - Updated the application and launcher icon, screenshot gallery, installation guide and [contributor roadmap](ROADMAP.md).
-- Added Arch Linux and Debian 13 package checks in clean containers. Use the [revision 2 downloads](https://github.com/arthur-devv/rift/releases/tag/v0.1.0) and `SHA256SUMS-r2`. The original tag is unchanged.
+- Added Arch Linux and Debian 13 package checks in clean containers. The downloads have since been removed. The [original tag](https://github.com/arthur-devv/rift/tree/v0.1.0) is unchanged.
 
 ## v0.1.0 · original publication
 
@@ -161,7 +161,7 @@ Retro’s first release targets Linux x86-64. The project’s original work is a
 
 ### Installation and migration
 
-Use the [original installation guide](https://github.com/arthur-devv/rift/blob/v0.1.0/README.md#build-and-install) or unpack the matching Arch Linux or Debian 13 archive. Check the package with `sha256sum --ignore-missing -c SHA256SUMS` in its own directory. The executable embeds the matching QML interface and uses shared system libraries.
+Use the [original installation guide](https://github.com/arthur-devv/rift/blob/v0.1.0/README.md#build-and-install) to build it. The archives have since been removed. The executable embeds the matching QML interface and uses shared system libraries.
 
 Back up your Retro configuration before upgrading. Existing Pegasus exports open in browsing mode. Use `--library` with `--trust-legacy-launch` only for a reviewed export. Preserve the original IDs to keep progress. Native folder scanning uses separate IDs.
 

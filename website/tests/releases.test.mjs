@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detect, latest, installers, method, published, platform } from '../src/releases.ts';
+import { beta, detect, latest, installers, method, published, platform } from '../src/releases.ts';
 test('desktop detection excludes phones', () => {
   for (const [ua, expected] of [
     ['X11; Linux x86_64', 'Linux'],
@@ -44,6 +44,11 @@ test('select each platform independently, ignoring drafts, legacy and Actions ar
   ])
     assert.equal(latest(data, os), match);
   assert.equal(latest([linux, mac, artifact], 'Windows'), undefined);
+});
+test('a beta is recognised by its title too', () => {
+  assert.ok(beta({ prerelease: true }));
+  assert.ok(beta({ prerelease: false, name: 'Rift v0.9.1 — Public Beta' }));
+  assert.ok(!beta({ prerelease: false, name: 'Rift v1.0.0' }));
 });
 test('follow release pagination and never claim absence on incomplete results', async () => {
   const first = new Response('[]', { headers: { link: '<next>; rel="next"' } });

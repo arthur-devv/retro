@@ -271,6 +271,15 @@ def reachable(release):
             raise Problem(f"The release is out, but {address} does not answer")
 
 
+def shown_as_latest(tag):
+    """GitHub puts this one on the repository's first page."""
+    for attempt in range(6):
+        if api("releases/latest")["tag_name"] == tag:
+            return
+        time.sleep(5 * attempt)
+    raise Problem(f"{tag} is out, but GitHub does not show it as the latest release")
+
+
 def remove(release):
     run("gh", "api", "-X", "DELETE", f"repos/{REPOSITORY}/releases/{release['id']}")
 
@@ -294,11 +303,13 @@ def publish(version, folder, rehearsal):
         remove(other)  # Left by an attempt that was interrupted.
     check_version(version, previous)
 
+    # Never a pre-release for GitHub, which cannot make one the latest. The title
+    # and the notes say when it is a beta. sign_updates.py relies on this.
     text = notes(version, previous, beta, set(files))
     sha = commit(version)
     print(text)
     draft = api("releases", "--input", "-", input=json.dumps({
-        "tag_name": label, "target_commitish": "main", "draft": True, "prerelease": beta, "body": text,
+        "tag_name": label, "target_commitish": "main", "draft": True, "prerelease": False, "body": text,
         "name": f"Rift v{version}" + (" — Public Beta" if beta else "") + (" (rehearsal)" if rehearsal else ""),
     }))
     try:
@@ -319,13 +330,14 @@ def publish(version, folder, rehearsal):
         # From here on people get it: all files at once. Should the answer get
         # lost, it may be out, so it is not removed any more.
         ready, draft = draft, None
-        final = api(f"releases/{ready['id']}", "-X", "PATCH", "-F", "draft=false")
+        final = api(f"releases/{ready['id']}", "-X", "PATCH", "-F", "draft=false", "-f", "make_latest=true")
     finally:
         if draft:
             remove(draft)
     if final["draft"] or final["tag_name"] != tag or not same(final, files):
         raise Problem(f"{tag} is not out as it should be. Look at {WEB}/releases")
     reachable(final)
+    shown_as_latest(tag)
     print(f"Rift {version} is out: {final['html_url']}")
     output(url=final["html_url"])
 

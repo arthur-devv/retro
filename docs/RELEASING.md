@@ -19,13 +19,15 @@ It releases the newest commit of `main`. Before you start, describe what changed
 
 1. **Version and notes.** Checks the version, and writes it and the closed changelog into the source. It fails here, within a minute, if something is missing.
 2. **Tests** and **Packages** run at the same time, on Linux and Windows. The packages are started on clean systems.
-3. **Sign and publish.** Compares the packages with the checksums of the builds, signs the automatic updates and uploads everything to a draft. Once GitHub has every file, and the website's own code finds the downloads, the draft is published.
+3. **Sign and publish.** Compares the packages with the checksums of the builds, signs the automatic updates and uploads everything to a draft. Once GitHub has every file, and the website's own code finds the downloads, the draft is published and becomes GitHub's **Latest** release.
 
 Publishing is one step at the very end, so people see all files or none. Rift and the website read GitHub's list of releases, so automatic updates and the download buttons need nothing else.
 
 `main` only changes through pull requests, and a release does not need one. The version is in a commit that only the tag `rift-vVERSION` points to, one step after `main`. So `rift/Cargo.toml` and the changelog on `main` may be behind. To bring them up to date in any later pull request, run `python3 .github/scripts/release.py record`. The next release works either way.
 
-The channel, `beta` or `stable`, is in `rift/Cargo.toml`. Change it with a pull request.
+The channel, `beta` or `stable`, is in `rift/Cargo.toml`. Change it with a pull request. It decides whether the title, the notes, the app and the website say beta. Every release becomes **Latest** either way, so after the first stable one, do not release betas with this workflow: everyone would get them.
+
+Never change the **pre-release** setting of a published release. Rift checks the signature of an update against it and would refuse the update. Releases through 0.9.0 are signed as pre-releases, later ones are not.
 
 ## An urgent fix
 

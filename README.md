@@ -6,8 +6,6 @@
 
 <p align="center">A controller-friendly game launcher for Linux and Windows.<br>One library for your emulated games and their native PC versions.</p>
 
-<p align="center">Use the buttons below for Rift betas. Retro v1.0.0 is the older app, even when GitHub labels it “Latest”.</p>
-
 <p align="center">
   <a href="https://arthur-devv.github.io/rift/?os=linux#download"><img src="docs/images/download-linux.svg" width="392" alt="Download for Linux. Beta, x86-64"></a>
   <a href="https://arthur-devv.github.io/rift/?os=windows#download"><img src="docs/images/download-windows.svg" width="392" alt="Download for Windows. Beta, x86-64"></a>
@@ -68,7 +66,7 @@ It brings what it needs and updates itself. Your library, saves and settings are
 
 ### Windows
 
-Rift runs on **64-bit Windows 10 and 11** (x86-64). Open [Rift's releases](https://github.com/arthur-devv/rift/releases?q=Rift&expanded=true). Under **Assets** of the newest one with Windows files, choose a download:
+Rift runs on **64-bit Windows 10 and 11** (x86-64). [Download Rift for Windows](https://arthur-devv.github.io/rift/?os=windows#download), or choose a file under **Assets** of the newest [release](https://github.com/arthur-devv/rift/releases):
 
 - **Installer (recommended).** Run the file ending in `x64-setup.exe`, then open Rift from the Start menu. It installs for your user account only, and downloads Microsoft's [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if it is missing.
 - **Portable.** Right-click the file ending in `x64-portable.zip`, choose **Extract All**, then open `rift.exe` in the `portable` folder. Keep its files together. If Rift does not open, install WebView2 first. Settings and data are still stored in AppData.
@@ -103,7 +101,7 @@ For your own games:
 
 Rift is the new name and the new version of Retro, rewritten in Rust and Tauri. On Linux, it uses the same library, progress and covers, so there is nothing to import. That is also why your settings are still in folders called `retro`.
 
-[Retro v1.0.0](https://github.com/arthur-devv/rift/releases/tag/v1.0.0) stays available, and both can be installed side by side.
+Retro is no longer offered as a download. Its [source code](https://github.com/arthur-devv/rift/tree/v1.0.0) stays available, and both can be installed side by side.
 
 ## Documentation
 

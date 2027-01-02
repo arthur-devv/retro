@@ -81,6 +81,7 @@ class Publishing(unittest.TestCase):
         for name, value in {
             "run": self.run_, "releases": lambda: self.listed, "commit": lambda v: "c0ffee", "website": lambda r: None,
             "notes": lambda *a: "notes", "reachable": lambda r: self.asked.append("reachable"),
+            "shown_as_latest": lambda t: self.asked.append("latest"),
         }.items():
             patcher = patch.object(release, name, value)
             patcher.start()
@@ -104,13 +105,18 @@ class Publishing(unittest.TestCase):
             raise Problem("refused")
         if kind == "create":
             self.created = json.loads(options["input"])
+        if kind == "publish":
+            self.published = command
         answer = out("rift-v0.9.1", draft=kind != "publish", assets=self.assets(), html_url="x")
         return json.dumps(answer) if command[:2] == ("gh", "api") else ""
 
     def test_people_get_it_last(self):
         release.publish("0.9.1", self.folder, False)
-        self.assertEqual(self.asked, ["create", "upload", "look", "tag", "publish", "reachable"])
-        self.assertTrue(self.created["draft"] and self.created["prerelease"])
+        self.assertEqual(self.asked, ["create", "upload", "look", "tag", "publish", "reachable", "latest"])
+        self.assertTrue(self.created["draft"])
+        # GitHub refuses to make a pre-release the latest one.
+        self.assertFalse(self.created["prerelease"])
+        self.assertIn("make_latest=true", self.published)
 
     def test_a_rehearsal_leaves_nothing(self):
         release.publish("0.9.1", self.folder, True)
