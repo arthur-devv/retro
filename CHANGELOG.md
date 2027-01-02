@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **A complete library by itself.** Rift recognises the games you add and gets their covers, logos, release date, developer, genre and description, without an account or a key. Games that are also on Steam get a background too, and a free SteamGridDB key adds backgrounds for many others. Your own artwork is never replaced. [What is sent and how to turn it off](docs/GUIDE.md#artwork-and-details-for-your-games)
+- **A complete library by itself.** Rift recognises the games you add and gets their covers, logos, release date, developer, genre and description, without an account or a key. It knows them by name, arcade set, disc ID or checksum from the No-Intro, Redump, GameTDB and arcade databases. Native versions share the artwork of their original game. Backgrounds come from Steam or the game itself, and a free SteamGridDB key adds larger ones for many others. Your own artwork is never replaced. [What is sent and how to turn it off](docs/GUIDE.md#artwork-and-details-for-your-games)
 
 ## Rift v0.9.0 (public beta)
 

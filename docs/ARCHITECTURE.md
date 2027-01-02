@@ -99,7 +99,7 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 | `classify` | Whether a repository is a game that runs natively |
 | `describe` | How a project was made, how far it says it is, and what its game is called |
 | `naming` | Which game a project is probably of, from its description, its own name and other projects of that name |
-| `art` | A cover for every project, from SteamGridDB with your key, kept in the cache |
+| `art` | A cover for every project, from SteamGridDB with your key and from libretro, kept in the cache |
 | `builds` | Which file of a release is for Linux or Windows |
 | `index` | What was found, in SQLite |
 | `shared` | Rift's own catalogue: packing an index, fetching it or what changed, and merging it into yours |
@@ -131,18 +131,21 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 | `covers` | Which picture a game shows, drawing it, and storing yours without its metadata |
 | `files` | Lists folders and drives when a file is asked for with a controller |
 | `pictures` | Lists your folders for the cover picker |
-| `lookup` | Recognises games through Wikidata and knows the art that needs no key |
+| `gamedb` | Which release a file is, by its name, arcade set, ID or checksum |
+| `lookup` | Finds out about games through Wikidata and knows the art that needs no key |
 | `portraits` | The background search for covers, backgrounds and logos, four games at a time |
 | `iidb` | A search on iiDB, only when you ask for one |
 | `catalogue` | Every release in a series, which you own, and your corrections |
 | `keys` | Translates `keys.json` into what a browser calls the keys |
 | `network` | The one way to the internet. `ask` refuses redirects and limits size and time |
 
-`lookup` fetches the names of all games of a console with one query, because Wikidata allows only a few searches a minute, and then reads about the games you have, 50 at a time. Two games of one name on a console are told apart by the year or not at all. What it learns is kept in `details.json` and only fills in what the library leaves empty. To see what it makes of a library, run `cargo run --release --example complete`.
+`lookup` fetches the names of all games of a console with one query, because Wikidata allows only a few searches a minute, and then reads about the games you have, 60 at a time. Two games of one name on a console are told apart by the year or not at all. What it learns is kept in `details.json` and only fills in what the library leaves empty. To see what it makes of a library, run `cargo run --release --example complete`.
+
+`gamedb` reads the lists of the libretro database, which are fetched for the consoles you have and kept for 30 days. Nintendo's product codes differ only in the last letter between countries, so releases with one code know each other's names. That is not used where two releases of one country share a code, the titles have different numbers, the years are far apart, or Wikidata has both names as different games. To measure what is recognised and has art on every console, run `cargo run --release --example coverage -- <folder> 700`. It needs no games and writes a line for each to `coverage.tsv`.
 
 SteamGridDB and iiDB get only titles and your key. The key goes to their API and never to their image servers. The iiDB key is not saved.
 
-A project in Discover shows, in order: your own cover of the game it plays, the cover of its game from SteamGridDB, and a plate with its title. No project declares a cover of its own yet, so there is no step for that. `naming` proposes up to six names, and `portraits::the_game` accepts one only when SteamGridDB has a game of that name, or of which it is the full subtitle. The console or year in the description decides between games of the same name. What fits two games is no match, so a wrong cover is less likely than none.
+A project in Discover shows, in order: your own cover of the game it plays, the cover of its game from SteamGridDB or libretro, and a plate with its title. No project declares a cover of its own yet, so there is no step for that. `naming` proposes up to six names, and `portraits::the_game` accepts one only when SteamGridDB has a game of that name, or of which it is the full subtitle. The console or year in the description decides between games of the same name. What fits two games is no match, so a wrong cover is less likely than none.
 
 Covers are looked for in the background after the list changes, most stars first, about three a second, and those on the screen go before all others. `project-art/answers.db` in the cache keeps what each name led to and `project-art/portraits/` one picture per game, so projects of the same game share it. Names without a match are tried again after 30 days. A refusal, an empty reply or no connection is not a miss: Rift leaves SteamGridDB alone for five minutes and goes on. To see what is found for a copy of the index and why the rest is not, run `cargo run --release --example covers`.
 

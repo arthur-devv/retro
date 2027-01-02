@@ -357,6 +357,40 @@ async fn a_library_is_completed_without_a_key() {
     assert_eq!(app.network.count(), count);
 }
 
+/// Releases with one product code are one game, unless they are known as two.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_game_has_the_art_of_its_other_countries() {
+    let app = n64(json!([
+        { "id": "suisei", "title": "Kami no Suisei", "collection": "n64" },
+        { "id": "tsuki", "title": "Tsuki", "collection": "n64" },
+    ]));
+    free_services(&app.network);
+    let entity = "http://www.wikidata.org/entity";
+    let rows = format!(
+        "k,g,l\r\n1,{entity}/Q10,Paper Comet: Dusk\r\n1,{entity}/Q11,Moon Golf\r\n\
+         1,{entity}/Q12,Tsuki\r\nP178,{entity}/Q10,Dusk Works\r\n"
+    );
+    app.network.put("https://query.wikidata.org/sparql", rows);
+    let list = [
+        ("Paper Comet - Dusk (USA)", "NUS-NPCE-USA"),
+        ("Kami no Suisei (Japan)", "NUS-NPCJ-JPN"),
+        ("Moon Golf (USA)", "NUS-NMGE-USA"),
+        ("Tsuki (Japan)", "NUS-NMGJ-JPN"),
+    ]
+    .map(|(name, code)| format!("\ngame (\n\tname \"{name}\"\n\tserial \"{code}\"\n)"));
+    app.network.put(
+        "https://raw.githubusercontent.com/libretro/libretro-database/master/metadat/\
+         no-intro/Nintendo%20-%20Nintendo%2064.dat",
+        list.concat(),
+    );
+    app.engine.begin();
+    app.portraits().await;
+    let developer = |id: &str| app.engine.details(id).unwrap().developer;
+    assert_eq!(developer("suisei"), "Dusk Works");
+    assert!(!app.cover("golf").is_empty());
+    assert!(app.cover("tsuki").is_empty());
+}
+
 /// A native version is known by the game it is made from, also without it.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_port_has_the_art_of_its_game() {

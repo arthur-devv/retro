@@ -103,6 +103,12 @@ const LISTS: &[(&str, &[&str])] = &[
 /// Lists of one fact each, by checksum. Only consoles with cards have them.
 const FACTS: [&str; 4] = ["releaseyear", "developer", "publisher", "genre"];
 
+/// Consoles whose games have a code that differs only in its last letter from
+/// country to country. On Wii U small games were given the same ones.
+pub fn has_codes(console: &str) -> bool {
+    ["n64", "gb", "gbc", "gba", "nds", "n3ds", "gamecube", "wii"].contains(&console)
+}
+
 /// The files that say what a console has, without ".dat".
 pub fn lists(console: &str) -> Vec<String> {
     let found = LISTS.iter().find(|(id, _)| *id == console);
@@ -126,6 +132,8 @@ pub struct Entry {
     pub developer: String,
     pub publisher: String,
     pub genre: String,
+    /// What the same game is called in other countries.
+    pub others: Vec<String>,
 }
 
 /// How sure it is which game a file is.
@@ -145,6 +153,8 @@ pub struct Database {
     ids: HashMap<String, u32>,
     sums: HashMap<u32, u32>,
     sets: HashMap<String, u32>,
+    /// Releases by the part of their code that is the same everywhere.
+    codes: HashMap<String, Vec<(char, u32)>>,
 }
 
 /// Letters and digits of an ID, however it is written.
@@ -164,10 +174,15 @@ fn is_game(name: &str) -> bool {
 
 impl Database {
     /// Read the lists in the order of `lists`.
-    pub fn read<'a>(texts: impl IntoIterator<Item = &'a str>) -> Self {
+    pub fn read<'a>(texts: impl IntoIterator<Item = &'a str>, codes: bool) -> Self {
         let mut all = Self::default();
         for text in texts {
             all.add(text);
+        }
+        for of_one in std::mem::take(&mut all.codes).into_values() {
+            if codes {
+                all.join(&of_one);
+            }
         }
         for (i, entry) in all.entries.iter().enumerate() {
             for title in names_of(&entry.name) {
@@ -175,6 +190,40 @@ impl Database {
             }
         }
         all
+    }
+
+    /// Give each release of a game the names of the others. Codes were used
+    /// again too, so what does not look like one game is left alone.
+    fn join(&mut self, releases: &[(char, u32)]) {
+        let all: Vec<_> = releases
+            .iter()
+            .map(|&(country, at)| {
+                let entry = &self.entries[at as usize];
+                let title = titles::from_file_name(&entry.name).title;
+                (country, at, entry.year, names_of(&entry.name), title)
+            })
+            .collect();
+        let same = |a: &[String], b: &[String]| a.iter().any(|n| b.contains(n));
+        let reused = all.iter().enumerate().any(|(i, a)| {
+            let mut before = all[..i].iter();
+            before.any(|b| a.0 == b.0 && !same(&a.3, &b.3))
+        });
+        if reused {
+            return;
+        }
+        for a in &all {
+            for b in &all {
+                let years_apart = a.2 > 0 && b.2 > 0 && (a.2 - b.2).abs() > 3;
+                let others = &mut self.entries[a.1 as usize].others;
+                if !same(&a.3, &b.3)
+                    && !years_apart
+                    && number(&a.3[0]) == number(&b.3[0])
+                    && !others.contains(&b.4)
+                {
+                    others.push(b.4.clone());
+                }
+            }
+        }
     }
 
     fn add(&mut self, text: &str) {
@@ -259,7 +308,19 @@ impl Database {
                 .split(['-', ' ', ','])
                 .filter(|p| matches!(p.len(), 4 | 6));
             let codes = parts.filter(|p| *p == bare(p) && !p.starts_with("SL"));
-            for id in codes.map(str::to_owned).chain(serial.split(", ").map(bare)) {
+            let codes: Vec<_> = codes.collect();
+            for code in &codes {
+                let of_one = self.codes.entry(code[..3].to_owned()).or_default();
+                let release = (code.as_bytes()[3] as char, at);
+                if !of_one.contains(&release) {
+                    of_one.push(release);
+                }
+            }
+            for id in codes
+                .into_iter()
+                .map(str::to_owned)
+                .chain(serial.split(", ").map(bare))
+            {
                 if id.len() >= 4 {
                     self.ids.entry(id).or_insert(at);
                 }
@@ -311,6 +372,11 @@ impl Database {
         }
         sums(file).iter().find_map(|s| self.sums.get(s).copied())
     }
+}
+
+/// Which of a series a title says it is.
+fn number(title: &str) -> String {
+    title.chars().filter(char::is_ascii_digit).collect()
 }
 
 /// The names a game may be listed by, the whole title first: sets may number
@@ -442,7 +508,7 @@ game (
 	rom ( name "Comet & Co (USA).nds" size 9 crc CBF43926 serial "ACCE" )
 )
 game (
-	name "Comet & Co (Japan)"
+	name "Suisei (Japan)"
 	serial "NTR-ACCJ-JPN"
 	releaseyear 1999
 	releasemonth 2
@@ -474,7 +540,7 @@ game (
 
     #[test]
     fn knows_a_file_by_name_set_id_and_sum() {
-        let all = Database::read([LIST, YEARS]);
+        let all = Database::read([LIST, YEARS], true);
         assert_eq!(all.entries().len(), 3);
         let name = |file: &Path| {
             let found = all.identify(&game(file));
@@ -484,8 +550,8 @@ game (
         let by_name = |n: &str| name(Path::new(n));
         assert_eq!(by_name("/r/comet and co.nds"), Some((usa(), By::Name)));
         assert_eq!(
-            by_name("/r/Comet & Co (Japan) [!].nds"),
-            Some(("Comet & Co (Japan)".into(), By::Name))
+            by_name("/r/suisei [!].nds"),
+            Some(("Suisei (Japan)".into(), By::Name))
         );
         assert_eq!(
             by_name("/r/mgolf.zip"),
@@ -503,6 +569,7 @@ game (
         assert_eq!(name(&card), Some((usa(), By::Content)));
         let (found, _) = all.identify(&game(&card)).unwrap();
         assert_eq!(found.year, 1998);
+        assert_eq!(found.others, ["Suisei"]);
 
         let mut card = vec![0; 0x200];
         card[0x0C..0x10].copy_from_slice(b"ACCJ");
@@ -510,6 +577,29 @@ game (
         std::fs::write(&file, card).unwrap();
         let found = all.identify(&game(&file)).unwrap();
         assert_eq!((&*found.0.release, found.1), ("1999-02-03", By::Content));
+    }
+
+    #[test]
+    fn a_code_used_again_joins_nothing() {
+        let list = |games: &[(&str, &str)]| {
+            let games = games
+                .iter()
+                .map(|(name, code)| format!("\ngame (\n\tname \"{name}\"\n\tserial \"{code}\"\n)"));
+            let all = Database::read([&*games.collect::<String>()], true);
+            let others = all.entries.into_iter().map(|e| e.others);
+            others.collect::<Vec<_>>()
+        };
+        let joined = list(&[("Comet 2 (USA)", "ACCE"), ("Suisei 2 (Japan)", "ACCJ")]);
+        assert_eq!(joined, [["Suisei 2"], ["Comet 2"]]);
+        let none = [Vec::<String>::new(), vec![]];
+        assert_eq!(
+            list(&[("Comet (USA)", "ACCE"), ("Comet 2 (Japan)", "ACCJ")]),
+            none
+        );
+        assert_eq!(
+            list(&[("Comet (USA)", "ACCE"), ("Golf (USA)", "ACCE")]),
+            none
+        );
     }
 
     #[test]

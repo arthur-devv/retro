@@ -46,7 +46,7 @@ const BUSY: [u64; 4] = [3, 5, 20, 60];
 /// Lists are fetched again, and games without a match tried again, after this.
 pub const RETRY_AFTER: i64 = 30 * 24 * 60 * 60;
 /// Raise it when more can be found, so that everything is looked for again.
-const REVISION: u32 = 1;
+const REVISION: u32 = 2;
 
 /// Rift's name of a console, Wikidata's, and libretro's.
 const CONSOLES: [(&str, &str, &str); 22] = [
@@ -124,6 +124,8 @@ pub struct Facts {
     pub revision: u32,
     /// The name its release has in the databases, or empty.
     pub name: String,
+    /// What it is called in other countries.
+    pub others: Vec<String>,
     /// What to call it, when its file says something else.
     pub called: String,
     /// When it was looked for, in seconds since 1970.
@@ -177,7 +179,9 @@ impl Facts {
     /// Fill in what the databases say of its release.
     fn take(&mut self, game: &Game, entry: &Entry, by: By) {
         self.name.clone_from(&entry.name);
-        if self.year == 0 {
+        self.others.clone_from(&entry.others);
+        // They are about this very release, and Wikidata about the first.
+        if entry.year > 0 && self.year != entry.year {
             (self.year, self.release) = (entry.year, entry.release.clone());
         }
         for (own, listed) in [
@@ -185,7 +189,7 @@ impl Facts {
             (&mut self.publisher, &entry.publisher),
             (&mut self.genre, &entry.genre),
         ] {
-            if own.is_empty() {
+            if !listed.is_empty() {
                 own.clone_from(listed);
             }
         }
@@ -416,6 +420,7 @@ impl Lookup {
         {
             return Ok(all.clone());
         }
+        let codes = gamedb::has_codes(id);
         let mut texts = Vec::new();
         for list in gamedb::lists(id) {
             let url = Url::parse(DATABASE).expect("a fixed address");
@@ -423,7 +428,7 @@ impl Lookup {
             let name = format!("{id}-{}", list.replace('/', "-"));
             texts.push(self.list(&name, || self.text(url)).await?);
         }
-        let all = spawn_blocking(move || Database::read(texts.iter().map(String::as_str)));
+        let all = spawn_blocking(move || Database::read(texts.iter().map(String::as_str), codes));
         let all = Arc::new(all.await.map_err(|_| NoAnswer)?);
         *open = Some((id.to_owned(), all.clone()));
         Ok(all)
@@ -464,7 +469,9 @@ impl Lookup {
                 None => names_of(title(game)),
             })
             .collect();
-        let wanted: HashSet<_> = titles.iter().flatten().cloned().collect();
+        let mut wanted: HashSet<_> = titles.iter().flatten().cloned().collect();
+        let abroad = entries.iter().flatten().flat_map(|(e, _)| &e.others);
+        wanted.extend(abroad.flat_map(|o| names_of(o)));
         let (names, others) = spawn_blocking(move || {
             let (mut names, mut others) = (Names::new(), Names::new());
             for (kind, entity, name) in csv.lines().skip(1).filter_map(row) {
@@ -487,12 +494,26 @@ impl Lookup {
         })
         .await
         .map_err(|_| NoAnswer)?;
-        let candidates = titles.iter().zip(entries).map(|(titles, entry)| {
-            let found = titles
-                .iter()
-                .find_map(|title| names.get(title).or_else(|| others.get(title)));
+        let of = |titles: &[String]| {
+            let mut all = titles.iter();
+            let found = all.find_map(|t| names.get(t).or_else(|| others.get(t)));
+            found.cloned().unwrap_or_default()
+        };
+        let candidates = titles.iter().zip(entries).map(|(titles, mut entry)| {
+            let mut entities = of(titles);
+            if let Some((entry, _)) = &mut entry {
+                // A name that is known as another game is none of this one.
+                entry.others.retain(|other| {
+                    let theirs = of(&names_of(other));
+                    if entities.is_empty() {
+                        entities = theirs;
+                        return true;
+                    }
+                    theirs.is_empty() || theirs.iter().any(|e| entities.contains(e))
+                });
+            }
             Found {
-                entities: found.cloned().unwrap_or_default(),
+                entities,
                 platform: platform.to_owned(),
                 steam: vec![],
                 entry,
@@ -1193,6 +1214,7 @@ fn pick<'a>(names: &'a Names, game: &Game, facts: &Facts) -> Option<&'a String> 
     if facts.called.is_empty() {
         titles.extend(names_of(title(game)));
     }
+    titles.extend(facts.others.iter().flat_map(|o| names_of(o)));
     let releases = titles.iter().find_map(|title| names.get(title))?;
     let all: Vec<_> = releases.iter().map(String::as_str).collect();
     let tags = titles::from_file_name(&stem).tags;

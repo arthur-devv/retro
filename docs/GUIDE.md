@@ -264,16 +264,19 @@ Rift recognises the games you add and gets what they lack: a cover, a background
 
 | Source | What it has |
 |---|---|
+| [libretro database](https://github.com/libretro/libretro-database) | Every release of a console and its details, collected from No-Intro, Redump, GameTDB, MAME and FinalBurn Neo |
 | [Wikidata](https://www.wikidata.org/) | Which game it is, release date, developer, publisher, genre |
 | [Wikipedia](https://en.wikipedia.org/) | The description, and a cover where no other source has one |
-| [libretro thumbnails](https://thumbnails.libretro.com/) | Scans of boxes, and logos |
+| [libretro thumbnails](https://thumbnails.libretro.com/) | Scans of boxes, logos, and pictures from the game |
 | Steam | Covers, backgrounds and logos of games that are also sold there |
 
-A game is matched by its title and console, and not at all when that leaves a doubt. Artwork and details that your library already has are never replaced. What was not found is tried again after 30 days. Arcade games with short file names, such as `dkong.zip`, and games with changed names are not recognised.
+A game is matched by its console and file name, and arcade games by the name of their set, such as `dkong.zip`. If the name says nothing, Rift reads the ID of the disc or card, or compares the checksum of a card of up to 64 MB. A game sold under another name in another country gets the artwork of that release if its own has none. What leaves a doubt is not matched. Artwork and details that your library already has are never replaced. What was not found is tried again after 30 days.
 
-Rift fetches the list of all games of a console, so Wikidata and libretro never receive your file names. They and Wikipedia see requests for the games you have. Steam receives the titles of [PC games you added yourself](#pc-games). Turn all this off in **Settings → Appearance → Find them automatically**.
+Ports, recompilations and decompilations get the artwork of the game they are made from.
 
-Few Nintendo games have a background in these sources. Without one, Rift shows the colours of the cover. SteamGridDB has many: choose **Settings → Appearance → Look for artwork now → Add SteamGridDB key** and enter the free key from [your SteamGridDB preferences](https://www.steamgriddb.com/profile/preferences/api). Rift sends it the names of the games that still lack something, and uses a result only when the name matches and the release year, if both are known, is within three years. With a key, Discover also gets covers for the games its projects are of, in the background. The first time that takes about an hour and 350 MB in the cache directory. The key is stored in `steamgriddb.json`, readable only by your user; delete that file to stop.
+Rift fetches the list of all games of a console, so Wikidata and libretro never receive your file names, and your files are compared on your computer. They and Wikipedia see requests for the games you have. Steam receives the titles of [PC games you added yourself](#pc-games). Turn all this off in **Settings → Appearance → Find them automatically**.
+
+Large backgrounds come from Steam, so few Nintendo games have one. The others show a picture from the game, or the colours of the cover. SteamGridDB has many more: choose **Settings → Appearance → Look for artwork now → Add SteamGridDB key** and enter the free key from [your SteamGridDB preferences](https://www.steamgriddb.com/profile/preferences/api). Rift sends it the names of the games that still lack something, and uses a result only when the name matches and the release year, if both are known, is within three years. Discover also gets covers for the games its projects are of, without a key from libretro and with one also from SteamGridDB. The key is stored in `steamgriddb.json`, readable only by your user; delete that file to stop.
 
 Artwork is kept in `covers/` in the configuration directory and details in `~/.local/share/rift/details.json`.
 
