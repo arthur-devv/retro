@@ -129,6 +129,13 @@ jobs:
           pattern: rift-*-x*64
           merge-multiple: true
           path: ${{ runner.temp }}/release
+      - name: Put all files in one folder
+        # The Windows ones are in a folder named after the version.
+        run: |
+          cd "$RUNNER_TEMP/release"
+          find . -mindepth 2 -type f -exec mv -n -t . {} +
+          find . -mindepth 1 -type d -empty -delete
+          ls -l
       - name: Sign the automatic updates
         env:
           KEY: ${{ env.REHEARSAL == '' && secrets.RIFT_UPDATE_KEY || '' }}
