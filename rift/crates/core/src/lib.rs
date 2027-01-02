@@ -16,6 +16,7 @@ pub mod iidb;
 pub mod keys;
 pub mod launch;
 pub mod library;
+pub mod lookup;
 pub mod native;
 pub mod network;
 mod output;

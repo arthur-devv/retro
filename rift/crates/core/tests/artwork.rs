@@ -15,6 +15,7 @@ use rift_core::covers::Covers;
 use rift_core::engine::{Engine, Event};
 use rift_core::iidb::ArtKind;
 use rift_core::library::Source;
+use rift_core::lookup::Lookup;
 use rift_core::network::{Answer, Network, Reply, Request};
 use rift_core::pictures::Place;
 use rift_core::portraits::Finder;
@@ -209,9 +210,10 @@ async fn portraits_are_fetched_once_and_only_where_needed() {
     let before = app.cover("square");
     app.engine.find_portraits();
     let status = app.portraits().await;
-    assert_eq!(status, "1 new portrait cover, 1 not found.");
-    // Three for the one that was found, one for the one that was not.
-    assert_eq!(ours(), 4);
+    assert_eq!(status, "Found 1 cover.");
+    // For the one that was found its name, background, logo, and the cover in
+    // two steps, and for the other its name.
+    assert_eq!(ours(), 6);
     app.network
         .check("Authorization", &format!("Bearer {KEY}"), GRID);
     assert_ne!(app.cover("square"), before);
@@ -224,9 +226,155 @@ async fn portraits_are_fetched_once_and_only_where_needed() {
     // Neither is asked for again, in this run or the next.
     let again = App::open(app.root.clone(), app.network.clone(), None);
     again.engine.begin();
-    assert_eq!(again.portraits().await, "Your covers are up to date.");
-    assert_eq!(ours(), 4);
+    assert_eq!(again.portraits().await, "Your artwork is up to date.");
+    assert_eq!(ours(), 6);
     assert!(!format!("{:?}", again.engine.snapshot()).contains(KEY));
+}
+
+fn clear_png(width: u32, height: u32) -> Vec<u8> {
+    let mut out = Cursor::new(Vec::new());
+    image::RgbaImage::from_pixel(width, height, image::Rgba([200, 30, 30, 90]))
+        .write_to(&mut out, image::ImageFormat::Png)
+        .unwrap();
+    out.into_inner()
+}
+
+/// What the free services say of two games.
+fn free_services(network: &Pages) {
+    let entity = "http://www.wikidata.org/entity";
+    let names = format!(
+        "k,g,l\r\n1,{entity}/Q10,Paper Comet: Dusk\r\n0,{entity}/Q11,Moon Golf\r\n\
+         1,{entity}/Q12,Something Else\r\n"
+    );
+    network.put("https://query.wikidata.org/sparql", names);
+    let id = |id: &str| json!([{ "mainsnak": { "datavalue": { "value": { "id": id } } } }]);
+    let date = json!([{ "mainsnak": { "datavalue": { "value":
+        { "time": "+1998-11-21T00:00:00Z", "precision": 11 } } } }]);
+    let steam = json!([{ "mainsnak": { "datavalue": { "value": "77" } } }]);
+    // One answer for both questions, as the query is not looked at here.
+    let entities = json!({ "entities": {
+        "Q10": { "claims": { "P577": date, "P178": id("Q20"), "P136": id("Q21"), "P1733": steam },
+                 "sitelinks": { "enwiki": { "title": "Paper Comet" } } },
+        "Q11": { "claims": {}, "sitelinks": {} },
+        "Q20": { "labels": { "en": { "value": "Dusk Works" } } },
+        "Q21": { "labels": { "mul": { "value": "platform game" } } },
+    }});
+    network.put("https://www.wikidata.org/w/api.php", entities.to_string());
+    let pages = json!({ "query": { "pages": { "5": { "pageid": 5, "title": "Paper Comet",
+        "extract": "Paper Comet is a game.\nMore." } } } });
+    network.put("https://en.wikipedia.org/w/api.php", pages.to_string());
+
+    let thumbnails = "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%2064";
+    network.put(
+        format!("{thumbnails}/Named_Boxarts/"),
+        "<a href=\"Moon%20Golf%20(USA).png\">",
+    );
+    let golf = format!("{thumbnails}/Named_Boxarts/Moon%20Golf%20(USA).png");
+    network.put(golf, png(512, 360));
+    let items = json!({ "response": { "store_items": [{ "assets": {
+        "asset_url_format": "steam/apps/77/${FILENAME}?t=1",
+        "library_capsule_2x": "x/cover.jpg", "library_hero": "y/hero.jpg" } }] } });
+    let steam = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/";
+    network.put(steam, items.to_string());
+    let art = "https://shared.steamstatic.com/store_item_assets/steam/apps/77";
+    network.put(format!("{art}/x/cover.jpg"), png(600, 900));
+    network.put(format!("{art}/y/hero.jpg"), png(1920, 620));
+    network.put(format!("{art}/logo.png"), clear_png(1200, 400));
+}
+
+fn n64(extra: serde_json::Value) -> App {
+    let mut games = vec![
+        json!({ "id": "comet", "title": "Paper Comet - Dusk", "collection": "n64" }),
+        json!({ "id": "golf", "title": "Moon Golf", "collection": "n64" }),
+        json!({ "id": "own", "title": "My Own Game", "collection": "n64" }),
+    ];
+    games.extend(extra.as_array().unwrap().iter().cloned());
+    let app = App::new(json!([]));
+    let library = json!({ "games": games,
+        "collections": [{ "shortname": "n64", "name": "Nintendo 64" }] });
+    fs::write(app.root.join("library.json"), library.to_string()).unwrap();
+    let App { root, _dir, .. } = app;
+    App::open(root, Arc::default(), _dir)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_library_is_completed_without_a_key() {
+    let app = n64(json!([
+        { "id": "mine", "title": "Paper Comet: Dusk", "collection": "n64", "developer": "Me",
+          "summary": "As I say.", "releaseYear": 1990 },
+    ]));
+    free_services(&app.network);
+    app.engine.begin();
+    let status = app.portraits().await;
+    assert_eq!(status, "Found 3 covers, 2 backgrounds and 2 logos.");
+
+    let comet = app.engine.details("comet").unwrap();
+    assert_eq!(comet.developer, "Dusk Works");
+    assert_eq!(comet.genre, "Platform");
+    assert_eq!(comet.release, "1998-11-21");
+    assert_eq!(comet.description, "Paper Comet is a game.");
+    assert_eq!(comet.page, 5);
+    assert!(comet.has_logo);
+    let genres = app.engine.snapshot().facets.genres;
+    assert!(genres.iter().any(|g| g.name == "Platform"));
+    let hero = app.engine.picture("backdrop", "comet", 0).unwrap();
+    assert_eq!(image::load_from_memory(&hero.bytes).unwrap().width(), 1920);
+    let logo = app.engine.picture("logo", "comet", 0).unwrap();
+    let logo = image::load_from_memory(&logo.bytes).unwrap();
+    assert!(logo.width() == 900 && logo.color().has_alpha());
+
+    // What the library says itself is not replaced.
+    let mine = app.engine.details("mine").unwrap();
+    assert_eq!((&*mine.developer, mine.release_year), ("Me", 1990));
+    assert_eq!((&*mine.description, mine.page), ("As I say.", 0));
+
+    // A box of another shape is better than nothing, and nothing than a guess.
+    assert!(!app.cover("golf").is_empty());
+    assert!(app.cover("own").is_empty());
+    assert!(app.engine.details("own").unwrap().developer.is_empty());
+
+    // No service but the store is sent anything of yours.
+    for request in &*app.network.asked.lock().unwrap() {
+        assert!(
+            !request.url.as_str().contains("My%20Own"),
+            "{}",
+            request.url
+        );
+        assert!(!request.url.as_str().contains("steamgriddb"));
+        assert!(request.headers.iter().all(|(name, _)| *name == "Accept"));
+    }
+
+    // It is all still there the next time, and nobody is asked again.
+    let count = app.network.count();
+    let again = App::open(app.root.clone(), app.network.clone(), None);
+    assert_eq!(again.engine.details("comet").unwrap().genre, "Platform");
+    again.engine.find_portraits();
+    assert_eq!(again.portraits().await, "Your artwork is up to date.");
+    assert_eq!(app.network.count(), count);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_is_asked_when_it_is_turned_off() {
+    let app = n64(json!([]));
+    app.engine.set_preference("findArtwork", false.into());
+    app.engine.begin();
+    assert!(!app.engine.portraits().view().busy);
+    // By hand it still can be.
+    free_services(&app.network);
+    app.engine.find_portraits();
+    assert!(app.portraits().await.starts_with("Found"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_answer_is_not_a_miss() {
+    let app = n64(json!([]));
+    app.network.say(Some(500));
+    app.engine.find_portraits();
+    assert!(app.portraits().await.contains("could not be"));
+    app.network.say(None);
+    free_services(&app.network);
+    app.engine.find_portraits();
+    assert!(app.portraits().await.starts_with("Found 2 covers"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -236,12 +384,13 @@ async fn a_refusal_ends_the_search_and_blames_no_game() {
         { "id": "two", "title": "Two", "collection": "a" },
     ]));
     app.engine.portraits().set_key(KEY).unwrap();
-    for (n, status, says) in [(1, 401, "rejected"), (2, 429, "slow down")] {
+    for (status, says) in [(401, "rejected"), (429, "slow down")] {
         app.network.say(Some(status));
         app.engine.find_portraits();
         assert!(app.portraits().await.contains(says));
-        assert_eq!(app.network.count(), n);
     }
+    // They may have gone at the same time, but each only once.
+    assert!((2..=4).contains(&app.network.count()));
     assert!(!app.root.join("config/portraits.json").exists());
 
     app.network.silent.store(true, Relaxed);
@@ -250,7 +399,8 @@ async fn a_refusal_ends_the_search_and_blames_no_game() {
     assert_eq!(app.engine.portraits().view().status, "Stopped.");
     app.engine.portraits().set_key("").unwrap();
     app.engine.find_portraits();
-    assert!(!app.engine.portraits().view().busy);
+    // Nobody else knows this console, so without a key nobody is asked.
+    assert_eq!(app.portraits().await, "Your artwork is up to date.");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -398,7 +548,19 @@ fn name(title: &str) -> Name {
 fn art_in(root: &std::path::Path, network: &Arc<Pages>) -> Art {
     let covers = Arc::new(Covers::new(root.join("own"), root.join("drawn")));
     let silent = || Box::new(|_| ());
-    let finder = Finder::new(root, covers, network.clone(), silent(), Box::new(|_| ()));
+    let finder = Finder::new(
+        root,
+        covers,
+        Lookup::new(
+            root.join("details.json"),
+            root.join("names"),
+            network.clone(),
+        ),
+        network.clone(),
+        silent(),
+        Box::new(|_| ()),
+        Box::new(|| ()),
+    );
     finder.set_key(KEY).unwrap();
     Art::new(&root.join("cache"), finder)
 }

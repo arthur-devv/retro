@@ -1,17 +1,18 @@
-//! Fetches 2:3 covers from SteamGridDB, with your own key, for games whose
-//! artwork is another shape. One game at a time, each at most once: what was
-//! found is kept beside your own covers, and what was not is remembered and
-//! left alone for a while.
+//! Fetches what the library lacks: covers, backgrounds and logos. `lookup`
+//! recognises the games and has art that needs no key; with your own key
+//! SteamGridDB is asked as well. Each game at most once: what was found is kept
+//! beside your own covers, and what was not is left alone for a while.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use chrono::{DateTime, Datelike, Utc};
 use regex::Regex;
 use serde::Serialize;
-use serde_json::{Map, Value};
-use tokio::task::{AbortHandle, spawn_blocking};
+use serde_json::Value;
+use tokio::task::{AbortHandle, JoinSet, spawn_blocking};
 use tokio::time::sleep;
 use ts_rs::TS;
 use url::Url;
@@ -19,6 +20,7 @@ use url::Url;
 use crate::artwork::MAX_INPUT_BYTES;
 use crate::covers::{Covers, is_takedown};
 use crate::library::Game;
+use crate::lookup::{Lookup, NoAnswer, RETRY_AFTER, Thumbnail};
 use crate::network::{Network, ask};
 use crate::projects::naming::{Years, alike};
 use crate::state_file;
@@ -26,10 +28,13 @@ use crate::titles::folded;
 
 const API: &str = "https://www.steamgriddb.com/api/v2";
 const JSON_LIMIT: usize = 1024 * 1024;
-const RETRY_AFTER: i64 = 30 * 24 * 60 * 60;
 const PATIENCE: Duration = Duration::from_secs(20);
 /// Between games, to be a polite guest.
 const PAUSE: Duration = Duration::from_millis(150);
+/// Games whose art is fetched at the same time.
+const AT_ONCE: usize = 4;
+/// Of the whole search, to recognise the games.
+const RECOGNISING: f64 = 0.2;
 
 /// How the search is going.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
@@ -55,10 +60,13 @@ pub struct Finder {
     key_path: PathBuf,
     misses_path: PathBuf,
     covers: Arc<Covers>,
+    lookup: Arc<Lookup>,
     network: Arc<dyn Network>,
     tell: Box<dyn Fn(Portraits) + Send + Sync>,
-    /// A game got a cover.
+    /// A game got other art.
     found: Box<dyn Fn(&str) + Send + Sync>,
+    /// More is known about the games.
+    described: Box<dyn Fn() + Send + Sync>,
     state: Mutex<State>,
 }
 
@@ -67,6 +75,88 @@ enum Problem {
     Refused(&'static str),
     Unreachable,
 }
+
+impl From<NoAnswer> for Problem {
+    fn from(NoAnswer: NoAnswer) -> Self {
+        Self::Unreachable
+    }
+}
+
+/// What one search found, and what stands in its way.
+#[derive(Default)]
+struct Tally {
+    covers: AtomicU32,
+    heroes: AtomicU32,
+    logos: AtomicU32,
+    /// Why SteamGridDB is not asked any more.
+    refused: Mutex<Option<&'static str>>,
+}
+
+impl Tally {
+    fn refused(&self) -> Option<&'static str> {
+        *self.refused.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn says(&self) -> String {
+        let of = |count: &AtomicU32, one: &str| match count.load(Relaxed) {
+            0 => None,
+            1 => Some(format!("1 {one}")),
+            n => Some(format!("{n} {one}s")),
+        };
+        let found: Vec<_> = [
+            of(&self.covers, "cover"),
+            of(&self.heroes, "background"),
+            of(&self.logos, "logo"),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        match &found[..] {
+            [] => "Your artwork is up to date.".into(),
+            [all] => format!("Found {all}."),
+            [most @ .., last] => format!("Found {} and {last}.", most.join(", ")),
+        }
+    }
+}
+
+/// What a game still lacks.
+#[derive(Clone, Copy, PartialEq)]
+struct Wanted {
+    cover: bool,
+    hero: bool,
+    logo: bool,
+}
+
+impl Wanted {
+    fn any(self) -> bool {
+        self.cover || self.hero || self.logo
+    }
+}
+
+/// Puts one kind of art where it belongs.
+type Write = fn(&Covers, &str, &[u8]) -> bool;
+
+/// A kind of art, as SteamGridDB calls it.
+struct Kind {
+    path: &'static str,
+    dimensions: &'static str,
+    mimes: &'static str,
+}
+const COVERS: Kind = Kind {
+    path: "grids",
+    dimensions: "600x900",
+    mimes: "image/png,image/jpeg",
+};
+const HEROES: Kind = Kind {
+    path: "heroes",
+    dimensions: "1920x620,3840x1240",
+    mimes: "image/png,image/jpeg",
+};
+const LOGOS: Kind = Kind {
+    path: "logos",
+    dimensions: "",
+    mimes: "image/png",
+};
 
 /// Covers of one game, when the first were taken down.
 const MOST_TRIED: usize = 4;
@@ -255,9 +345,11 @@ impl Finder {
     pub fn new(
         config: &std::path::Path,
         covers: Arc<Covers>,
+        lookup: Arc<Lookup>,
         network: Arc<dyn Network>,
         tell: Box<dyn Fn(Portraits) + Send + Sync>,
         found: Box<dyn Fn(&str) + Send + Sync>,
+        described: Box<dyn Fn() + Send + Sync>,
     ) -> Arc<Self> {
         let key_path = config.join("steamgriddb.json");
         let saved = state_file::read(&key_path).unwrap_or_default();
@@ -275,9 +367,11 @@ impl Finder {
             key_path,
             misses_path: config.join("portraits.json"),
             covers,
+            lookup,
             network,
             tell,
             found,
+            described,
         })
     }
 
@@ -318,13 +412,13 @@ impl Finder {
     /// Look for what is missing. Must be called inside a Tokio runtime.
     pub fn start(self: &Arc<Self>, games: Vec<Game>) {
         let mut state = self.state();
-        if state.shown.busy || state.key.is_empty() {
+        if state.shown.busy {
             return;
         }
         state.run += 1;
         state.shown.busy = true;
         state.shown.progress = 0.0;
-        state.shown.status = "Checking your covers…".into();
+        state.shown.status = "Checking your artwork…".into();
         let (run, key, shown) = (state.run, state.key.clone(), state.shown.clone());
         let finder = self.clone();
         let task = tokio::spawn(async move {
@@ -369,74 +463,250 @@ impl Finder {
     }
 
     /// Go through them all. Returns what to say at the end.
-    async fn search(self: &Arc<Self>, run: u64, key: String, games: Vec<Game>) -> String {
-        let misses = state_file::read(&self.misses_path).unwrap_or_default();
-        let now = Utc::now().timestamp();
-        let recent = |misses: &Map<String, Value>, id: &str| {
-            let missed = misses.get(id).and_then(Value::as_i64);
-            missed.is_some_and(|at| now - at < RETRY_AFTER)
-        };
-        let count = games.len();
-        let (mut found, mut missing, mut failures) = (0, 0, 0);
-        for (at, game) in games.into_iter().enumerate() {
-            if recent(&misses, &game.id) {
-                continue;
-            }
-            let covers = self.covers.clone();
-            let looked = spawn_blocking(move || (covers.needs_portrait(&game), game)).await;
-            let Ok((true, game)) = looked else { continue };
-            self.change(run, |shown| {
-                shown.progress = at as f64 / count as f64;
-                shown.status = format!("Looking for {}", game.title);
-            });
-            match self.fetch(&key, &game).await {
-                Ok(true) => {
-                    failures = 0;
-                    found += 1;
+    async fn search(self: &Arc<Self>, run: u64, key: String, mut games: Vec<Game>) -> String {
+        let all_known = self
+            .lookup
+            .recognise(&games, |progress, news| {
+                self.change(run, |shown| {
+                    shown.progress = progress * RECOGNISING;
+                    shown.status = "Recognising your games…".into();
+                });
+                if news {
+                    (self.described)();
                 }
-                Ok(false) => {
-                    failures = 0;
-                    missing += 1;
-                    let saved = state_file::update(&self.misses_path, |values| {
-                        values.insert(game.id.clone(), now.into());
+            })
+            .await;
+        // The year decides between games of one name.
+        self.lookup.describe(&mut games);
+
+        let tally = Arc::new(Tally::default());
+        let count = games.len().max(1);
+        let mut failures = 0;
+        let mut running = JoinSet::new();
+        let mut games = games.into_iter().enumerate();
+        loop {
+            while running.len() < AT_ONCE
+                && let Some((at, game)) = games.next()
+            {
+                let (finder, tally, key) = (self.clone(), tally.clone(), key.clone());
+                running.spawn(async move {
+                    let (wanted, game) = finder.wanted(game, !key.is_empty()).await?;
+                    finder.change(run, |shown| {
+                        let part = at as f64 / count as f64;
+                        shown.progress =
+                            shown.progress.max(RECOGNISING + part * (1.0 - RECOGNISING));
+                        shown.status = format!("Looking for {}", game.title);
                     });
-                    if let Err(e) = saved {
-                        log::warn!("portraits.json: {e}");
-                    }
-                }
-                Err(Problem::Refused(why)) => return why.into(),
-                Err(Problem::Unreachable) => {
-                    // This game is tried again next time.
-                    failures += 1;
-                    if failures >= 3 {
-                        return "SteamGridDB could not be reached. Try again later.".into();
-                    }
-                    sleep(Duration::from_secs(1)).await;
-                }
+                    let done = finder.complete(&game, wanted, &key, &tally).await;
+                    sleep(PAUSE).await;
+                    Some(done)
+                });
             }
-            sleep(PAUSE).await;
+            let Some(done) = running.join_next().await else {
+                break;
+            };
+            match done {
+                Ok(Some(true)) => failures = 0,
+                // This game is tried again next time.
+                Ok(Some(false)) => failures += 1,
+                _ => {}
+            }
+            if failures >= 2 * AT_ONCE {
+                running.shutdown().await;
+                self.finish().await;
+                return "The artwork services could not be reached. Try again later.".into();
+            }
         }
-        match (found, missing) {
-            (0, 0) => "Your covers are up to date.".into(),
-            (1, _) => format!("1 new portrait cover, {missing} not found."),
-            _ => format!("{found} new portrait covers, {missing} not found."),
+        self.finish().await;
+        let says = tally.says();
+        match tally.refused() {
+            Some(why) => format!("{says} {why}"),
+            None if !all_known => format!("{says} Some games could not be looked up yet."),
+            None => says,
         }
     }
 
-    /// Get one game its cover. False when there is none to be had.
-    async fn fetch(self: &Arc<Self>, key: &str, game: &Game) -> Result<bool, Problem> {
-        let found = self.look(key, &game.title, game.release_year).await?;
-        let Some(bytes) = found else { return Ok(false) };
+    async fn finish(&self) {
+        self.lookup.forget_lists().await;
+        let lookup = self.lookup.clone();
+        let _ = spawn_blocking(move || lookup.save()).await;
+    }
+
+    /// What this game lacks, or nothing when it has it all or was looked for
+    /// lately.
+    async fn wanted(self: &Arc<Self>, game: Game, keyed: bool) -> Option<(Wanted, Game)> {
+        let finder = self.clone();
+        let looked = spawn_blocking(move || {
+            let facts = finder.lookup.facts(&game).unwrap_or_default();
+            let recent = Utc::now().timestamp() - facts.art < RETRY_AFTER;
+            // With a key there is more to find than before.
+            if recent && (facts.keyed || !keyed) {
+                return None;
+            }
+            let wanted = Wanted {
+                cover: finder.covers.needs_portrait(&game),
+                hero: finder.covers.hero(&game.id).is_none(),
+                logo: finder.covers.logo(&game).is_none(),
+            };
+            wanted.any().then_some((wanted, game))
+        });
+        looked.await.ok().flatten()
+    }
+
+    /// Get a game what it lacks. False when a service did not answer.
+    async fn complete(
+        self: &Arc<Self>,
+        game: &Game,
+        wanted: Wanted,
+        key: &str,
+        tally: &Tally,
+    ) -> bool {
+        let mut left = wanted;
+        let mut answered = self.without_key(game, &mut left).await;
+        if left.any() && !key.is_empty() && tally.refused().is_none() {
+            match self.with_key(key, game, &mut left).await {
+                Ok(()) => {}
+                Err(Problem::Refused(why)) => {
+                    *tally.refused.lock().unwrap_or_else(PoisonError::into_inner) = Some(why);
+                    answered = false;
+                }
+                Err(Problem::Unreachable) => answered = false,
+            }
+        }
+        // A cover of any shape is better than none.
+        if left.cover && self.covers.poster_file(game).is_none() {
+            match self.any_cover(game).await {
+                Ok(found) => left.cover = !found,
+                Err(NoAnswer) => answered = false,
+            }
+        }
+        for (count, before, after) in [
+            (&tally.covers, wanted.cover, left.cover),
+            (&tally.heroes, wanted.hero, left.hero),
+            (&tally.logos, wanted.logo, left.logo),
+        ] {
+            count.fetch_add(u32::from(before && !after), Relaxed);
+        }
+        if answered {
+            self.lookup
+                .looked(game, !key.is_empty() && tally.refused().is_none());
+        }
+        // A key that was refused is not the fault of this game.
+        answered || tally.refused().is_some()
+    }
+
+    /// The scan of its box first, as that is the one you have.
+    async fn without_key(self: &Arc<Self>, game: &Game, left: &mut Wanted) -> bool {
+        let mut answered = true;
+        for (kind, wanted, write) in [
+            (
+                Thumbnail::Box,
+                &mut left.cover,
+                Covers::write_portrait as Write,
+            ),
+            (Thumbnail::Logo, &mut left.logo, Covers::write_logo),
+        ] {
+            if !*wanted {
+                continue;
+            }
+            match self.lookup.thumbnail(game, kind).await {
+                Ok(Some(bytes)) => *wanted = !self.keep(game, bytes, write).await,
+                Ok(None) => {}
+                Err(NoAnswer) => answered = false,
+            }
+        }
+        let facts = self.lookup.facts(game).unwrap_or_default();
+        // The first is the one that was sold first.
+        for app in facts.steam.into_iter().take(2) {
+            if !left.any() {
+                break;
+            }
+            let Ok(art) = self.lookup.steam_art(app).await else {
+                answered = false;
+                continue;
+            };
+            for (url, wanted, write) in [
+                (art.cover, &mut left.cover, Covers::write_portrait as Write),
+                (art.hero, &mut left.hero, Covers::write_hero),
+                (art.logo, &mut left.logo, Covers::write_logo),
+            ] {
+                let Some(url) = url.filter(|_| *wanted) else {
+                    continue;
+                };
+                match self.lookup.picture(url).await {
+                    Ok(Some(bytes)) => *wanted = !self.keep(game, bytes, write).await,
+                    Ok(None) => {}
+                    Err(NoAnswer) => answered = false,
+                }
+            }
+        }
+        answered
+    }
+
+    async fn any_cover(self: &Arc<Self>, game: &Game) -> Result<bool, NoAnswer> {
+        if let Some(bytes) = self.lookup.thumbnail(game, Thumbnail::Box).await?
+            && self.keep(game, bytes, Covers::write_box).await
+        {
+            return Ok(true);
+        }
+        let facts = self.lookup.facts(game).unwrap_or_default();
+        match self.lookup.page_image(&facts).await? {
+            Some(bytes) => Ok(self.keep(game, bytes, Covers::write_box).await),
+            None => Ok(false),
+        }
+    }
+
+    async fn with_key(
+        self: &Arc<Self>,
+        key: &str,
+        game: &Game,
+        left: &mut Wanted,
+    ) -> Result<(), Problem> {
+        let wanted = comparable(&game.title);
+        if wanted.is_empty() {
+            return Ok(());
+        }
+        let json = self.named(key, &game.title).await?;
+        let id = best_match(&json, &wanted, game.release_year);
+        if let Some(id) = id {
+            for (kind, wanted, write) in [
+                (&COVERS, &mut left.cover, Covers::write_portrait as Write),
+                (&HEROES, &mut left.hero, Covers::write_hero),
+                (&LOGOS, &mut left.logo, Covers::write_logo),
+            ] {
+                if *wanted && let Some(bytes) = self.art(key, id, kind).await? {
+                    *wanted = !self.keep(game, bytes, write).await;
+                }
+            }
+        }
+        if left.cover {
+            // The Qt application asks no more for a while either.
+            let (path, id) = (self.misses_path.clone(), game.id.clone());
+            let now = Utc::now().timestamp();
+            let saved = spawn_blocking(move || {
+                state_file::update(&path, |values| {
+                    values.insert(id, now.into());
+                })
+            });
+            if let Ok(Err(e)) = saved.await {
+                log::warn!("portraits.json: {e}");
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether it could be used.
+    async fn keep(self: &Arc<Self>, game: &Game, bytes: Vec<u8>, write: Write) -> bool {
         let (finder, id) = (self.clone(), game.id.clone());
         // Told from here, so that stopping cannot come between the two.
         let kept = spawn_blocking(move || {
-            let kept = finder.covers.write_portrait(&id, &bytes);
+            let kept = write(&finder.covers, &id, &bytes);
             if kept {
                 (finder.found)(&id);
             }
             kept
         });
-        Ok(kept.await.unwrap_or(false))
+        kept.await.unwrap_or(false)
     }
 
     pub fn has_key(&self) -> bool {
@@ -452,24 +722,12 @@ impl Finder {
 
     /// The cover of a game by its number.
     pub async fn cover_of(&self, game: i64) -> Result<Option<Vec<u8>>, ()> {
-        self.cover(&self.key()?, game).await.map_err(drop)
+        self.art(&self.key()?, game, &COVERS).await.map_err(drop)
     }
 
     fn key(&self) -> Result<String, ()> {
         let key = self.state().key.clone();
         if key.is_empty() { Err(()) } else { Ok(key) }
-    }
-
-    async fn look(&self, key: &str, title: &str, year: i32) -> Result<Option<Vec<u8>>, Problem> {
-        let wanted = comparable(title);
-        if wanted.is_empty() {
-            return Ok(None);
-        }
-        let json = self.named(key, title).await?;
-        match best_match(&json, &wanted, year) {
-            Some(id) => self.cover(key, id).await,
-            None => Ok(None),
-        }
     }
 
     /// The games a name brings up.
@@ -482,12 +740,16 @@ impl Finder {
         parsed(&json)
     }
 
-    async fn cover(&self, key: &str, id: i64) -> Result<Option<Vec<u8>>, Problem> {
-        let mut url = Url::parse(&format!("{API}/grids/game/{id}")).expect("a number in a path");
+    async fn art(&self, key: &str, id: i64, kind: &Kind) -> Result<Option<Vec<u8>>, Problem> {
+        let address = format!("{API}/{}/game/{id}", kind.path);
+        let mut url = Url::parse(&address).expect("a number in a path");
+        if !kind.dimensions.is_empty() {
+            url.query_pairs_mut()
+                .append_pair("dimensions", kind.dimensions);
+        }
         url.query_pairs_mut().extend_pairs([
-            ("dimensions", "600x900"),
             ("types", "static"),
-            ("mimes", "image/png,image/jpeg"),
+            ("mimes", kind.mimes),
             ("nsfw", "false"),
             ("humor", "false"),
         ]);

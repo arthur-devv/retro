@@ -288,6 +288,8 @@ function General() {
 
 function Appearance({ view, onView, onOpen }: Pane) {
   const { hasKey, busy, progress } = useRift((s) => s.portraits);
+  const [finding, setFinding] = useState<boolean | null>(null);
+  useEffect(() => void ipc.preferences().then((p) => setFinding(p["findArtwork"] !== false)), []);
   return (
     <>
       <Group title="Covers">
@@ -326,13 +328,23 @@ function Appearance({ view, onView, onOpen }: Pane) {
             })}
           </div>
         </div>
+      </Group>
+      <Group title="Artwork and details">
+        <SwitchRow
+          title="Find them automatically"
+          note="Covers, backgrounds, logos and descriptions for new games, from Wikidata, Wikipedia, libretro and Steam."
+          on={finding === true}
+          disabled={finding === null}
+          onChange={(on) => {
+            setFinding(on);
+            ipc.setPreference("findArtwork", on);
+            if (on) ipc.findPortraits();
+            else ipc.stopPortraits();
+          }}
+        />
         <LinkRow
-          title="Portrait covers"
-          note={
-            hasKey
-              ? "Look on SteamGridDB for games without portrait artwork, or change your key."
-              : "Look on SteamGridDB for games without portrait artwork. Needs a free key from your account there."
-          }
+          title="Look for artwork now"
+          note={hasKey ? "Also looks on SteamGridDB with your key." : "Or add a free SteamGridDB key, which finds more."}
           state={busy ? `${Math.round(progress * 100)}%` : ""}
           onClick={() => onOpen("portraits")}
         />
@@ -544,7 +556,7 @@ function Downloads({ onOpen }: Pane) {
       .filter((j) => j.stage !== "idle")
       .map((j) => ({ key: `project ${j.id}`, name: j.id, text: j.text, progress: j.progress, cancel: j.canCancel ? () => ipc.cancelProject(j.id) : undefined })),
     ...(portraits.busy
-      ? [{ key: "portraits", name: "Portrait covers", text: portraits.status, progress: portraits.progress, cancel: () => ipc.stopPortraits() }]
+      ? [{ key: "portraits", name: "Artwork and details", text: portraits.status, progress: portraits.progress, cancel: () => ipc.stopPortraits() }]
       : []),
   ];
   const update = (title: string, count: number, place: Destination) =>

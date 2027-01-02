@@ -180,7 +180,7 @@ Select the gear at the top right or press the comma key. In Settings, **Q** / **
 | --- | --- |
 | General | Fullscreen, the application menu, quitting, frame rate over games, and what this computer has |
 | Account | Signing in, your profile and picture, signing out, deleting the account |
-| Appearance | Cover size and portrait covers |
+| Appearance | Cover size, artwork and details |
 | Game Library | Sorting, refreshing, adding games, consoles and their emulators, unavailable consoles, moved or renamed games, filters, collections and missing games |
 | Emulation | Fullscreen play, save backups and your emulators |
 | Native Gaming | Native versions, Discover, your GitHub account, Proton and Wine |
@@ -258,11 +258,24 @@ Covers are shown at 2:3. Rift uses, in order: the cover you chose, a portrait it
 
 The library shows four whole rows. Choose from two to six under **Settings → Appearance** or with `+` and `-`. Press the comma key to open or close Settings.
 
-### Portrait covers from SteamGridDB
+### Artwork and details for your games
 
-Select **Settings → Appearance → Portrait covers**, enter the API key from [your SteamGridDB preferences](https://www.steamgriddb.com/profile/preferences/api) and start. Rift sends the names of the games that have no portrait artwork, and uses a result only when the name matches and the release year, if both are known, is within three years.
+Rift recognises the games you add and gets what they lack: a cover, a background and a logo, with the release date, developer, publisher, genre and a description. This needs no account or key. It happens at startup and when new games appear.
 
-Each cover is downloaded once to `covers/portraits/` in the configuration directory. Existing artwork is kept. Games with no match are recorded in `portraits.json` and tried again after 30 days. New games are looked for at startup and after a refresh. With a key, Discover also gets covers for the games its projects are of, in the background. The first time that takes about an hour and 350 MB in the cache directory. The key is stored in `steamgriddb.json`, readable only by your user; delete that file to stop.
+| Source | What it has |
+|---|---|
+| [Wikidata](https://www.wikidata.org/) | Which game it is, release date, developer, publisher, genre |
+| [Wikipedia](https://en.wikipedia.org/) | The description, and a cover where no other source has one |
+| [libretro thumbnails](https://thumbnails.libretro.com/) | Scans of boxes, and logos |
+| Steam | Covers, backgrounds and logos of games that are also sold there |
+
+A game is matched by its title and console, and not at all when that leaves a doubt. Artwork and details that your library already has are never replaced. What was not found is tried again after 30 days. Arcade games with short file names, such as `dkong.zip`, and games with changed names are not recognised.
+
+Rift fetches the list of all games of a console, so Wikidata and libretro never receive your file names. They and Wikipedia see requests for the games you have. Steam receives the titles of [PC games you added yourself](#pc-games). Turn all this off in **Settings → Appearance → Find them automatically**.
+
+Few Nintendo games have a background in these sources. Without one, Rift shows the colours of the cover. SteamGridDB has many: choose **Settings → Appearance → Look for artwork now → Add SteamGridDB key** and enter the free key from [your SteamGridDB preferences](https://www.steamgriddb.com/profile/preferences/api). Rift sends it the names of the games that still lack something, and uses a result only when the name matches and the release year, if both are known, is within three years. With a key, Discover also gets covers for the games its projects are of, in the background. The first time that takes about an hour and 350 MB in the cache directory. The key is stored in `steamgriddb.json`, readable only by your user; delete that file to stop.
+
+Artwork is kept in `covers/` in the configuration directory and details in `~/.local/share/rift/details.json`.
 
 ### iiDB cover search (experimental)
 

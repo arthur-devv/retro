@@ -131,11 +131,14 @@ An official release is installed only from GitHub, over HTTPS, with a published 
 | `covers` | Which picture a game shows, drawing it, and storing yours without its metadata |
 | `files` | Lists folders and drives when a file is asked for with a controller |
 | `pictures` | Lists your folders for the cover picker |
-| `portraits` | The background search on SteamGridDB, one game at a time |
+| `lookup` | Recognises games through Wikidata and knows the art that needs no key |
+| `portraits` | The background search for covers, backgrounds and logos, four games at a time |
 | `iidb` | A search on iiDB, only when you ask for one |
 | `catalogue` | Every release in a series, which you own, and your corrections |
 | `keys` | Translates `keys.json` into what a browser calls the keys |
 | `network` | The one way to the internet. `ask` refuses redirects and limits size and time |
+
+`lookup` fetches the names of all games of a console with one query, because Wikidata allows only a few searches a minute, and then reads about the games you have, 50 at a time. Two games of one name on a console are told apart by the year or not at all. What it learns is kept in `details.json` and only fills in what the library leaves empty. To see what it makes of a library, run `cargo run --release --example complete`.
 
 SteamGridDB and iiDB get only titles and your key. The key goes to their API and never to their image servers. The iiDB key is not saved.
 

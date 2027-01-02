@@ -39,7 +39,7 @@ Rift puts the games from all your ROM folders on one shelf. It installs the emul
 - **Emulators taken care of.** On Linux, install, update and start standalone emulators for 22 consoles without leaving Rift. [What has been tested](docs/EMULATORS.md#what-has-been-tested)
 - **PC games too.** Add any Linux program, or a Windows one with Proton or Wine, beside your emulated games.
 - **Made for a controller.** Browse and launch with a gamepad, keyboard or mouse.
-- **Tidy by itself.** Rift cleans up dump-set file names and uses the artwork already in your ROM folders.
+- **Tidy by itself.** Rift cleans up dump-set file names, uses the artwork already in your ROM folders, and [finds the covers, logos and descriptions](docs/GUIDE.md#artwork-and-details-for-your-games) that are missing.
 - **Track your progress.** Play time, and a status for each game from not started to mastered.
 - **Complete a series.** See which releases you are missing and keep a wishlist.
 - **Save backups** for native versions and, if you turn it on, emulators, before and after you play.

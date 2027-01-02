@@ -34,6 +34,8 @@ pattern!(
     DISC_GROUP,
     r"(?i)\s*[(\[](?:disc|disk|cd|dvd)\s*(?:[0-9]{1,2}|[a-z])(?:\s*of\s*[0-9]+)?[)\]]"
 );
+// How the file is packed, as in "Comet (USA).nkit.iso".
+pattern!(PACKED, r"(?i)\s*\.(?:nkit|xiso|trim|dec|decrypted)$");
 pattern!(GROUP, r"\(([^()]*)\)|\[([^\[\]]*)\]");
 
 /// GoodTools marks dumps with short bracketed codes. "[!]", a verified dump,
@@ -103,7 +105,7 @@ pub fn from_file_name(base: &str) -> Clean {
         }
     }
     title += &name[end..];
-    title = simplified(&title);
+    title = simplified(&PACKED.replace(&title, ""));
     // A name of nothing but tags is better shown as it was on disk.
     if !title.chars().any(char::is_alphanumeric) {
         return Clean {
@@ -191,6 +193,7 @@ mod tests {
             from_file_name("Super_Mario_World_(U)_[T+Fre1.0][h1C]").tags,
             ["U", "Translated (Fre)", "Hack"]
         );
+        assert_eq!(from_file_name("Comet (USA).nkit").title, "Comet");
         assert_eq!(
             from_file_name("Super_Mario_World_(U)").title,
             "Super Mario World"

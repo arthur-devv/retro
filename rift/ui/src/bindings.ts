@@ -60,7 +60,11 @@ export type LastSession = { name: string, started: number, seconds: number, perf
 
 export type Compatibility = { rating: string, source: string, estimate: boolean, };
 
-export type GameDetails = { id: string, description: string, developer: string, publisher: string, genre: string, players: number, release: string, releaseYear: number, emulator: string, compatibility: Compatibility | null, hasLogo: boolean, hasBox: boolean, 
+export type GameDetails = { id: string, description: string, 
+/**
+ * The page on Wikipedia that is from, or 0.
+ */
+page: number, developer: string, publisher: string, genre: string, players: number, release: string, releaseYear: number, emulator: string, compatibility: Compatibility | null, hasLogo: boolean, hasBox: boolean, 
 /**
  * You chose the cover it has.
  */

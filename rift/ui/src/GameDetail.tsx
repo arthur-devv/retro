@@ -160,7 +160,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
     >
       {game.cover && (
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[min(62vh,calc(var(--spacing)*620))] animate-fade">
-          <img src={ipc.picture("backdrop", game.id, game.cover)} alt="" className="size-full opacity-88" />
+          <img src={ipc.picture("backdrop", game.id, game.cover)} alt="" className="size-full object-cover object-[50%_25%] opacity-88" />
           {/* A little shade behind the text and at the top, and at the foot the page goes on. */}
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_48%_72%_at_27%_58%,var(--color-ground-deep)_25%,transparent)] opacity-66" />
           <div className="absolute inset-x-0 top-0 h-76 bg-linear-to-b from-ground-deep/60 to-transparent" />
@@ -548,6 +548,15 @@ function About({ game, details, console, className }: { game: Game; details: Gam
   return (
     <section aria-label="About this game" className={`rounded-panel border border-stroke-soft bg-surface-soft p-14 ${className}`}>
       {details.description && <p className="mb-12 max-w-640 leading-[1.5] whitespace-pre-line text-mid select-text">{details.description}</p>}
+      {details.page > 0 && (
+        <button
+          data-nav
+          onClick={() => ipc.openWebsite(`https://en.wikipedia.org/?curid=${details.page}`).catch((why) => toast(String(why)))}
+          className="-mt-6 mb-12 block text-small text-dim hover:text-accent"
+        >
+          From Wikipedia, CC BY-SA 4.0
+        </button>
+      )}
       <dl className="grid grid-cols-[repeat(2,fit-content(50%))] gap-x-48 gap-y-10">
         {facts.map(([name, value]) => (
           <div key={name} className="min-w-0 leading-tight">

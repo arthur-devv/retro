@@ -99,6 +99,8 @@ pub struct Game {
     pub players: u32,
     pub release: String,
     pub release_year: i32,
+    /// The page on Wikipedia its description is from, or 0.
+    pub page: u64,
     /// For a game on several discs, the first.
     pub file: PathBuf,
     /// All of them, in order. Empty for a game with one.

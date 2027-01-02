@@ -73,8 +73,9 @@ impl Engine {
         kept.map_err(|e| e.to_string())?;
         state.show_own();
         drop(state);
+        self.describe();
         self.emit(Event::LibraryChanged);
-        self.find_portraits();
+        self.complete_library();
         Ok(game.id)
     }
 
@@ -99,8 +100,9 @@ impl Engine {
         renamed.map_err(|e| e.to_string())?;
         state.show_own();
         drop(state);
+        self.describe();
         self.emit(Event::LibraryChanged);
-        self.find_portraits();
+        self.complete_library();
         Ok(())
     }
 
@@ -117,6 +119,7 @@ impl Engine {
         state.store.remove_own(id).map_err(|e| e.to_string())?;
         state.show_own();
         drop(state);
+        self.describe();
         self.emit(Event::LibraryChanged);
         Ok(())
     }

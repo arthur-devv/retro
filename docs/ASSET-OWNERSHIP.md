@@ -18,7 +18,7 @@ The local tools **pegasus-library** and **pegasus-launchbox** were developed alo
 
 The screenshots show the Rift beta with the maintainer's own library, without its Switch games.
 
-- **Commercial covers and logos** appear as thumbnails in the interface. They come from community artwork databases such as [SteamGridDB](https://www.steamgriddb.com/) and [iiDB](https://iidb.iisu.network/). Copyright remains with the respective rights holders.
+- **Commercial covers and logos** appear as thumbnails in the interface. They come from community artwork databases such as [libretro thumbnails](https://thumbnails.libretro.com/), [SteamGridDB](https://www.steamgriddb.com/) and [iiDB](https://iidb.iisu.network/), and from Steam and Wikipedia. Descriptions from Wikipedia are [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and the facts from Wikidata are CC0. Copyright remains with the respective rights holders.
 
 ### Website covers
 

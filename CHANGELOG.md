@@ -1,5 +1,9 @@
 # Release notes
 
+## Unreleased
+
+- **A complete library by itself.** Rift recognises the games you add and gets their covers, logos, release date, developer, genre and description, without an account or a key. Games that are also on Steam get a background too, and a free SteamGridDB key adds backgrounds for many others. Your own artwork is never replaced. [What is sent and how to turn it off](docs/GUIDE.md#artwork-and-details-for-your-games)
+
 ## Rift v0.9.0 (public beta)
 
 - **Home on one page.** Your recent games, what is new, your progress and native games fit the window without scrolling, from small windows to 4K. Recent games show when and how long you played, and **View all** opens the whole shelf.
