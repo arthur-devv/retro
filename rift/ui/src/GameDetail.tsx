@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Game, GameDetails, PlayOption, PortView, ProjectRow } from "./bindings";
 import { Menu } from "./controls";
 import { lastPlayed, measured, parseDuration, playTime, plural, released, STATUS_LABELS, STATUSES } from "./format";
@@ -20,27 +20,11 @@ import { SavesSheet } from "./Saves";
 import { useGlide } from "./scroll";
 import { useDownloads } from "./Discover";
 import { Ways } from "./Ways";
+import type { Order } from "./Signals";
 import { openField } from "./typing";
-import { ALL_PROJECTS, toast, useProjects, useRift } from "./store";
+import { ALL_PROJECTS, toast, useDetails, useProjects, useRift } from "./store";
 
-/** Ask again whenever the game changes: Rust decides what can be played. */
-function useDetails(id: string): [GameDetails | null, () => void] {
-  const revision = useRift((s) => s.revision);
-  const [details, setDetails] = useState<GameDetails | null>(null);
-  const [asked, setAsked] = useState(0);
-  const projects = useRift((s) => s.projects.revision);
-  const emulators = useRift((s) => s.emulators.items.filter((e) => e.installed).map((e) => e.id).join());
-  useEffect(() => {
-    let current = true;
-    ipc.details(id).then((next) => current && setDetails(next));
-    return () => {
-      current = false;
-    };
-  }, [id, revision, asked, emulators, projects]);
-  return [details?.id === id ? details : null, useCallback(() => setAsked((n) => n + 1), [])];
-}
-
-export function GameDetail(props: { game: Game; active: boolean; onNative: (port: string, game: string) => void; onProject: (project: ProjectRow, game: string) => void; onDiscover: (game: string) => void; onEmulator: (emulator: string, game: string) => void; onClose: () => void; onStop: () => void }) {
+export function GameDetail(props: { game: Game; active: boolean; onNative: (port: string, game: string) => void; onProject: (project: ProjectRow, game: string) => void; onDiscover: (game: string, order?: Order) => void; onEmulator: (emulator: string, game: string) => void; onClose: () => void; onStop: () => void }) {
   const { game, onNative, onClose, onStop } = props;
   const view = useRef<HTMLDivElement>(null);
   const { width, unit } = useSize(view);
@@ -157,8 +141,11 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
     >
       {game.cover && (
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[min(62vh,calc(var(--spacing)*620))] animate-fade">
-          <img src={ipc.picture("backdrop", game.id, game.cover)} alt="" className="size-full opacity-42" />
-          <div className="absolute inset-0 bg-linear-to-b from-ground/0 via-ground/45 to-ground" />
+          <img src={ipc.picture("backdrop", game.id, game.cover)} alt="" className="size-full opacity-62" />
+          {/* Dark only where the text is, and at the foot, where the page goes on. */}
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_62%_85%_at_32%_48%,var(--color-ground-deep),transparent)] opacity-86" />
+          <div className="absolute inset-x-0 top-0 h-84 bg-linear-to-b from-ground-deep/80 to-transparent" />
+          <div className="absolute inset-0 bg-linear-to-b from-transparent via-ground/15 to-ground" />
         </div>
       )}
       <header className="relative flex h-64 items-center px-20">
@@ -286,7 +273,7 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
                   onEmulator={(emulator) => props.onEmulator(emulator, game.id)}
                   onPort={(port) => onNative(port, game.id)}
                   onProject={(project) => props.onProject(project, game.id)}
-                  onAll={() => props.onDiscover(game.id)}
+                  onAll={(order) => props.onDiscover(game.id, order)}
                 />
               )}
               {details && <About game={game} details={details} console={console?.name ?? ""} wide={width - art > 640 * unit} />}
@@ -341,10 +328,12 @@ export function GameDetail(props: { game: Game; active: boolean; onNative: (port
   );
 }
 
+const TITLE = "line-clamp-2 pb-2 font-display font-extrabold tracking-[-0.022em] text-white [text-shadow:0_2px_14px_#0009]";
+
 function Title({ game, logo }: { game: Game; logo: boolean }) {
   const [failed, setFailed] = useState(false);
   if (!logo || failed)
-    return <h1 className="font-sans text-display leading-[1.08] font-bold tracking-[-0.022em]">{game.title}</h1>;
+    return <h1 className={`text-[calc(var(--spacing)*54)] leading-[1.06] ${TITLE}`}>{game.title}</h1>;
   return (
     <>
       <img
@@ -353,7 +342,7 @@ function Title({ game, logo }: { game: Game; logo: boolean }) {
         onError={() => setFailed(true)}
         className="h-138 max-w-full object-contain object-left"
       />
-      <h1 className="mt-6 truncate text-large font-semibold text-mid">{game.title}</h1>
+      <h1 className={`mt-10 text-[calc(var(--spacing)*36)] leading-[1.12] ${TITLE}`}>{game.title}</h1>
     </>
   );
 }

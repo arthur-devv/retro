@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Console, EmulatorStatus, EmulatorView, Status } from "./bindings";
+import { hueOf } from "./format";
 import { Icon } from "./icons";
 import { picture } from "./ipc";
 
@@ -116,6 +117,21 @@ export function ProgressLine({ value, className = "" }: { value: number | null; 
       ) : (
         <span className="block h-full rounded-full bg-accent transition-[width] duration-250" style={{ width: `${100 * value}%` }} />
       )}
+    </span>
+  );
+}
+
+/** Tells projects of one game apart, which all have the same cover. */
+export function ProjectMark({ name }: { name: string }) {
+  const letters = (name.match(/\p{Lu}|(?<=^|\s)\p{L}/gu) ?? [...name]).slice(0, 2).join("").toUpperCase();
+  const hue = hueOf(name);
+  return (
+    <span
+      aria-hidden
+      style={{ background: `linear-gradient(135deg, oklch(0.55 0.11 ${hue}), oklch(0.38 0.09 ${hue + 25}))` }}
+      className="grid size-34 shrink-0 place-items-center rounded-[26%] font-display text-body font-bold text-white"
+    >
+      {letters}
     </span>
   );
 }

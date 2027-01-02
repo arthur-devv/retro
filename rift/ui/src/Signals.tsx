@@ -212,12 +212,15 @@ export function CommunityColumn({ signals: s }: { signals: Signals }) {
   if (!said) return <span className="text-small text-dim">No reviews yet</span>;
   const look = LOOKS[said.verdict];
   return (
-    <span title={s.community ? communityNote(s.community) : verdictNote(s)} className="tabular block leading-tight">
-      <span className={`flex items-center gap-5 text-small font-semibold whitespace-nowrap ${look.text}`}>
-        <Icon name={look.icon} className="size-14" />
-        {look.short}
+    <span title={s.community ? communityNote(s.community) : verdictNote(s)} className="tabular flex items-center gap-9 leading-tight">
+      <span className={`relative grid size-28 shrink-0 place-items-center overflow-hidden rounded-[calc(var(--spacing)*8)] ${look.text}`}>
+        <span className="absolute inset-0 bg-current opacity-16" />
+        <Icon name={look.icon} className="size-18" />
       </span>
-      <span className="mt-2 block text-micro whitespace-nowrap text-dim">{s.community ? by(s.community) : s.yours ? "you said" : "sample"}</span>
+      <span>
+        <span className={`block text-body font-bold whitespace-nowrap ${look.text}`}>{look.short}</span>
+        <span className="mt-1 block text-small whitespace-nowrap text-mid">{s.community ? by(s.community) : s.yours ? "you said" : "sample"}</span>
+      </span>
     </span>
   );
 }
@@ -348,3 +351,20 @@ export function SignalBar(props: {
     </>
   );
 }
+
+/** To choose from for one game. */
+export const SORTS: { key: Order; label: string }[] = [{ key: "", label: "Recommended" }, ...ORDERS];
+
+/** What an order goes by, or nothing for the usual one. */
+export const valueOf = (order: Order, known: Known, game: string) =>
+  order
+    ? (p: ProjectRow) => {
+        if (order === "updated") return Date.parse(p.published) || null;
+        const signals = signalsOf(p, known, game);
+        if (order === "downloaded") return signals.downloads;
+        const said = communityView(signals);
+        // A few undecided voices join in, so that one review does not beat forty.
+        const voices = said && Math.max(1, said.reviews);
+        return said && voices && (said.worth * voices + 50 * 3) / (voices + 3);
+      }
+    : undefined;

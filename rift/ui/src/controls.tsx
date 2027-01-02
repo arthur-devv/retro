@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 import { useHints } from "./Hints";
 import { moveFocus, useFocusKeys } from "./keys";
@@ -159,6 +159,47 @@ export function Menu(props: {
         {props.footer}
       </div>
     </>
+  );
+}
+
+/** One of a few, in a button that opens them. The first one is the usual. */
+export function Dropdown<T extends string>(props: { name: string; choices: { key: T; label: string }[]; value: T; onPick: (key: T) => void; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const label = props.choices.find((c) => c.key === props.value)!.label;
+  const changed = props.value !== props.choices[0]!.key;
+  /** The keyboard goes on from here. */
+  const close = () => {
+    setOpen(false);
+    button.current?.focus({ preventScroll: true });
+  };
+  return (
+    <div className="relative">
+      <button
+        ref={button}
+        data-nav
+        aria-label={`${props.name}: ${label}`}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={`flex h-32 items-center gap-7 rounded-button border pr-9 pl-12 text-small transition-colors hover:bg-surface-up focus:border-accent ${open || changed ? "border-accent text-text" : "border-stroke text-mid"}`}
+      >
+        {label}
+        <Icon name="open" className={`size-14 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <Menu
+          title={props.name}
+          choices={props.choices}
+          value={props.value}
+          className={props.className}
+          onClose={close}
+          onPick={(key) => {
+            props.onPick(key as T);
+            close();
+          }}
+        />
+      )}
+    </div>
   );
 }
 

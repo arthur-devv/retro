@@ -1,5 +1,5 @@
-import { system, systemName, windows } from "./platform";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { windows } from "./platform";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Evidence, InputView, Making, Maturity, ProjectDetails, ProjectJob, ProjectRow, SettingView, System } from "./bindings";
 import { status as standingOf } from "./choices";
 import { PillButton, Sheet } from "./controls";
@@ -11,9 +11,9 @@ import { useFocusKeys } from "./keys";
 import { ProgressLine } from "./marks";
 import { Cover } from "./Poster";
 import { useGlide } from "./scroll";
-import { ordered, PreviewTag, RecommendedBadge, SignalBar, SignalColumns, SignalPanel, signalsOf, useKnown, usePreview, useRatings, type Order } from "./Signals";
-import { Facts, Line, Section, SplitPage, SplitRow } from "./Split";
-import { ALL_PROJECTS, toast, useGame, useProjects, useRift } from "./store";
+import { PreviewTag, SignalPanel, signalsOf, useKnown, usePreview, useRatings } from "./Signals";
+import { Facts, Line, Section } from "./Split";
+import { toast, useGame, useRift } from "./store";
 import { useSize } from "./Tiles";
 import { VerdictPicker } from "./Verdict";
 
@@ -26,7 +26,7 @@ const EVIDENCE: Record<Evidence, string> = {
 };
 const FEW = 5;
 
-type Ask = (sheet: ReactNode) => void;
+export type Ask = (sheet: ReactNode) => void;
 
 /** Look for more in the background, or stop that. Without an account GitHub answers little, so that is asked first. */
 export function useSearch(game: string, ask: Ask): [look: () => void, account: () => void] {
@@ -38,59 +38,6 @@ export function useSearch(game: string, ask: Ask): [look: () => void, account: (
     else ipc.searchProjects(game).catch(complain);
   };
   return [look, choose];
-}
-
-/** The projects that play one of your games, and all about the selected one. */
-export function GameProjectsPage(props: { game: string; onPort: (port: string) => void; onClose: () => void; onStop: () => void }) {
-  const all = useRift((s) => s.projects);
-  const game = useGame(props.game);
-  const found = useProjects(useMemo(() => ({ ...ALL_PROJECTS, game: props.game }), [props.game]));
-  const [id, setId] = useState("");
-  const [sheet, setSheet] = useState<ReactNode>(null);
-  const [look, account] = useSearch(props.game, setSheet);
-  const known = useKnown();
-  const [order, setOrder] = useState<Order>("");
-  const [nativeOnly, setNativeOnly] = useState(false);
-  const items = ordered((found?.items ?? []).filter((p) => !nativeOnly || p[system]), order, known, props.game);
-  const current = items.find((p) => p.id === id) ?? items[0];
-  useDownloads(items.slice(0, 10).map((p) => p.id));
-  return (
-    <>
-      <SplitPage
-        title={`Native versions of ${game?.title ?? ""}`}
-        facts={[all.searching ? all.searchText : plural(found?.total ?? 0, "project", "projects")]}
-        tools={
-          <>
-            <PillButton onClick={look}>{all.searching ? "Stop looking" : "Look on GitHub"}</PillButton>
-            <PillButton onClick={account}>Account…</PillButton>
-            {all.searching && <ProgressLine value={all.searchProgress} className="mt-15 w-120" />}
-            <span className="mx-2 h-22 w-1 self-center bg-stroke" />
-            <SignalBar order={order} onOrder={setOrder} recommended={!order} onRecommended={() => setOrder("")} nativeOnly={nativeOnly} onNative={() => setNativeOnly(!nativeOnly)} />
-            <span className="flex flex-1 items-center justify-end">
-              <PreviewTag />
-            </span>
-          </>
-        }
-        rows={items.map((p) => (
-          <Row key={p.id} project={p} game={props.game} current={p === current} onSelect={() => setId(p.id)} />
-        ))}
-        selected={current?.id ?? ""}
-        onClose={props.onClose}
-      >
-        {all.error && <p className="pt-6 pb-10 whitespace-pre-line text-bad">{all.error}</p>}
-        {current ? (
-          <Details key={current.id} project={current} startAt={props.game} ask={setSheet} onPort={props.onPort} onStop={props.onStop} />
-        ) : (
-          found && (
-            <p className="pt-6 leading-[1.5] text-mid">
-              {nativeOnly && found.total > 0 ? `None of them runs on ${systemName}.` : "Rift knows no project that plays this game. Looking on GitHub sends its title there."}
-            </p>
-          )
-        )}
-      </SplitPage>
-      {sheet}
-    </>
-  );
 }
 
 /** One project from the catalogue. */
@@ -163,6 +110,16 @@ export function useDownloads(ids: string[]) {
   useEffect(() => {
     if (key && !preview) ipc.countDownloads(key.split(" "));
   }, [key, preview]);
+}
+
+/** The same, each always in its own place, for a list. */
+export function SystemColumn({ project: p }: { project?: ProjectRow }) {
+  return (
+    <span className="flex w-60 shrink-0 gap-9 text-mid" title={p && systems(p)}>
+      <Icon name="linux" className={`size-18 ${p?.linux ? "" : "invisible"}`} />
+      <Icon name="windows" className={`size-17 ${p?.windows ? "" : "invisible"}`} />
+    </span>
+  );
 }
 
 export function Systems({ project: p }: { project: ProjectRow }) {
@@ -270,30 +227,6 @@ function Steps({ project: p }: { project: ProjectRow }) {
 
 export const useJob = (id: string): ProjectJob | undefined => useRift((s) => s.projects.jobs.find((j) => j.id === id));
 
-function Row({ project: p, game, current, onSelect }: { project: ProjectRow; game: string; current: boolean; onSelect: () => void }) {
-  const job = useJob(p.id);
-  const signals = signalsOf(p, useKnown(), game);
-  return (
-    <SplitRow current={current} onSelect={onSelect}>
-      <div className="w-28 shrink-0">
-        <ProjectCover project={p} width={60} />
-      </div>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-8">
-          <span className="truncate text-medium leading-tight font-semibold">{p.title}</span>
-          <RecommendedBadge why={signals.recommended} />
-        </span>
-        <span className="mt-2 block truncate text-small text-dim">{[p.owner, p.about].filter(Boolean).join("  ·  ")}</span>
-      </span>
-      <SignalColumns signals={signals} />
-      <span className="ml-6 w-112 shrink-0">
-        <State project={p} job={job} />
-        {job && job.stage !== "idle" && <ProgressLine value={job.progress} className="mt-5" />}
-      </span>
-    </SplitRow>
-  );
-}
-
 export function State({ project: p, job }: { project: ProjectRow; job?: ProjectJob }) {
   const busy = job && job.stage !== "idle";
   const [text, tint, filled] = busy
@@ -329,13 +262,15 @@ function useProjectDetails(id: string, game: string, busy: boolean): [ProjectDet
   return [details?.row.id === id && (!game || details.game === game) ? details : null, () => setAsked((n) => n + 1)];
 }
 
-function Details(props: {
+export function Details(props: {
   project: ProjectRow;
   startAt: string;
   ask: Ask;
   onPort: (port: string) => void;
   onStop: () => void;
   onGame?: (game: string) => void;
+  /** More buttons. */
+  extra?: ReactNode;
   /** On a page of its own, with the cover beside it. */
   wide?: boolean;
 }) {
@@ -496,6 +431,7 @@ function Details(props: {
             Remove
           </PillButton>
         )}
+        {props.extra}
       </div>
 
       {can && details.missing && <p className="text-gold">{details.missing}</p>}

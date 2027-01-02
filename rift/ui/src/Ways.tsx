@@ -1,27 +1,20 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { GameDetails, PlayOption, PortView, ProjectRow } from "./bindings";
 import { bestNative, nativeWays, ranked, status, type NativeWay } from "./choices";
-import { Menu, PillButton } from "./controls";
-import { State, systems, useJob } from "./Discover";
+import { Dropdown, PillButton } from "./controls";
+import { State, SystemColumn, systems, useJob } from "./Discover";
 import { useChange } from "./Emulators";
-import { hueOf, playTime, plural } from "./format";
-import { Icon } from "./icons";
+import { playTime, plural } from "./format";
+import { Icon, type IconName } from "./icons";
 import * as ipc from "./ipc";
-import { EmulatorIcon, EmulatorState, ProgressLine, RATINGS } from "./marks";
-import { CommunityColumn, communityView, DownloadCount, PreviewTag, RATED, countText, signalsOf, useKnown, useRatings, type Known, type Order } from "./Signals";
+import { EmulatorIcon, EmulatorState, ProgressLine, ProjectMark, RATINGS } from "./marks";
+import { CommunityColumn, communityView, DownloadCount, PreviewTag, countText, signalsOf, SORTS, useKnown, useRatings, valueOf, type Known, type Order } from "./Signals";
 import { LOOKS } from "./outcome";
 import { toast, useRift } from "./store";
 
 const complain = (why: unknown) => toast(String(why));
-/** How many projects to show. The others are on a page of their own. */
-const FEW = 5;
-const ORDERS: { key: Order; label: string }[] = [
-  { key: "", label: "Recommended" },
-  { key: "rated", label: RATED },
-  { key: "downloaded", label: "Most downloaded" },
-  { key: "updated", label: "Recently updated" },
-];
-
+/** How many projects to show, of one or of a thousand. All of them are on a page of their own. */
+const FEW = 3;
 type Tab = "emulation" | "native";
 interface Shown {
   game: string;
@@ -32,20 +25,6 @@ interface Shown {
 }
 /** To come back to from a project's page. */
 let kept: Shown | null = null;
-
-/** What an order goes by, or nothing for the usual one. */
-const valueOf = (order: Order, known: Known, game: string) =>
-  order
-    ? (p: ProjectRow) => {
-        if (order === "updated") return Date.parse(p.published) || null;
-        const signals = signalsOf(p, known, game);
-        if (order === "downloaded") return signals.downloads;
-        const said = communityView(signals);
-        // A few undecided voices join in, so that one review does not beat forty.
-        const voices = said && Math.max(1, said.reviews);
-        return said && voices && (said.worth * voices + 50 * 3) / (voices + 3);
-      }
-    : undefined;
 
 /** From here on all columns fit beside a name, and below it only the most needed ones. */
 const WIDE = 780;
@@ -63,18 +42,11 @@ interface Does {
 }
 
 /** Emulation or a native version: what starts the game, and what else could. */
-export function Ways(props: Does & { details: GameDetails; ports: PortView[]; /** Null until they are known. */ projects: ProjectRow[] | null; onAll: () => void }) {
+export function Ways(props: Does & { details: GameDetails; ports: PortView[]; /** Null until they are known. */ projects: ProjectRow[] | null; onAll: (order: Order) => void }) {
   const { game, details, projects } = props;
   const known = useKnown();
   useRatings();
   const [chosen, setChosen] = useState(kept?.game === game ? kept : null);
-  const [sorting, setSorting] = useState(false);
-  const sorter = useRef<HTMLButtonElement>(null);
-  /** The keyboard goes on from the button the menu belongs to. */
-  const close = () => {
-    setSorting(false);
-    sorter.current?.focus({ preventScroll: true });
-  };
   const emulation = details.options.filter((o) => !o.version);
   // One you added yourself has nothing to choose between.
   if (!emulation.length) return null;
@@ -87,62 +59,46 @@ export function Ways(props: Does & { details: GameDetails; ports: PortView[]; /*
   const natives = nativeWays(projects ?? [], props.ports, details.options);
   const best = bestNative(game, projects ?? [], details.options);
   const all = ranked(natives, valueOf(order, known, game));
-  // What you have is never left out.
-  const shown = all.filter(({ way }, i) => i < FEW || way.option || way.project?.installed || !way.project);
-  const tabs: { key: Tab; label: string; count: number | null }[] = [
-    { key: "emulation", label: "Emulation", count: emulation.filter((o) => o.name).length },
-    { key: "native", label: "Native", count: projects && natives.length },
+  // Below them the one you chose, and what only this page knows of.
+  const first = all.slice(0, FEW);
+  const apart = all.slice(FEW).filter(({ way }) => way.option?.key === details.preferred || !way.project);
+  const total = projects?.length ?? 0;
+  const tabs: { key: Tab; label: string; icon: IconName; look: string; count: number | null }[] = [
+    { key: "emulation", label: "Emulation", icon: "games", look: "from-[#2f6fd0] to-[#3b55b8]", count: emulation.filter((o) => o.name).length },
+    { key: "native", label: "Native", icon: "monitor", look: "from-[#5b4bc0] to-[#8a45b8]", count: projects && natives.length },
   ];
+  const row = ({ way, rank }: (typeof all)[number]) => (
+    <NativeRow key={way.key} way={way} rank={rank} known={known} best={!!way.project && way.project === best} preferred={details.preferred} does={props} />
+  );
   return (
     <section aria-label="Ways to play" className="mt-24 rounded-panel border border-stroke-soft bg-surface-soft p-8">
       <div className="flex flex-wrap items-center gap-10">
-        <div role="tablist" aria-label="Ways to play" className="flex h-36 shrink-0 gap-2 rounded-button bg-ground-deep p-3">
-          {tabs.map(({ key, label, count }) => (
-            <button
-              key={key}
-              data-nav
-              role="tab"
-              aria-selected={key === tab}
-              title={key === usual ? "Play starts the game this way" : undefined}
-              onClick={() => choose({ tab: key })}
-              className={`flex h-full items-center gap-7 rounded-[calc(var(--spacing)*9)] px-16 font-semibold transition-colors ${key === tab ? "bg-linear-to-r from-[#3a4f9c] to-[#6a49b0] text-text" : "text-mid hover:bg-surface-up hover:text-text"}`}
-            >
-              {key === usual && <Icon name="check" className="size-14" />}
-              {label}
-              {count !== null && <span className="tabular text-small font-medium opacity-75">{count}</span>}
-            </button>
-          ))}
+        <div role="tablist" aria-label="Ways to play" className="flex h-46 shrink-0 gap-4 rounded-button border border-stroke-soft bg-ground-deep p-4">
+          {tabs.map(({ key, label, icon, look, count }) => {
+            const on = key === tab;
+            return (
+              <button
+                key={key}
+                data-nav
+                role="tab"
+                aria-selected={on}
+                title={key === usual ? "Play starts the game this way" : undefined}
+                onClick={() => choose({ tab: key })}
+                className={`flex h-full items-center gap-9 rounded-[calc(var(--spacing)*9)] text-medium font-bold transition-colors ${props.room >= NARROW ? "min-w-170 px-16" : "px-10"} ${on ? `bg-linear-to-r text-white shadow-[0_2px_10px_#0007] ${look}` : "text-mid hover:bg-surface-up hover:text-text"}`}
+              >
+                <Icon name={icon} className="size-19" />
+                {label}
+                {count !== null && <span className={`tabular rounded-full px-8 py-2 text-small leading-tight font-semibold ${on ? "bg-black/25" : "bg-surface-up"}`}>{count.toLocaleString("en-GB")}</span>}
+                {key === usual && <Icon name="check" className={`ml-auto size-16 ${on ? "" : "text-accent"}`} />}
+              </button>
+            );
+          })}
         </div>
         <span className="flex-1" />
         {tab === "native" && natives.length > 0 && (
           <>
             <PreviewTag />
-            {(projects?.length ?? 0) > FEW && <PillButton onClick={props.onAll}>Compare all {projects!.length}</PillButton>}
-            <div className="relative">
-              <button
-                ref={sorter}
-                data-nav
-                aria-label={`Sort by: ${ORDERS.find((o) => o.key === order)!.label}`}
-                aria-expanded={sorting}
-                onClick={() => setSorting(!sorting)}
-                className={`flex h-32 items-center gap-7 rounded-button border pr-9 pl-12 text-small transition-colors hover:bg-surface-up ${sorting ? "border-accent" : "border-stroke"}`}
-              >
-                {ORDERS.find((o) => o.key === order)!.label}
-                <Icon name="open" className={`size-14 text-mid transition-transform duration-200 ${sorting ? "rotate-180" : ""}`} />
-              </button>
-              {sorting && (
-                <Menu
-                  title="Sort by"
-                  choices={ORDERS}
-                  value={order}
-                  onClose={close}
-                  onPick={(key) => {
-                    choose({ order: key as Order });
-                    close();
-                  }}
-                />
-              )}
-            </div>
+            {natives.length > 1 && <Dropdown name="Sort by" choices={SORTS} value={order} onPick={(order) => choose({ order })} />}
           </>
         )}
       </div>
@@ -150,12 +106,26 @@ export function Ways(props: Does & { details: GameDetails; ports: PortView[]; /*
         {tab === "emulation" ? (
           emulation.map((o) => <EmulationRow key={o.key} option={o} details={details} does={props} />)
         ) : natives.length ? (
-          shown.map(({ way, rank }) => <NativeRow key={way.key} way={way} rank={rank} known={known} best={!!way.project && way.project === best} preferred={details.preferred} does={props} />)
+          <>
+            {first.map(row)}
+            {apart.length > 0 && <div className="mt-4 border-t border-stroke-soft pt-8 pb-2 pl-14 text-small text-dim">{apart.some(({ way }) => way.option?.key === details.preferred) ? "Your version" : "Also yours"}</div>}
+            {apart.map(row)}
+            {total > FEW && (
+              <button
+                data-nav
+                onClick={() => props.onAll(order)}
+                className="mt-6 flex h-40 items-center justify-center gap-8 rounded-button border border-stroke bg-surface-up/45 font-semibold text-text transition-colors hover:border-accent hover:bg-surface-up"
+              >
+                View all {total.toLocaleString("en-GB")} native projects
+                <Icon name="next" className="size-16 text-accent" />
+              </button>
+            )}
+          </>
         ) : (
           projects && (
             <div className="flex h-52 items-center justify-between gap-14 pr-10 pl-14">
               <span className="text-mid">Rift knows no native version of this game yet.</span>
-              <PillButton onClick={props.onAll}>Find native versions</PillButton>
+              <PillButton onClick={() => props.onAll("")}>Find native versions</PillButton>
             </div>
           )
         )}
@@ -257,8 +227,8 @@ function EmulationRow({ option: o, details, does }: { option: PlayOption; detail
         }
       >
         <span title={runs?.source} className="w-150 shrink-0 leading-tight">
-          <span className={`block text-small font-semibold ${rating?.tint ?? "text-dim"}`}>{rating?.label ?? "Not rated"}</span>
-          {runs && <span className="mt-2 block truncate text-micro text-dim">{runs.estimate ? "Estimate for this console" : runs.source}</span>}
+          <span className={`block text-body font-bold ${rating?.tint ?? "text-dim"}`}>{rating?.label ?? "Not rated"}</span>
+          {runs && <span className="mt-1 block truncate text-small text-mid">{runs.estimate ? "Estimate for this console" : runs.source}</span>}
         </span>
         <span className={`w-124 shrink-0 ${does.room < NARROW && !e?.busy ? "hidden" : ""}`}>
           {e && <EmulatorState emulator={e} />}
@@ -267,21 +237,6 @@ function EmulationRow({ option: o, details, does }: { option: PlayOption; detail
       </Row>
       {question}
     </>
-  );
-}
-
-/** Tells projects of one game apart, which all have the same cover. */
-function ProjectMark({ name }: { name: string }) {
-  const letters = (name.match(/\p{Lu}|(?<=^|\s)\p{L}/gu) ?? [...name]).slice(0, 2).join("").toUpperCase();
-  const hue = hueOf(name);
-  return (
-    <span
-      aria-hidden
-      style={{ background: `linear-gradient(135deg, oklch(0.55 0.11 ${hue}), oklch(0.38 0.09 ${hue + 25}))` }}
-      className="grid size-34 shrink-0 place-items-center rounded-[26%] font-display text-body font-bold text-white"
-    >
-      {letters}
-    </span>
   );
 }
 
@@ -329,20 +284,17 @@ function NativeRow({ way, rank, known, best, preferred, does }: { way: NativeWay
       onOpen={open}
       lead={
         <>
-          <span className={`tabular w-26 shrink-0 text-medium font-bold ${rank === 1 ? "text-text" : "text-dim"}`}>{rank ? `#${rank}` : "–"}</span>
+          <span className={`tabular w-34 shrink-0 text-medium font-bold ${rank === 1 ? "text-text" : "text-dim"}`}>{rank ? `#${rank}` : "–"}</span>
           {wide && <ProjectMark name={name} />}
         </>
       }
       action={action}
     >
-      {!narrow && <span className={does.room >= 1100 ? "w-130 shrink-0" : "w-96 shrink-0"}>{signals && <CommunityColumn signals={signals} />}</span>}
+      {!narrow && <span className={does.room >= 1100 ? "w-140 shrink-0" : "w-112 shrink-0"}>{signals && <CommunityColumn signals={signals} />}</span>}
       {wide && (
         <>
           <span className="w-72 shrink-0">{downloads && <DownloadCount signals={signals} />}</span>
-          <span className="flex w-60 shrink-0 gap-9 text-mid" title={p && systems(p)}>
-            <Icon name="linux" className={`size-18 ${p?.linux ? "" : "invisible"}`} />
-            <Icon name="windows" className={`size-17 ${p?.windows ? "" : "invisible"}`} />
-          </span>
+          <SystemColumn project={p} />
         </>
       )}
       <span className={`w-124 shrink-0 ${narrow && !working && !guide?.busy ? "hidden" : ""}`}>
@@ -359,7 +311,7 @@ function NativeRow({ way, rank, known, best, preferred, does }: { way: NativeWay
         ) : (
           <>
             <EmulatorState emulator={{ status: "missing", statusText: "Not installed" }} />
-            <span className={`mt-2 block text-micro ${status(p).tint}`}>{status(p).label}</span>
+            <span className={`mt-1 ml-15 block text-small ${status(p).tint}`}>{status(p).label}</span>
           </>
         )}
         {(working || guide?.busy) && <ProgressLine value={working ? job.progress : guide!.progress} className="mt-5" />}
